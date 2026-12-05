@@ -81,7 +81,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ## 安装（从 GitHub）
 
 ```bash
-git clone https://github.com/<your-account>/ppt-effects-workbench.git
+git clone https://github.com/HY-hue113/ppt-effects-workbench.git
 cd ppt-effects-workbench
 ```
 
