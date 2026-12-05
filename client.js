@@ -244,6 +244,18 @@ async function readJsonResponse(response, label) {
     ]
 
     let WORKSPACE_DIR = ''
+    const ensureWorkspace = async () => {
+      if (WORKSPACE_DIR) return WORKSPACE_DIR
+      try {
+        const response = await fetch('/ppt-workbench/config')
+        const payload = await response.json()
+        if (payload && payload.config && payload.config.workspaceRoot) {
+          WORKSPACE_DIR = String(payload.config.workspaceRoot)
+          if (payload.config.libraryRoot) LIB_PATH = String(payload.config.libraryRoot)
+        }
+      } catch (_error) {}
+      return WORKSPACE_DIR
+    }
     const docsList = () => {
       const root = String(WORKSPACE_DIR || '').replace(/\\/g, '/').replace(/\/$/, '')
       const plugin = root ? root + '/ppt-effects-workbench' : 'ppt-effects-workbench'
@@ -4484,6 +4496,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
       }, [setupOpen])
       React.useEffect(() => {
         checkEnvironment()
+        loadSetupConfig()
       }, [])
       React.useEffect(() => {
         try {
@@ -8166,7 +8179,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           }
           const session = ctx.remote && ctx.remote.session
           if (!session) throw new Error('当前页面没有 session remote')
-          const created = unwrap(await session.create({ cwd: WORKSPACE_DIR }))
+          const cwd = await ensureWorkspace()
+          if (!cwd) throw new Error('工作区路径为空：请先在「首次使用 / 工作台设置」里填工作区并保存')
+          const created = unwrap(await session.create({ cwd }))
           if (!created || !created.sessionId) throw new Error('Host 没有返回 sessionId')
           activeRunSessions.add(created.sessionId)
           {
