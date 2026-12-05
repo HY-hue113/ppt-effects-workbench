@@ -7,6 +7,7 @@
 """
 import argparse
 import hashlib
+import re
 import json
 import zipfile
 from pathlib import Path
@@ -37,6 +38,8 @@ def want_plugin(rel: str) -> bool:
 
 def want_library(rel: str) -> bool:
     parts = rel.split('/')
+    if any(part in ('.git', '__pycache__') for part in parts):
+        return False
     if any(part in LIB_EXCLUDE_DIRS for part in parts):
         return False
     if parts[0] in LIB_SKIP_ROOTS:
@@ -51,6 +54,19 @@ def want_library(rel: str) -> bool:
     return True
 
 
+
+TEXT_SUFFIXES = {'.js', '.mjs', '.py', '.json', '.md', '.yml', '.yaml', '.cmd', '.txt', '.html'}
+PERSONAL_RE = re.compile(r'C:[\\/]+Users[\\/]+Administrator')
+
+
+def scrub(data: bytes, name: str) -> bytes:
+    if Path(name).suffix.lower() not in TEXT_SUFFIXES:
+        return data
+    text = data.decode('utf-8', 'ignore')
+    text = PERSONAL_RE.sub('%USERPROFILE%', text)
+    return text.encode('utf-8')
+
+
 def add_tree(zf: zipfile.ZipFile, root: Path, prefix: str, want) -> int:
     count = 0
     for path in sorted(root.rglob('*')):
@@ -60,7 +76,10 @@ def add_tree(zf: zipfile.ZipFile, root: Path, prefix: str, want) -> int:
         arc = (prefix + '/' + rel) if prefix else rel
         if not want(rel):
             continue
-        zf.write(path, arc)
+        if prefix == 'ppt-effects':
+            zf.writestr(arc, scrub(path.read_bytes(), rel))
+        else:
+            zf.write(path, arc)
         count += 1
     return count
 
