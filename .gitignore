@@ -1,0 +1,27 @@
+node_modules/
+*.bak
+*.bak-*
+cordis.patch.yml
+dist/
+__pycache__/
+*.pyc
+
+
+
+# 自由创作的测试产物与开发目录：只在本地，不进仓库
+
+free/*
+
+!free/assets.json
+
+packages/
+
+preview-src/
+
+tools/baseline-matrix/
+
+tools/baseline/
+
+
+# Release 资产（本地生成，不提交）
+release/

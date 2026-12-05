@@ -1,0 +1,13 @@
+# Copy to cordis.patch.yml and fill local paths.
+# Do not commit machine-specific absolute paths to the public repository.
+- insert:
+    - id: ppt-effects-workbench
+      name: 'dsh-ppt-workbench'
+      config:
+        workspaceRoot: ''
+        desktopDir: ''
+        libraryRoot: ''
+        pythonPath: ''
+        powerPointExe: ''
+        skillDir: ''
+        timeoutMs: 600000

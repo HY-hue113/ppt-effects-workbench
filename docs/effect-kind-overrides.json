@@ -1,0 +1,267 @@
+{
+ "_note": "人工确认的效果分类。kind: SET 整套 / SMALL_SET 小整套(小开场+内容页) / OPEN 开场 / PAGE 内容页；hasOpener 表示是否带开场。重扫时以此为准。",
+ "005_三段上滚": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "内容页"
+ },
+ "003_哲学字动": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "开场"
+ },
+ "010_暗红塔影": {
+  "kind": "SET",
+  "hasOpener": true,
+  "note": "整套专用，不拆素材",
+  "sourceEffect": "010_暗红塔影"
+ },
+ "011_中式滑转": {
+  "kind": "SMALL_SET",
+  "hasOpener": true,
+  "note": "小开场 + 内容页"
+ },
+ "012_六边形旋转": {
+  "kind": "SMALL_SET",
+  "hasOpener": true,
+  "note": "小整套"
+ },
+ "014_图片轮播": {
+  "kind": "SMALL_SET",
+  "hasOpener": true,
+  "note": "带开头"
+ },
+ "018_摄像机转场": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "开场"
+ },
+ "019_情景演绎双版本": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "开场"
+ },
+ "013_模糊遮罩": {
+  "kind": "SMALL_SET",
+  "hasOpener": true,
+  "note": "P1 为过渡页（内容在画布外），自带过渡"
+ },
+ "内容-转盘": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "内容页素材（源 005 三段上滚，3 页连续上滚，整组用）"
+ },
+ "内容-模糊遮罩": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "内容页素材（源 013 模糊遮罩）：P1 过渡页 + 2-4 内容 + P5 收尾"
+ },
+ "开场-斜切": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "开场：湖景斜切（2 页，开场+1 页内容）",
+  "sourceEffect": "001_湖景斜切"
+ },
+ "开场-love字动": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "开场：哲学 love 字动（12 页，开场+多段内容）",
+  "sourceEffect": "003_哲学字动"
+ },
+ "开场-扇形展开": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "开场：扇形展开（2 页）",
+  "sourceEffect": "004_扇形展开"
+ },
+ "开场-指针": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "开场：加载指针（1 页纯开场）",
+  "sourceEffect": "006_加载指针"
+ },
+ "开场-枫叶飘动": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "开场：枫叶飘动（1 页纯开场）",
+  "sourceEffect": "015_枫叶飘动"
+ },
+ "开场-扫光动画": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "开场：扫光动画（1 页纯开场）",
+  "sourceEffect": "016_扫光动画"
+ },
+ "开场-摄像机转场": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "开场：摄像机转场（7 页）",
+  "sourceEffect": "018_摄像机转场"
+ },
+ "开场-报纸动画（抠图版）": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "开场：报纸动画-抠图版（需透明 PNG 主体）",
+  "sourceEffect": "019_情景演绎双版本"
+ },
+ "开场-报纸动画（免抠图版）": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "开场：报纸动画-免抠图版（普通照片即可）",
+  "sourceEffect": "019_情景演绎双版本"
+ },
+ "内容-中式滑块": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "内容页：中式滑块（10 页，可拆多段）",
+  "sourceEffect": "011_中式滑转"
+ },
+ "内容-六边形旋转": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "内容页：六边形旋转（副本已删前 2 页，剩 4 页可用）",
+  "sourceEffect": "012_六边形旋转"
+ },
+ "内容-图片轮播": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "内容页：图片轮播（11 页，带开头）",
+  "sourceEffect": "014_图片轮播"
+ },
+ "内容-纵横导航": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "内容页：纵横导航（20 页，章节×4 格）",
+  "sourceEffect": "017_纵横导航栏"
+ },
+ "开场-开门动画": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "开场：020 的 p1-3 开门段",
+  "sourceEffect": "020_照片接力转场"
+ },
+ "结尾-开门动画": {
+  "kind": "END",
+  "hasOpener": false,
+  "note": "结尾：020 的 p17-18 收尾段",
+  "sourceEffect": "020_照片接力转场"
+ },
+ "开场-玻璃碎片": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "开场：玻璃碎片 p1-3",
+  "sourceEffect": "002_玻璃碎片"
+ },
+ "内容-玻璃碎片": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "内容：玻璃碎片 p4-11",
+  "sourceEffect": "002_玻璃碎片"
+ },
+ "内容-图片拉伸": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "内容：图片拉伸 p13-18",
+  "sourceEffect": "002_玻璃碎片"
+ },
+ "开场-环形加载": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "开场：环形加载 p1-4",
+  "sourceEffect": "007_环形开场"
+ },
+ "内容-环形转盘（分章节）": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "内容：环形转盘 p5-22（分章节）",
+  "sourceEffect": "007_环形开场"
+ },
+ "内容-多柱平滑": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "内容：多柱平滑 p23-25",
+  "sourceEffect": "007_环形开场"
+ },
+ "开场-封面滑动": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "开场：封面滑动 p1",
+  "sourceEffect": "009_金边弧线"
+ },
+ "目录-滑动显示": {
+  "kind": "TOC",
+  "hasOpener": false,
+  "note": "目录：滑动显示 p2",
+  "sourceEffect": "009_金边弧线"
+ },
+ "内容-圆形旋转": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "内容：圆形旋转 p4-6",
+  "sourceEffect": "009_金边弧线"
+ },
+ "内容-压缩展开": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "内容：压缩展开 p8-12",
+  "sourceEffect": "009_金边弧线"
+ },
+ "内容-花瓣展开": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "内容：花瓣展开 p14-15",
+  "sourceEffect": "009_金边弧线"
+ },
+ "内容-遮罩滑动": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "内容：遮罩滑动 p17",
+  "sourceEffect": "009_金边弧线"
+ },
+ "结尾-开幕致谢": {
+  "kind": "END",
+  "hasOpener": false,
+  "note": "结尾：开幕致谢 p18-19",
+  "sourceEffect": "009_金边弧线"
+ },
+ "内容-动态拉页": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "008 p4-8 动态拉页",
+  "sourceEffect": "008_纯矢量动画"
+ },
+ "内容-口袋动画": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "008 p13-18 口袋动画",
+  "sourceEffect": "008_纯矢量动画"
+ },
+ "内容-动态标签": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "008 p20-29 动态标签",
+  "sourceEffect": "008_纯矢量动画"
+ },
+ "内容-动态时间轴": {
+  "kind": "PAGE",
+  "hasOpener": false,
+  "note": "008 p32 动态时间轴",
+  "sourceEffect": "008_纯矢量动画"
+ },
+ "结尾-扫光致谢": {
+  "kind": "END",
+  "hasOpener": false,
+  "note": "008 p33 扫光致谢",
+  "sourceEffect": "008_纯矢量动画"
+ },
+ "开场-词云": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "开场：词云（单页）"
+ },
+ "开场-相机取景": {
+  "kind": "OPEN",
+  "hasOpener": true,
+  "note": "效果22 前 19 页，相机取景开场"
+ }
+}

@@ -1,0 +1,4795 @@
+{
+ "categories": {
+  "开场": [
+   {
+    "name": "开场-love字动",
+    "kind": "OPEN",
+    "pages": 12,
+    "previewDir": "_materials/开场-love字动/preview",
+    "images": [
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0
+    ],
+    "shotDir": "previews/开场-love字动",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg",
+     "p06.jpg",
+     "p07.jpg",
+     "p08.jpg",
+     "p09.jpg",
+     "p10.jpg",
+     "p11.jpg",
+     "p12.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "opener",
+      "pages": "1"
+     },
+     {
+      "type": "page",
+      "pages": "2"
+     },
+     {
+      "type": "page",
+      "pages": "3"
+     },
+     {
+      "type": "sequence",
+      "pages": "4-8"
+     },
+     {
+      "type": "page",
+      "pages": "9"
+     },
+     {
+      "type": "sequence",
+      "pages": "10-12"
+     }
+    ],
+    "pageRule": {
+     "repeatable": true,
+     "unitPages": 1,
+     "pages": [
+      4,
+      12
+     ],
+     "count": 9,
+     "head": [
+      1,
+      2,
+      3
+     ],
+     "tail": [],
+     "note": "中间 9 页同构（p4–p12），可按需增减；首尾共 3 页固定"
+    },
+    "dynamic": {
+     "rule": "2n+2",
+     "sourceEffect": "003_哲学字动",
+     "images": [
+      1,
+      5
+     ],
+     "pageList": [
+      4,
+      6,
+      8,
+      10,
+      12
+     ],
+     "recommended": [
+      4,
+      5
+     ],
+     "note": "1–5 张照片（推荐 4–5 张），按画幅比例匹配槽位；页数 = 图数×2+2，标签数 = 图数",
+     "builder": "build_effect3_dynamic.py",
+     "imageBuilder": ""
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   },
+   {
+    "name": "开场-封面滑动",
+    "kind": "OPEN",
+    "pages": 1,
+    "previewDir": "_materials/开场-封面滑动/preview",
+    "images": [
+     1
+    ],
+    "shotDir": "previews/开场-封面滑动",
+    "shots": [
+     "p01.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "opener",
+      "pages": "1"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "009_金边弧线",
+     "images": [
+      16,
+      16
+     ],
+     "pageList": [
+      1
+     ],
+     "recommended": [],
+     "note": "16 个槽位；少于 16 张可以重复使用同一张（按同图铺槽，不混旧图）",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   },
+   {
+    "name": "开场-开门动画",
+    "kind": "OPEN",
+    "pages": 3,
+    "previewDir": "_materials/开场-开门动画/preview",
+    "images": [
+     0,
+     0,
+     0
+    ],
+    "shotDir": "previews/开场-开门动画",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "opener",
+      "pages": "1"
+     },
+     {
+      "type": "page",
+      "pages": "2"
+     },
+     {
+      "type": "page",
+      "pages": "3"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "020_照片接力转场",
+     "images": [
+      3,
+      3
+     ],
+     "pageList": [
+      3
+     ],
+     "recommended": [],
+     "note": "3 张照片，每张需 4:3 与 16:9 两个版式比例；另需标题 1/2/3 与 THANK YOU 收尾。",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   },
+   {
+    "name": "开场-扇形展开",
+    "kind": "OPEN",
+    "pages": 2,
+    "previewDir": "_materials/开场-扇形展开/preview",
+    "images": [
+     1,
+     1
+    ],
+    "shotDir": "previews/开场-扇形展开",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "opener",
+      "pages": "1"
+     },
+     {
+      "type": "page",
+      "pages": "2"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "004_扇形展开",
+     "images": [
+      1,
+      1
+     ],
+     "pageList": [
+      2
+     ],
+     "recommended": [],
+     "note": "1 张横构图照片（约 1.77），同一张铺满整页并切成 12 片扇形",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   },
+   {
+    "name": "开场-扫光动画",
+    "kind": "OPEN",
+    "pages": 1,
+    "previewDir": "_materials/开场-扫光动画/preview",
+    "images": [
+     0
+    ],
+    "shotDir": "previews/开场-扫光动画",
+    "shots": [
+     "p01.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "opener",
+      "pages": "1"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "016_扫光动画",
+     "images": [
+      0,
+      0
+     ],
+     "pageList": [
+      1
+     ],
+     "recommended": [],
+     "note": "不依赖照片：纯形状 + 99 个动画节点的扫光开场，只换文字。",
+     "builder": "",
+     "imageBuilder": ""
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   },
+   {
+    "name": "开场-报纸动画（免抠图版）",
+    "kind": "OPEN",
+    "pages": 13,
+    "previewDir": "_materials/开场-报纸动画（免抠图版）/preview",
+    "images": [
+     0,
+     0,
+     0,
+     6,
+     6,
+     6,
+     6,
+     6,
+     3,
+     3,
+     3,
+     3,
+     2
+    ],
+    "shotDir": "previews/开场-报纸动画（免抠图版）",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg",
+     "p06.jpg",
+     "p07.jpg",
+     "p08.jpg",
+     "p09.jpg",
+     "p10.jpg",
+     "p11.jpg",
+     "p12.jpg",
+     "p13.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "opener",
+      "pages": "1"
+     },
+     {
+      "type": "sequence",
+      "pages": "2-3"
+     },
+     {
+      "type": "sequence",
+      "pages": "4-8"
+     },
+     {
+      "type": "sequence",
+      "pages": "9-10"
+     },
+     {
+      "type": "page",
+      "pages": "11"
+     },
+     {
+      "type": "page",
+      "pages": "12"
+     },
+     {
+      "type": "page",
+      "pages": "13"
+     }
+    ],
+    "pageRule": {
+     "repeatable": true,
+     "unitPages": 1,
+     "pages": [
+      4,
+      8
+     ],
+     "count": 5,
+     "head": [
+      1,
+      2,
+      3
+     ],
+     "tail": [
+      9,
+      10,
+      11,
+      12,
+      13
+     ],
+     "note": "中间 5 页同构（p4–p8），可按需增减；首尾共 8 页固定"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "019_情景演绎双版本",
+     "images": [
+      5,
+      10
+     ],
+     "pageList": [
+      13
+     ],
+     "recommended": [],
+     "note": "抠图版：透明 PNG 主体 5–6 个 + 背景 2–4 张；免抠图版：普通照片 5–6 张。",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   },
+   {
+    "name": "开场-报纸动画（抠图版）",
+    "kind": "OPEN",
+    "pages": 13,
+    "previewDir": "_materials/开场-报纸动画（抠图版）/preview",
+    "images": [
+     0,
+     0,
+     0,
+     6,
+     6,
+     6,
+     6,
+     7,
+     5,
+     5,
+     5,
+     5,
+     3
+    ],
+    "shotDir": "previews/开场-报纸动画（抠图版）",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg",
+     "p06.jpg",
+     "p07.jpg",
+     "p08.jpg",
+     "p09.jpg",
+     "p10.jpg",
+     "p11.jpg",
+     "p12.jpg",
+     "p13.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "opener",
+      "pages": "1"
+     },
+     {
+      "type": "sequence",
+      "pages": "2-3"
+     },
+     {
+      "type": "sequence",
+      "pages": "4-7"
+     },
+     {
+      "type": "page",
+      "pages": "8"
+     },
+     {
+      "type": "sequence",
+      "pages": "9-10"
+     },
+     {
+      "type": "page",
+      "pages": "11"
+     },
+     {
+      "type": "page",
+      "pages": "12"
+     },
+     {
+      "type": "page",
+      "pages": "13"
+     }
+    ],
+    "pageRule": {
+     "repeatable": true,
+     "unitPages": 1,
+     "pages": [
+      4,
+      7
+     ],
+     "count": 4,
+     "head": [
+      1,
+      2,
+      3
+     ],
+     "tail": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+     ],
+     "note": "中间 4 页同构（p4–p7），可按需增减；首尾共 9 页固定"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "019_情景演绎双版本",
+     "images": [
+      5,
+      10
+     ],
+     "pageList": [
+      13
+     ],
+     "recommended": [],
+     "note": "抠图版：透明 PNG 主体 5–6 个 + 背景 2–4 张；免抠图版：普通照片 5–6 张。",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   },
+   {
+    "name": "开场-指针",
+    "kind": "OPEN",
+    "pages": 1,
+    "previewDir": "_materials/开场-指针/preview",
+    "images": [
+     1
+    ],
+    "shotDir": "previews/开场-指针",
+    "shots": [
+     "p01.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "opener",
+      "pages": "1"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "006_加载指针",
+     "images": [
+      1,
+      1
+     ],
+     "pageList": [
+      1
+     ],
+     "recommended": [],
+     "note": "1 张深色照片（1200×900 槽位）；亮图会让白色标题与指针失去对比",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   },
+   {
+    "name": "开场-摄像机转场",
+    "kind": "OPEN",
+    "pages": 7,
+    "previewDir": "_materials/开场-摄像机转场/preview",
+    "images": [
+     0,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "shotDir": "previews/开场-摄像机转场",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg",
+     "p06.jpg",
+     "p07.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "opener",
+      "pages": "1"
+     },
+     {
+      "type": "sequence",
+      "pages": "2-5"
+     },
+     {
+      "type": "sequence",
+      "pages": "6-7"
+     }
+    ],
+    "pageRule": {
+     "repeatable": true,
+     "unitPages": 1,
+     "pages": [
+      2,
+      5
+     ],
+     "count": 4,
+     "head": [
+      1
+     ],
+     "tail": [
+      6,
+      7
+     ],
+     "note": "中间 4 页同构（p2–p5），可按需增减；首尾共 3 页固定"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "018_摄像机转场",
+     "images": [
+      1,
+      1
+     ],
+     "pageList": [
+      7
+     ],
+     "recommended": [],
+     "note": "1 张 16:9 横构图照片；副标题不超过 20 字（超过会缩字号）。",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   },
+   {
+    "name": "开场-斜切",
+    "kind": "OPEN",
+    "pages": 2,
+    "previewDir": "_materials/开场-斜切/preview",
+    "images": [
+     2,
+     2
+    ],
+    "shotDir": "previews/开场-斜切",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "opener",
+      "pages": "1"
+     },
+     {
+      "type": "page",
+      "pages": "2"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "001_湖景斜切",
+     "images": [
+      1,
+      1
+     ],
+     "pageList": [
+      2
+     ],
+     "recommended": [],
+     "note": "1 张 4:3 横构图风景照，且不能太暗（黑标题压底图，亮度低于 140 会看不见）",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   },
+   {
+    "name": "开场-枫叶飘动",
+    "kind": "OPEN",
+    "pages": 1,
+    "previewDir": "_materials/开场-枫叶飘动/preview",
+    "images": [
+     1
+    ],
+    "shotDir": "previews/开场-枫叶飘动",
+    "shots": [
+     "p01.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "opener",
+      "pages": "1"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "015_枫叶飘动",
+     "images": [
+      1,
+      1
+     ],
+     "pageList": [
+      1
+     ],
+     "recommended": [],
+     "note": "1 张 16:9 横图作整页背景（会被拉伸铺满，不做裁切）；色调偏暖、主体偏一侧更好，中心留给标题。",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   },
+   {
+    "name": "开场-环形加载",
+    "kind": "OPEN",
+    "pages": 4,
+    "previewDir": "_materials/开场-环形加载/preview",
+    "images": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "shotDir": "previews/开场-环形加载",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "opener",
+      "pages": "1"
+     },
+     {
+      "type": "page",
+      "pages": "2"
+     },
+     {
+      "type": "page",
+      "pages": "4"
+     },
+     {
+      "type": "transition",
+      "pages": "3"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "007_环形开场",
+     "images": [
+      1,
+      1
+     ],
+     "pageList": [
+      4
+     ],
+     "recommended": [],
+     "note": "1 张照片（1200×900 槽位）；只做开场 8 页就只换 image1，做整套 25 页则 13 处媒体槽逐一替换（各自按原尺寸裁切）",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   },
+   {
+    "name": "开场-玻璃碎片",
+    "kind": "OPEN",
+    "pages": 3,
+    "previewDir": "_materials/开场-玻璃碎片/preview",
+    "images": [
+     1,
+     1,
+     1
+    ],
+    "shotDir": "previews/开场-玻璃碎片",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "opener",
+      "pages": "1"
+     },
+     {
+      "type": "page",
+      "pages": "2"
+     },
+     {
+      "type": "page",
+      "pages": "3"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "002_玻璃碎片",
+     "images": [
+      null,
+      null
+     ],
+     "pageList": [
+      3
+     ],
+     "recommended": [],
+     "note": "",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   },
+   {
+    "name": "开场-相机取景",
+    "kind": "OPEN",
+    "pages": 19,
+    "previewDir": "_materials/开场-相机取景/preview",
+    "images": [
+     0,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     2
+    ],
+    "shotDir": "previews/开场-相机取景",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg",
+     "p06.jpg",
+     "p07.jpg",
+     "p08.jpg",
+     "p09.jpg",
+     "p10.jpg",
+     "p11.jpg",
+     "p12.jpg",
+     "p13.jpg",
+     "p14.jpg",
+     "p15.jpg",
+     "p16.jpg",
+     "p17.jpg",
+     "p18.jpg",
+     "p19.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "opener",
+      "pages": "1"
+     },
+     {
+      "type": "page",
+      "pages": "2"
+     },
+     {
+      "type": "sequence",
+      "pages": "3-17"
+     },
+     {
+      "type": "page",
+      "pages": "18"
+     },
+     {
+      "type": "page",
+      "pages": "19"
+     }
+    ],
+    "pageRule": {
+     "repeatable": true,
+     "unitPages": 1,
+     "pages": [
+      3,
+      17
+     ],
+     "count": 15,
+     "head": [
+      1,
+      2
+     ],
+     "tail": [
+      18,
+      19
+     ],
+     "note": "中间 15 页同构（p3–p17），可按需增减；首尾共 4 页固定"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "022_园林摄影集",
+     "images": [
+      1,
+      17
+     ],
+     "pageList": [
+      19
+     ],
+     "recommended": [],
+     "note": "照片流 17 页（16:9 整页）+ 小图 2 处；不足时循环使用，需先确认是否接受重复。",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   },
+   {
+    "name": "开场-词云",
+    "kind": "OPEN",
+    "pages": 1,
+    "previewDir": "_materials/开场-词云/preview",
+    "images": [
+     0
+    ],
+    "shotDir": "previews/开场-词云",
+    "shots": [
+     "p01.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "opener",
+      "pages": "1"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "021_词云开场",
+     "images": [
+      0,
+      0
+     ],
+     "pageList": [
+      1
+     ],
+     "recommended": [],
+     "note": "不用图片；需 12 段文字：标题 2–8 字、引子 4–7 字、3 条短句各 4–5 字、7 个关键词各 2–3 字。",
+     "builder": "",
+     "imageBuilder": ""
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   },
+   {
+    "name": "开场-形变",
+    "kind": "OPEN",
+    "pages": 5,
+    "previewDir": "_materials/开场-形变/preview",
+    "images": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "shotDir": "previews/开场-形变",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "opener",
+      "pages": "1-5"
+     }
+    ],
+    "pageRule": null,
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "023_形状开窗",
+     "images": [
+      null,
+      null
+     ],
+     "pageList": [
+      5
+     ],
+     "recommended": [],
+     "note": "",
+     "builder": "",
+     "imageBuilder": ""
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   }
+  ],
+  "目录": [
+   {
+    "name": "目录-滑动显示",
+    "kind": "TOC",
+    "pages": 1,
+    "previewDir": "_materials/目录-滑动显示/preview",
+    "images": [
+     1
+    ],
+    "shotDir": "previews/目录-滑动显示",
+    "shots": [
+     "p01.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "toc",
+      "pages": "1-1"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "009_金边弧线",
+     "images": [
+      16,
+      16
+     ],
+     "pageList": [
+      1
+     ],
+     "recommended": [],
+     "note": "16 个槽位；少于 16 张可以重复使用同一张（按同图铺槽，不混旧图）",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   }
+  ],
+  "内容": [
+   {
+    "name": "内容-中式滑块",
+    "kind": "PAGE",
+    "pages": 10,
+    "previewDir": "_materials/内容-中式滑块/preview",
+    "images": [
+     1,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     1
+    ],
+    "shotDir": "previews/内容-中式滑块",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg",
+     "p06.jpg",
+     "p07.jpg",
+     "p08.jpg",
+     "p09.jpg",
+     "p10.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "sequence",
+      "pages": "1-10"
+     }
+    ],
+    "pageRule": {
+     "repeatable": true,
+     "unitPages": 1,
+     "pages": [
+      2,
+      9
+     ],
+     "count": 8,
+     "head": [
+      1
+     ],
+     "tail": [
+      10
+     ],
+     "note": "中间 8 页同构（p2–p9），可按需增减；首尾共 2 页固定"
+    },
+    "dynamic": {
+     "rule": "n+1",
+     "sourceEffect": "011_中式滑转",
+     "images": [
+      2,
+      9
+     ],
+     "pageList": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+     ],
+     "recommended": [
+      5
+     ],
+     "note": "每张图一块竖版面板（约 15.4×19.1cm，比例 0.81）；N 张图 → N+1 页；少于 2 张做不成，多于 9 张会多出面板。",
+     "builder": "build_effect11_dynamic.py",
+     "imageBuilder": ""
+    },
+    "needsBridge": true,
+    "spliceHint": "bridge-or-fade"
+   },
+   {
+    "name": "内容-六边形旋转",
+    "kind": "PAGE",
+    "pages": 4,
+    "previewDir": "_materials/内容-六边形旋转/preview",
+    "images": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "shotDir": "previews/内容-六边形旋转",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "sequence",
+      "pages": "1-4"
+     }
+    ],
+    "pageRule": {
+     "repeatable": true,
+     "unitPages": 1,
+     "pages": [
+      1,
+      4
+     ],
+     "count": 4,
+     "head": [],
+     "tail": [],
+     "note": "中间 4 页同构（p1–p4），可按需增减；首尾共 0 页固定"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "012_六边形旋转",
+     "images": [
+      1,
+      4
+     ],
+     "pageList": [
+      4
+     ],
+     "recommended": [
+      4
+     ],
+     "note": "每页一张图：铺满整页做底，同时裁进内六边形（两种比例都要用到）；给 1 张可重复用满 6 页，给 4 张则每页各不相同。",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": true,
+    "spliceHint": "bridge-or-fade"
+   },
+   {
+    "name": "内容-动态拉页",
+    "kind": "PAGE",
+    "pages": 5,
+    "previewDir": "_materials/内容-动态拉页/preview",
+    "images": [
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "shotDir": "previews/内容-动态拉页",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "sequence",
+      "pages": "1-5"
+     }
+    ],
+    "pageRule": {
+     "repeatable": true,
+     "unitPages": 1,
+     "pages": [
+      1,
+      5
+     ],
+     "count": 5,
+     "head": [],
+     "tail": [],
+     "note": "中间 5 页同构（p1–p5），可按需增减；首尾共 0 页固定"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "008_纯矢量动画",
+     "images": [
+      0,
+      0
+     ],
+     "pageList": [
+      5
+     ],
+     "recommended": [],
+     "note": "不依赖照片（纯矢量），只换文字",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": true,
+    "spliceHint": "bridge-or-fade"
+   },
+   {
+    "name": "内容-动态时间轴",
+    "kind": "PAGE",
+    "pages": 1,
+    "previewDir": "_materials/内容-动态时间轴/preview",
+    "images": [
+     0
+    ],
+    "shotDir": "previews/内容-动态时间轴",
+    "shots": [
+     "p01.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "page",
+      "pages": "1"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "008_纯矢量动画",
+     "images": [
+      0,
+      0
+     ],
+     "pageList": [
+      1
+     ],
+     "recommended": [],
+     "note": "不依赖照片（纯矢量），只换文字",
+     "builder": "",
+     "imageBuilder": ""
+    },
+    "needsBridge": true,
+    "spliceHint": "bridge-or-fade"
+   },
+   {
+    "name": "内容-动态标签",
+    "kind": "PAGE",
+    "pages": 10,
+    "previewDir": "_materials/内容-动态标签/preview",
+    "images": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "shotDir": "previews/内容-动态标签",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg",
+     "p06.jpg",
+     "p07.jpg",
+     "p08.jpg",
+     "p09.jpg",
+     "p10.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "sequence",
+      "pages": "1-10"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "008_纯矢量动画",
+     "images": [
+      0,
+      0
+     ],
+     "pageList": [
+      10
+     ],
+     "recommended": [],
+     "note": "不依赖照片（纯矢量），只换文字",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": true,
+    "spliceHint": "bridge-or-fade"
+   },
+   {
+    "name": "内容-压缩展开",
+    "kind": "PAGE",
+    "pages": 5,
+    "previewDir": "_materials/内容-压缩展开/preview",
+    "images": [
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "shotDir": "previews/内容-压缩展开",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "sequence",
+      "pages": "1-5"
+     }
+    ],
+    "pageRule": {
+     "repeatable": true,
+     "unitPages": 1,
+     "pages": [
+      2,
+      5
+     ],
+     "count": 4,
+     "head": [
+      1
+     ],
+     "tail": [],
+     "note": "中间 4 页同构（p2–p5），可按需增减；首尾共 1 页固定"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "009_金边弧线",
+     "images": [
+      16,
+      16
+     ],
+     "pageList": [
+      5
+     ],
+     "recommended": [],
+     "note": "16 个槽位；少于 16 张可以重复使用同一张（按同图铺槽，不混旧图）",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": true,
+    "spliceHint": "bridge-or-fade"
+   },
+   {
+    "name": "内容-口袋动画",
+    "kind": "PAGE",
+    "pages": 6,
+    "previewDir": "_materials/内容-口袋动画/preview",
+    "images": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "shotDir": "previews/内容-口袋动画",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg",
+     "p06.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "sequence",
+      "pages": "1-6"
+     }
+    ],
+    "pageRule": {
+     "repeatable": true,
+     "unitPages": 1,
+     "pages": [
+      1,
+      6
+     ],
+     "count": 6,
+     "head": [],
+     "tail": [],
+     "note": "中间 6 页同构（p1–p6），可按需增减；首尾共 0 页固定"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "008_纯矢量动画",
+     "images": [
+      0,
+      0
+     ],
+     "pageList": [
+      6
+     ],
+     "recommended": [],
+     "note": "不依赖照片（纯矢量），只换文字",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": true,
+    "spliceHint": "bridge-or-fade"
+   },
+   {
+    "name": "内容-图片拉伸",
+    "kind": "PAGE",
+    "pages": 6,
+    "previewDir": "_materials/内容-图片拉伸/preview",
+    "images": [
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "shotDir": "previews/内容-图片拉伸",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg",
+     "p06.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "sequence",
+      "pages": "1-6"
+     }
+    ],
+    "pageRule": {
+     "repeatable": true,
+     "unitPages": 1,
+     "pages": [
+      1,
+      5
+     ],
+     "count": 5,
+     "head": [],
+     "tail": [
+      6
+     ],
+     "note": "中间 5 页同构（p1–p5），可按需增减；首尾共 1 页固定"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "002_玻璃碎片",
+     "images": [
+      null,
+      null
+     ],
+     "pageList": [
+      6
+     ],
+     "recommended": [],
+     "note": "",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": true,
+    "spliceHint": "bridge-or-fade"
+   },
+   {
+    "name": "内容-图片轮播",
+    "kind": "PAGE",
+    "pages": 11,
+    "previewDir": "_materials/内容-图片轮播/preview",
+    "images": [
+     3,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     3,
+     2
+    ],
+    "shotDir": "previews/内容-图片轮播",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg",
+     "p06.jpg",
+     "p07.jpg",
+     "p08.jpg",
+     "p09.jpg",
+     "p10.jpg",
+     "p11.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "sequence",
+      "pages": "1-11"
+     }
+    ],
+    "pageRule": {
+     "repeatable": true,
+     "unitPages": 1,
+     "pages": [
+      3,
+      9
+     ],
+     "count": 7,
+     "head": [
+      1,
+      2
+     ],
+     "tail": [
+      10,
+      11
+     ],
+     "note": "中间 7 页同构（p3–p9），可按需增减；首尾共 4 页固定"
+    },
+    "dynamic": {
+     "rule": "n+1",
+     "sourceEffect": "014_图片轮播",
+     "images": [
+      3,
+      10
+     ],
+     "pageList": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     "recommended": [
+      6
+     ],
+     "note": "3–10 张横图（同一张会在本页主图与缩略图重复出现）；N 张 → N+1 页，标签数随之只减不增。",
+     "builder": "build_effect14_dynamic.py",
+     "imageBuilder": ""
+    },
+    "needsBridge": true,
+    "spliceHint": "bridge-or-fade"
+   },
+   {
+    "name": "内容-圆形旋转",
+    "kind": "PAGE",
+    "pages": 3,
+    "previewDir": "_materials/内容-圆形旋转/preview",
+    "images": [
+     1,
+     1,
+     1
+    ],
+    "shotDir": "previews/内容-圆形旋转",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "sequence",
+      "pages": "1-3"
+     }
+    ],
+    "pageRule": {
+     "repeatable": true,
+     "unitPages": 1,
+     "pages": [
+      1,
+      3
+     ],
+     "count": 3,
+     "head": [],
+     "tail": [],
+     "note": "中间 3 页同构（p1–p3），可按需增减；首尾共 0 页固定"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "009_金边弧线",
+     "images": [
+      16,
+      16
+     ],
+     "pageList": [
+      3
+     ],
+     "recommended": [],
+     "note": "16 个槽位；少于 16 张可以重复使用同一张（按同图铺槽，不混旧图）",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": true,
+    "spliceHint": "bridge-or-fade"
+   },
+   {
+    "name": "内容-多柱平滑",
+    "kind": "PAGE",
+    "pages": 3,
+    "previewDir": "_materials/内容-多柱平滑/preview",
+    "images": [
+     1,
+     1,
+     1
+    ],
+    "shotDir": "previews/内容-多柱平滑",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "sequence",
+      "pages": "1-3"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "007_环形开场",
+     "images": [
+      1,
+      1
+     ],
+     "pageList": [
+      3
+     ],
+     "recommended": [],
+     "note": "1 张照片（1200×900 槽位）；只做开场 8 页就只换 image1，做整套 25 页则 13 处媒体槽逐一替换（各自按原尺寸裁切）",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": true,
+    "spliceHint": "bridge-or-fade"
+   },
+   {
+    "name": "内容-模糊遮罩",
+    "kind": "PAGE",
+    "pages": 5,
+    "previewDir": "_materials/内容-模糊遮罩/preview",
+    "images": [
+     2,
+     2,
+     2,
+     2,
+     2
+    ],
+    "shotDir": "previews/内容-模糊遮罩",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "sequence",
+      "pages": "2-4"
+     },
+     {
+      "type": "transition",
+      "pages": "1"
+     },
+     {
+      "type": "end",
+      "pages": "5"
+     }
+    ],
+    "pageRule": {
+     "repeatable": true,
+     "unitPages": 1,
+     "pages": [
+      1,
+      3
+     ],
+     "count": 3,
+     "head": [],
+     "tail": [
+      4,
+      5
+     ],
+     "note": "中间 3 页同构（p1–p3），可按需增减；首尾共 2 页固定"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "013_模糊遮罩",
+     "images": [
+      1,
+      5
+     ],
+     "pageList": [
+      5
+     ],
+     "recommended": [
+      5
+     ],
+     "note": "1–5 张横构图照片：给 1 张即 5 页共用；给 N 张则第 1–5 页各用一张，不足循环复用。每页统一模糊做底，右侧竖条用同图清晰版切片。",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": false,
+    "spliceHint": "use-transition"
+   },
+   {
+    "name": "内容-环形转盘（分章节）",
+    "kind": "PAGE",
+    "pages": 18,
+    "previewDir": "_materials/内容-环形转盘（分章节）/preview",
+    "images": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     4,
+     1,
+     3,
+     3,
+     4,
+     1,
+     1,
+     1
+    ],
+    "shotDir": "previews/内容-环形转盘（分章节）",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg",
+     "p06.jpg",
+     "p07.jpg",
+     "p08.jpg",
+     "p09.jpg",
+     "p10.jpg",
+     "p11.jpg",
+     "p12.jpg",
+     "p13.jpg",
+     "p14.jpg",
+     "p15.jpg",
+     "p16.jpg",
+     "p17.jpg",
+     "p18.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "sequence",
+      "pages": "1-18"
+     },
+     {
+      "type": "transition",
+      "pages": "4"
+     },
+     {
+      "type": "transition",
+      "pages": "8"
+     },
+     {
+      "type": "transition",
+      "pages": "12"
+     },
+     {
+      "type": "transition",
+      "pages": "16"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "007_环形开场",
+     "images": [
+      1,
+      1
+     ],
+     "pageList": [
+      18
+     ],
+     "recommended": [],
+     "note": "1 张照片（1200×900 槽位）；只做开场 8 页就只换 image1，做整套 25 页则 13 处媒体槽逐一替换（各自按原尺寸裁切）",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": false,
+    "spliceHint": "use-transition"
+   },
+   {
+    "name": "内容-玻璃碎片",
+    "kind": "PAGE",
+    "pages": 8,
+    "previewDir": "_materials/内容-玻璃碎片/preview",
+    "images": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "shotDir": "previews/内容-玻璃碎片",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg",
+     "p06.jpg",
+     "p07.jpg",
+     "p08.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "sequence",
+      "pages": "1-8"
+     }
+    ],
+    "pageRule": {
+     "repeatable": true,
+     "unitPages": 1,
+     "pages": [
+      6,
+      8
+     ],
+     "count": 3,
+     "head": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "tail": [],
+     "note": "中间 3 页同构（p6–p8），可按需增减；首尾共 5 页固定"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "002_玻璃碎片",
+     "images": [
+      null,
+      null
+     ],
+     "pageList": [
+      8
+     ],
+     "recommended": [],
+     "note": "",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": true,
+    "spliceHint": "bridge-or-fade"
+   },
+   {
+    "name": "内容-纵横导航",
+    "kind": "PAGE",
+    "pages": 20,
+    "previewDir": "_materials/内容-纵横导航/preview",
+    "images": [
+     11,
+     11,
+     11,
+     11,
+     11,
+     11,
+     11,
+     11,
+     11,
+     11,
+     11,
+     11,
+     11,
+     11,
+     11,
+     11,
+     11,
+     11,
+     11,
+     11
+    ],
+    "shotDir": "previews/内容-纵横导航",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg",
+     "p06.jpg",
+     "p07.jpg",
+     "p08.jpg",
+     "p09.jpg",
+     "p10.jpg",
+     "p11.jpg",
+     "p12.jpg",
+     "p13.jpg",
+     "p14.jpg",
+     "p15.jpg",
+     "p16.jpg",
+     "p17.jpg",
+     "p18.jpg",
+     "p19.jpg",
+     "p20.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "sequence",
+      "pages": "1-20"
+     }
+    ],
+    "pageRule": {
+     "repeatable": true,
+     "unitPages": 1,
+     "pages": [
+      1,
+      20
+     ],
+     "count": 20,
+     "head": [],
+     "tail": [],
+     "note": "中间 20 页同构（p1–p20），可按需增减；首尾共 0 页固定"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "017_纵横导航栏",
+     "images": [
+      0,
+      2
+     ],
+     "pageList": [
+      20
+     ],
+     "recommended": [
+      1
+     ],
+     "note": "图片可选：导航骨架不依赖照片，内容区按需放 1–2 张（先经 image-tools 做形状遮罩再放）。",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": true,
+    "spliceHint": "bridge-or-fade"
+   },
+   {
+    "name": "内容-花瓣展开",
+    "kind": "PAGE",
+    "pages": 2,
+    "previewDir": "_materials/内容-花瓣展开/preview",
+    "images": [
+     0,
+     0
+    ],
+    "shotDir": "previews/内容-花瓣展开",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "sequence",
+      "pages": "1-2"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "009_金边弧线",
+     "images": [
+      16,
+      16
+     ],
+     "pageList": [
+      2
+     ],
+     "recommended": [],
+     "note": "16 个槽位；少于 16 张可以重复使用同一张（按同图铺槽，不混旧图）",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": true,
+    "spliceHint": "bridge-or-fade"
+   },
+   {
+    "name": "内容-转盘",
+    "kind": "PAGE",
+    "pages": 3,
+    "previewDir": "_materials/内容-转盘/preview",
+    "images": [
+     1,
+     1,
+     1
+    ],
+    "shotDir": "previews/内容-转盘",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "sequence",
+      "pages": "1-3"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "005_三段上滚",
+     "images": [
+      1,
+      1
+     ],
+     "pageList": [
+      3
+     ],
+     "recommended": [],
+     "note": "1 张照片做整页背景，三页共用，替换一次即可",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": true,
+    "spliceHint": "bridge-or-fade"
+   },
+   {
+    "name": "内容-遮罩滑动",
+    "kind": "PAGE",
+    "pages": 1,
+    "previewDir": "_materials/内容-遮罩滑动/preview",
+    "images": [
+     1
+    ],
+    "shotDir": "previews/内容-遮罩滑动",
+    "shots": [
+     "p01.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "page",
+      "pages": "1"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "009_金边弧线",
+     "images": [
+      16,
+      16
+     ],
+     "pageList": [
+      1
+     ],
+     "recommended": [],
+     "note": "16 个槽位；少于 16 张可以重复使用同一张（按同图铺槽，不混旧图）",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": true,
+    "spliceHint": "bridge-or-fade"
+   },
+   {
+    "name": "内容-开窗换角",
+    "kind": "PAGE",
+    "pages": 14,
+    "previewDir": "_materials/内容-开窗换角/preview",
+    "images": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     2,
+     2,
+     2,
+     2,
+     3,
+     2,
+     2,
+     2,
+     2
+    ],
+    "shotDir": "previews/内容-开窗换角",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg",
+     "p03.jpg",
+     "p04.jpg",
+     "p05.jpg",
+     "p06.jpg",
+     "p07.jpg",
+     "p08.jpg",
+     "p09.jpg",
+     "p10.jpg",
+     "p11.jpg",
+     "p12.jpg",
+     "p13.jpg",
+     "p14.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "sequence",
+      "pages": "1-14"
+     }
+    ],
+    "pageRule": null,
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "023_形状开窗",
+     "images": [
+      null,
+      null
+     ],
+     "pageList": [
+      14
+     ],
+     "recommended": [],
+     "note": "",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   }
+  ],
+  "结尾": [
+   {
+    "name": "结尾-开幕致谢",
+    "kind": "END",
+    "pages": 2,
+    "previewDir": "_materials/结尾-开幕致谢/preview",
+    "images": [
+     1,
+     1
+    ],
+    "shotDir": "previews/结尾-开幕致谢",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "end",
+      "pages": "1-2"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "009_金边弧线",
+     "images": [
+      16,
+      16
+     ],
+     "pageList": [
+      2
+     ],
+     "recommended": [],
+     "note": "16 个槽位；少于 16 张可以重复使用同一张（按同图铺槽，不混旧图）",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   },
+   {
+    "name": "结尾-开门动画",
+    "kind": "END",
+    "pages": 2,
+    "previewDir": "_materials/结尾-开门动画/preview",
+    "images": [
+     0,
+     0
+    ],
+    "shotDir": "previews/结尾-开门动画",
+    "shots": [
+     "p01.jpg",
+     "p02.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "end",
+      "pages": "1-2"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "020_照片接力转场",
+     "images": [
+      3,
+      3
+     ],
+     "pageList": [
+      2
+     ],
+     "recommended": [],
+     "note": "3 张照片，每张需 4:3 与 16:9 两个版式比例；另需标题 1/2/3 与 THANK YOU 收尾。",
+     "builder": "",
+     "imageBuilder": "refill_images.py"
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   },
+   {
+    "name": "结尾-扫光致谢",
+    "kind": "END",
+    "pages": 1,
+    "previewDir": "_materials/结尾-扫光致谢/preview",
+    "images": [
+     0
+    ],
+    "shotDir": "previews/结尾-扫光致谢",
+    "shots": [
+     "p01.jpg"
+    ],
+    "shotExt": "jpg",
+    "units": [
+     {
+      "type": "end",
+      "pages": "1-1"
+     }
+    ],
+    "pageRule": {
+     "repeatable": false,
+     "note": "各页结构不同，不可按页复制"
+    },
+    "dynamic": {
+     "rule": "fixed",
+     "sourceEffect": "008_纯矢量动画",
+     "images": [
+      0,
+      0
+     ],
+     "pageList": [
+      1
+     ],
+     "recommended": [],
+     "note": "不依赖照片（纯矢量），只换文字",
+     "builder": "",
+     "imageBuilder": ""
+    },
+    "needsBridge": null,
+    "spliceHint": null
+   }
+  ],
+  "整套": []
+ },
+ "palettes": [
+  {
+   "id": "academic-blue",
+   "name": "学术蓝",
+   "primary": "183A6A",
+   "light": "D1D8E1",
+   "ink": "1F2A2E"
+  },
+  {
+   "id": "academic-red",
+   "name": "学术红",
+   "primary": "911D22",
+   "light": "F3C5C7",
+   "ink": "2B0A0C"
+  },
+  {
+   "id": "academic-green",
+   "name": "学术绿",
+   "primary": "016F35",
+   "light": "CCDBD3",
+   "ink": "12301F"
+  },
+  {
+   "id": "academic-purple",
+   "name": "学术紫",
+   "primary": "80308B",
+   "light": "E6D6E8",
+   "ink": "2A1230"
+  },
+  {
+   "id": "academic-olive",
+   "name": "橄榄黄绿",
+   "primary": "989832",
+   "light": "E8E8A2",
+   "ink": "2E3312"
+  },
+  {
+   "id": "academic-lake",
+   "name": "青蓝湖色",
+   "primary": "3A9898",
+   "light": "BAE5E5",
+   "ink": "0F3A3A"
+  },
+  {
+   "id": "academic-lilac",
+   "name": "灰紫丁香",
+   "primary": "725A98",
+   "light": "D2C0E8",
+   "ink": "2A1E3D"
+  },
+  {
+   "id": "academic-amber",
+   "name": "暖橙金棕",
+   "primary": "E49832",
+   "light": "FDE8A2",
+   "ink": "4A2E0A"
+  },
+  {
+   "id": "academic-brick",
+   "name": "砖红暖棕",
+   "primary": "C85C42",
+   "light": "F9C8B2",
+   "ink": "3D1812"
+  },
+  {
+   "id": "academic-forest",
+   "name": "森系墨绿",
+   "primary": "447542",
+   "light": "C4D5B2",
+   "ink": "16240F"
+  },
+  {
+   "id": "academic-ocean",
+   "name": "深海蓝系",
+   "primary": "3A6798",
+   "light": "BBD0E8",
+   "ink": "10243C"
+  }
+ ],
+ "materials": {
+  "内容-中式滑块": {
+   "name": "内容-中式滑块",
+   "kind": "PAGE",
+   "pages": 10,
+   "previewDir": "_materials/内容-中式滑块/preview",
+   "images": [
+    1,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    1
+   ],
+   "shotDir": "previews/内容-中式滑块",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg",
+    "p06.jpg",
+    "p07.jpg",
+    "p08.jpg",
+    "p09.jpg",
+    "p10.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "sequence",
+     "pages": "1-10"
+    }
+   ],
+   "pageRule": {
+    "repeatable": true,
+    "unitPages": 1,
+    "pages": [
+     2,
+     9
+    ],
+    "count": 8,
+    "head": [
+     1
+    ],
+    "tail": [
+     10
+    ],
+    "note": "中间 8 页同构（p2–p9），可按需增减；首尾共 2 页固定"
+   },
+   "dynamic": {
+    "rule": "n+1",
+    "sourceEffect": "011_中式滑转",
+    "images": [
+     2,
+     9
+    ],
+    "pageList": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "recommended": [
+     5
+    ],
+    "note": "每张图一块竖版面板（约 15.4×19.1cm，比例 0.81）；N 张图 → N+1 页；少于 2 张做不成，多于 9 张会多出面板。",
+    "builder": "build_effect11_dynamic.py",
+    "imageBuilder": ""
+   },
+   "needsBridge": true,
+   "spliceHint": "bridge-or-fade"
+  },
+  "内容-六边形旋转": {
+   "name": "内容-六边形旋转",
+   "kind": "PAGE",
+   "pages": 4,
+   "previewDir": "_materials/内容-六边形旋转/preview",
+   "images": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "shotDir": "previews/内容-六边形旋转",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "sequence",
+     "pages": "1-4"
+    }
+   ],
+   "pageRule": {
+    "repeatable": true,
+    "unitPages": 1,
+    "pages": [
+     1,
+     4
+    ],
+    "count": 4,
+    "head": [],
+    "tail": [],
+    "note": "中间 4 页同构（p1–p4），可按需增减；首尾共 0 页固定"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "012_六边形旋转",
+    "images": [
+     1,
+     4
+    ],
+    "pageList": [
+     4
+    ],
+    "recommended": [
+     4
+    ],
+    "note": "每页一张图：铺满整页做底，同时裁进内六边形（两种比例都要用到）；给 1 张可重复用满 6 页，给 4 张则每页各不相同。",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": true,
+   "spliceHint": "bridge-or-fade"
+  },
+  "内容-动态拉页": {
+   "name": "内容-动态拉页",
+   "kind": "PAGE",
+   "pages": 5,
+   "previewDir": "_materials/内容-动态拉页/preview",
+   "images": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "shotDir": "previews/内容-动态拉页",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "sequence",
+     "pages": "1-5"
+    }
+   ],
+   "pageRule": {
+    "repeatable": true,
+    "unitPages": 1,
+    "pages": [
+     1,
+     5
+    ],
+    "count": 5,
+    "head": [],
+    "tail": [],
+    "note": "中间 5 页同构（p1–p5），可按需增减；首尾共 0 页固定"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "008_纯矢量动画",
+    "images": [
+     0,
+     0
+    ],
+    "pageList": [
+     5
+    ],
+    "recommended": [],
+    "note": "不依赖照片（纯矢量），只换文字",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": true,
+   "spliceHint": "bridge-or-fade"
+  },
+  "内容-动态时间轴": {
+   "name": "内容-动态时间轴",
+   "kind": "PAGE",
+   "pages": 1,
+   "previewDir": "_materials/内容-动态时间轴/preview",
+   "images": [
+    0
+   ],
+   "shotDir": "previews/内容-动态时间轴",
+   "shots": [
+    "p01.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "page",
+     "pages": "1"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "008_纯矢量动画",
+    "images": [
+     0,
+     0
+    ],
+    "pageList": [
+     1
+    ],
+    "recommended": [],
+    "note": "不依赖照片（纯矢量），只换文字",
+    "builder": "",
+    "imageBuilder": ""
+   },
+   "needsBridge": true,
+   "spliceHint": "bridge-or-fade"
+  },
+  "内容-动态标签": {
+   "name": "内容-动态标签",
+   "kind": "PAGE",
+   "pages": 10,
+   "previewDir": "_materials/内容-动态标签/preview",
+   "images": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "shotDir": "previews/内容-动态标签",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg",
+    "p06.jpg",
+    "p07.jpg",
+    "p08.jpg",
+    "p09.jpg",
+    "p10.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "sequence",
+     "pages": "1-10"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "008_纯矢量动画",
+    "images": [
+     0,
+     0
+    ],
+    "pageList": [
+     10
+    ],
+    "recommended": [],
+    "note": "不依赖照片（纯矢量），只换文字",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": true,
+   "spliceHint": "bridge-or-fade"
+  },
+  "内容-压缩展开": {
+   "name": "内容-压缩展开",
+   "kind": "PAGE",
+   "pages": 5,
+   "previewDir": "_materials/内容-压缩展开/preview",
+   "images": [
+    4,
+    4,
+    4,
+    4,
+    4
+   ],
+   "shotDir": "previews/内容-压缩展开",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "sequence",
+     "pages": "1-5"
+    }
+   ],
+   "pageRule": {
+    "repeatable": true,
+    "unitPages": 1,
+    "pages": [
+     2,
+     5
+    ],
+    "count": 4,
+    "head": [
+     1
+    ],
+    "tail": [],
+    "note": "中间 4 页同构（p2–p5），可按需增减；首尾共 1 页固定"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "009_金边弧线",
+    "images": [
+     16,
+     16
+    ],
+    "pageList": [
+     5
+    ],
+    "recommended": [],
+    "note": "16 个槽位；少于 16 张可以重复使用同一张（按同图铺槽，不混旧图）",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": true,
+   "spliceHint": "bridge-or-fade"
+  },
+  "内容-口袋动画": {
+   "name": "内容-口袋动画",
+   "kind": "PAGE",
+   "pages": 6,
+   "previewDir": "_materials/内容-口袋动画/preview",
+   "images": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "shotDir": "previews/内容-口袋动画",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg",
+    "p06.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "sequence",
+     "pages": "1-6"
+    }
+   ],
+   "pageRule": {
+    "repeatable": true,
+    "unitPages": 1,
+    "pages": [
+     1,
+     6
+    ],
+    "count": 6,
+    "head": [],
+    "tail": [],
+    "note": "中间 6 页同构（p1–p6），可按需增减；首尾共 0 页固定"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "008_纯矢量动画",
+    "images": [
+     0,
+     0
+    ],
+    "pageList": [
+     6
+    ],
+    "recommended": [],
+    "note": "不依赖照片（纯矢量），只换文字",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": true,
+   "spliceHint": "bridge-or-fade"
+  },
+  "内容-图片拉伸": {
+   "name": "内容-图片拉伸",
+   "kind": "PAGE",
+   "pages": 6,
+   "previewDir": "_materials/内容-图片拉伸/preview",
+   "images": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ],
+   "shotDir": "previews/内容-图片拉伸",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg",
+    "p06.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "sequence",
+     "pages": "1-6"
+    }
+   ],
+   "pageRule": {
+    "repeatable": true,
+    "unitPages": 1,
+    "pages": [
+     1,
+     5
+    ],
+    "count": 5,
+    "head": [],
+    "tail": [
+     6
+    ],
+    "note": "中间 5 页同构（p1–p5），可按需增减；首尾共 1 页固定"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "002_玻璃碎片",
+    "images": [
+     null,
+     null
+    ],
+    "pageList": [
+     6
+    ],
+    "recommended": [],
+    "note": "",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": true,
+   "spliceHint": "bridge-or-fade"
+  },
+  "内容-图片轮播": {
+   "name": "内容-图片轮播",
+   "kind": "PAGE",
+   "pages": 11,
+   "previewDir": "_materials/内容-图片轮播/preview",
+   "images": [
+    3,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    3,
+    2
+   ],
+   "shotDir": "previews/内容-图片轮播",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg",
+    "p06.jpg",
+    "p07.jpg",
+    "p08.jpg",
+    "p09.jpg",
+    "p10.jpg",
+    "p11.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "sequence",
+     "pages": "1-11"
+    }
+   ],
+   "pageRule": {
+    "repeatable": true,
+    "unitPages": 1,
+    "pages": [
+     3,
+     9
+    ],
+    "count": 7,
+    "head": [
+     1,
+     2
+    ],
+    "tail": [
+     10,
+     11
+    ],
+    "note": "中间 7 页同构（p3–p9），可按需增减；首尾共 4 页固定"
+   },
+   "dynamic": {
+    "rule": "n+1",
+    "sourceEffect": "014_图片轮播",
+    "images": [
+     3,
+     10
+    ],
+    "pageList": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "recommended": [
+     6
+    ],
+    "note": "3–10 张横图（同一张会在本页主图与缩略图重复出现）；N 张 → N+1 页，标签数随之只减不增。",
+    "builder": "build_effect14_dynamic.py",
+    "imageBuilder": ""
+   },
+   "needsBridge": true,
+   "spliceHint": "bridge-or-fade"
+  },
+  "内容-圆形旋转": {
+   "name": "内容-圆形旋转",
+   "kind": "PAGE",
+   "pages": 3,
+   "previewDir": "_materials/内容-圆形旋转/preview",
+   "images": [
+    1,
+    1,
+    1
+   ],
+   "shotDir": "previews/内容-圆形旋转",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "sequence",
+     "pages": "1-3"
+    }
+   ],
+   "pageRule": {
+    "repeatable": true,
+    "unitPages": 1,
+    "pages": [
+     1,
+     3
+    ],
+    "count": 3,
+    "head": [],
+    "tail": [],
+    "note": "中间 3 页同构（p1–p3），可按需增减；首尾共 0 页固定"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "009_金边弧线",
+    "images": [
+     16,
+     16
+    ],
+    "pageList": [
+     3
+    ],
+    "recommended": [],
+    "note": "16 个槽位；少于 16 张可以重复使用同一张（按同图铺槽，不混旧图）",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": true,
+   "spliceHint": "bridge-or-fade"
+  },
+  "内容-多柱平滑": {
+   "name": "内容-多柱平滑",
+   "kind": "PAGE",
+   "pages": 3,
+   "previewDir": "_materials/内容-多柱平滑/preview",
+   "images": [
+    1,
+    1,
+    1
+   ],
+   "shotDir": "previews/内容-多柱平滑",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "sequence",
+     "pages": "1-3"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "007_环形开场",
+    "images": [
+     1,
+     1
+    ],
+    "pageList": [
+     3
+    ],
+    "recommended": [],
+    "note": "1 张照片（1200×900 槽位）；只做开场 8 页就只换 image1，做整套 25 页则 13 处媒体槽逐一替换（各自按原尺寸裁切）",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": true,
+   "spliceHint": "bridge-or-fade"
+  },
+  "内容-模糊遮罩": {
+   "name": "内容-模糊遮罩",
+   "kind": "PAGE",
+   "pages": 5,
+   "previewDir": "_materials/内容-模糊遮罩/preview",
+   "images": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "shotDir": "previews/内容-模糊遮罩",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "sequence",
+     "pages": "2-4"
+    },
+    {
+     "type": "transition",
+     "pages": "1"
+    },
+    {
+     "type": "end",
+     "pages": "5"
+    }
+   ],
+   "pageRule": {
+    "repeatable": true,
+    "unitPages": 1,
+    "pages": [
+     1,
+     3
+    ],
+    "count": 3,
+    "head": [],
+    "tail": [
+     4,
+     5
+    ],
+    "note": "中间 3 页同构（p1–p3），可按需增减；首尾共 2 页固定"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "013_模糊遮罩",
+    "images": [
+     1,
+     5
+    ],
+    "pageList": [
+     5
+    ],
+    "recommended": [
+     5
+    ],
+    "note": "1–5 张横构图照片：给 1 张即 5 页共用；给 N 张则第 1–5 页各用一张，不足循环复用。每页统一模糊做底，右侧竖条用同图清晰版切片。",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": false,
+   "spliceHint": "use-transition"
+  },
+  "内容-环形转盘（分章节）": {
+   "name": "内容-环形转盘（分章节）",
+   "kind": "PAGE",
+   "pages": 18,
+   "previewDir": "_materials/内容-环形转盘（分章节）/preview",
+   "images": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    4,
+    1,
+    3,
+    3,
+    4,
+    1,
+    1,
+    1
+   ],
+   "shotDir": "previews/内容-环形转盘（分章节）",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg",
+    "p06.jpg",
+    "p07.jpg",
+    "p08.jpg",
+    "p09.jpg",
+    "p10.jpg",
+    "p11.jpg",
+    "p12.jpg",
+    "p13.jpg",
+    "p14.jpg",
+    "p15.jpg",
+    "p16.jpg",
+    "p17.jpg",
+    "p18.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "sequence",
+     "pages": "1-18"
+    },
+    {
+     "type": "transition",
+     "pages": "4"
+    },
+    {
+     "type": "transition",
+     "pages": "8"
+    },
+    {
+     "type": "transition",
+     "pages": "12"
+    },
+    {
+     "type": "transition",
+     "pages": "16"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "007_环形开场",
+    "images": [
+     1,
+     1
+    ],
+    "pageList": [
+     18
+    ],
+    "recommended": [],
+    "note": "1 张照片（1200×900 槽位）；只做开场 8 页就只换 image1，做整套 25 页则 13 处媒体槽逐一替换（各自按原尺寸裁切）",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": false,
+   "spliceHint": "use-transition"
+  },
+  "内容-玻璃碎片": {
+   "name": "内容-玻璃碎片",
+   "kind": "PAGE",
+   "pages": 8,
+   "previewDir": "_materials/内容-玻璃碎片/preview",
+   "images": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "shotDir": "previews/内容-玻璃碎片",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg",
+    "p06.jpg",
+    "p07.jpg",
+    "p08.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "sequence",
+     "pages": "1-8"
+    }
+   ],
+   "pageRule": {
+    "repeatable": true,
+    "unitPages": 1,
+    "pages": [
+     6,
+     8
+    ],
+    "count": 3,
+    "head": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "tail": [],
+    "note": "中间 3 页同构（p6–p8），可按需增减；首尾共 5 页固定"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "002_玻璃碎片",
+    "images": [
+     null,
+     null
+    ],
+    "pageList": [
+     8
+    ],
+    "recommended": [],
+    "note": "",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": true,
+   "spliceHint": "bridge-or-fade"
+  },
+  "内容-纵横导航": {
+   "name": "内容-纵横导航",
+   "kind": "PAGE",
+   "pages": 20,
+   "previewDir": "_materials/内容-纵横导航/preview",
+   "images": [
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11
+   ],
+   "shotDir": "previews/内容-纵横导航",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg",
+    "p06.jpg",
+    "p07.jpg",
+    "p08.jpg",
+    "p09.jpg",
+    "p10.jpg",
+    "p11.jpg",
+    "p12.jpg",
+    "p13.jpg",
+    "p14.jpg",
+    "p15.jpg",
+    "p16.jpg",
+    "p17.jpg",
+    "p18.jpg",
+    "p19.jpg",
+    "p20.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "sequence",
+     "pages": "1-20"
+    }
+   ],
+   "pageRule": {
+    "repeatable": true,
+    "unitPages": 1,
+    "pages": [
+     1,
+     20
+    ],
+    "count": 20,
+    "head": [],
+    "tail": [],
+    "note": "中间 20 页同构（p1–p20），可按需增减；首尾共 0 页固定"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "017_纵横导航栏",
+    "images": [
+     0,
+     2
+    ],
+    "pageList": [
+     20
+    ],
+    "recommended": [
+     1
+    ],
+    "note": "图片可选：导航骨架不依赖照片，内容区按需放 1–2 张（先经 image-tools 做形状遮罩再放）。",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": true,
+   "spliceHint": "bridge-or-fade"
+  },
+  "内容-花瓣展开": {
+   "name": "内容-花瓣展开",
+   "kind": "PAGE",
+   "pages": 2,
+   "previewDir": "_materials/内容-花瓣展开/preview",
+   "images": [
+    0,
+    0
+   ],
+   "shotDir": "previews/内容-花瓣展开",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "sequence",
+     "pages": "1-2"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "009_金边弧线",
+    "images": [
+     16,
+     16
+    ],
+    "pageList": [
+     2
+    ],
+    "recommended": [],
+    "note": "16 个槽位；少于 16 张可以重复使用同一张（按同图铺槽，不混旧图）",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": true,
+   "spliceHint": "bridge-or-fade"
+  },
+  "内容-转盘": {
+   "name": "内容-转盘",
+   "kind": "PAGE",
+   "pages": 3,
+   "previewDir": "_materials/内容-转盘/preview",
+   "images": [
+    1,
+    1,
+    1
+   ],
+   "shotDir": "previews/内容-转盘",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "sequence",
+     "pages": "1-3"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "005_三段上滚",
+    "images": [
+     1,
+     1
+    ],
+    "pageList": [
+     3
+    ],
+    "recommended": [],
+    "note": "1 张照片做整页背景，三页共用，替换一次即可",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": true,
+   "spliceHint": "bridge-or-fade"
+  },
+  "内容-遮罩滑动": {
+   "name": "内容-遮罩滑动",
+   "kind": "PAGE",
+   "pages": 1,
+   "previewDir": "_materials/内容-遮罩滑动/preview",
+   "images": [
+    1
+   ],
+   "shotDir": "previews/内容-遮罩滑动",
+   "shots": [
+    "p01.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "page",
+     "pages": "1"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "009_金边弧线",
+    "images": [
+     16,
+     16
+    ],
+    "pageList": [
+     1
+    ],
+    "recommended": [],
+    "note": "16 个槽位；少于 16 张可以重复使用同一张（按同图铺槽，不混旧图）",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": true,
+   "spliceHint": "bridge-or-fade"
+  },
+  "开场-love字动": {
+   "name": "开场-love字动",
+   "kind": "OPEN",
+   "pages": 12,
+   "previewDir": "_materials/开场-love字动/preview",
+   "images": [
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0
+   ],
+   "shotDir": "previews/开场-love字动",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg",
+    "p06.jpg",
+    "p07.jpg",
+    "p08.jpg",
+    "p09.jpg",
+    "p10.jpg",
+    "p11.jpg",
+    "p12.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "opener",
+     "pages": "1"
+    },
+    {
+     "type": "page",
+     "pages": "2"
+    },
+    {
+     "type": "page",
+     "pages": "3"
+    },
+    {
+     "type": "sequence",
+     "pages": "4-8"
+    },
+    {
+     "type": "page",
+     "pages": "9"
+    },
+    {
+     "type": "sequence",
+     "pages": "10-12"
+    }
+   ],
+   "pageRule": {
+    "repeatable": true,
+    "unitPages": 1,
+    "pages": [
+     4,
+     12
+    ],
+    "count": 9,
+    "head": [
+     1,
+     2,
+     3
+    ],
+    "tail": [],
+    "note": "中间 9 页同构（p4–p12），可按需增减；首尾共 3 页固定"
+   },
+   "dynamic": {
+    "rule": "2n+2",
+    "sourceEffect": "003_哲学字动",
+    "images": [
+     1,
+     5
+    ],
+    "pageList": [
+     4,
+     6,
+     8,
+     10,
+     12
+    ],
+    "recommended": [
+     4,
+     5
+    ],
+    "note": "1–5 张照片（推荐 4–5 张），按画幅比例匹配槽位；页数 = 图数×2+2，标签数 = 图数",
+    "builder": "build_effect3_dynamic.py",
+    "imageBuilder": ""
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "开场-封面滑动": {
+   "name": "开场-封面滑动",
+   "kind": "OPEN",
+   "pages": 1,
+   "previewDir": "_materials/开场-封面滑动/preview",
+   "images": [
+    1
+   ],
+   "shotDir": "previews/开场-封面滑动",
+   "shots": [
+    "p01.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "opener",
+     "pages": "1"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "009_金边弧线",
+    "images": [
+     16,
+     16
+    ],
+    "pageList": [
+     1
+    ],
+    "recommended": [],
+    "note": "16 个槽位；少于 16 张可以重复使用同一张（按同图铺槽，不混旧图）",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "开场-开门动画": {
+   "name": "开场-开门动画",
+   "kind": "OPEN",
+   "pages": 3,
+   "previewDir": "_materials/开场-开门动画/preview",
+   "images": [
+    0,
+    0,
+    0
+   ],
+   "shotDir": "previews/开场-开门动画",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "opener",
+     "pages": "1"
+    },
+    {
+     "type": "page",
+     "pages": "2"
+    },
+    {
+     "type": "page",
+     "pages": "3"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "020_照片接力转场",
+    "images": [
+     3,
+     3
+    ],
+    "pageList": [
+     3
+    ],
+    "recommended": [],
+    "note": "3 张照片，每张需 4:3 与 16:9 两个版式比例；另需标题 1/2/3 与 THANK YOU 收尾。",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "开场-扇形展开": {
+   "name": "开场-扇形展开",
+   "kind": "OPEN",
+   "pages": 2,
+   "previewDir": "_materials/开场-扇形展开/preview",
+   "images": [
+    1,
+    1
+   ],
+   "shotDir": "previews/开场-扇形展开",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "opener",
+     "pages": "1"
+    },
+    {
+     "type": "page",
+     "pages": "2"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "004_扇形展开",
+    "images": [
+     1,
+     1
+    ],
+    "pageList": [
+     2
+    ],
+    "recommended": [],
+    "note": "1 张横构图照片（约 1.77），同一张铺满整页并切成 12 片扇形",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "开场-扫光动画": {
+   "name": "开场-扫光动画",
+   "kind": "OPEN",
+   "pages": 1,
+   "previewDir": "_materials/开场-扫光动画/preview",
+   "images": [
+    0
+   ],
+   "shotDir": "previews/开场-扫光动画",
+   "shots": [
+    "p01.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "opener",
+     "pages": "1"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "016_扫光动画",
+    "images": [
+     0,
+     0
+    ],
+    "pageList": [
+     1
+    ],
+    "recommended": [],
+    "note": "不依赖照片：纯形状 + 99 个动画节点的扫光开场，只换文字。",
+    "builder": "",
+    "imageBuilder": ""
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "开场-报纸动画（免抠图版）": {
+   "name": "开场-报纸动画（免抠图版）",
+   "kind": "OPEN",
+   "pages": 13,
+   "previewDir": "_materials/开场-报纸动画（免抠图版）/preview",
+   "images": [
+    0,
+    0,
+    0,
+    6,
+    6,
+    6,
+    6,
+    6,
+    3,
+    3,
+    3,
+    3,
+    2
+   ],
+   "shotDir": "previews/开场-报纸动画（免抠图版）",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg",
+    "p06.jpg",
+    "p07.jpg",
+    "p08.jpg",
+    "p09.jpg",
+    "p10.jpg",
+    "p11.jpg",
+    "p12.jpg",
+    "p13.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "opener",
+     "pages": "1"
+    },
+    {
+     "type": "sequence",
+     "pages": "2-3"
+    },
+    {
+     "type": "sequence",
+     "pages": "4-8"
+    },
+    {
+     "type": "sequence",
+     "pages": "9-10"
+    },
+    {
+     "type": "page",
+     "pages": "11"
+    },
+    {
+     "type": "page",
+     "pages": "12"
+    },
+    {
+     "type": "page",
+     "pages": "13"
+    }
+   ],
+   "pageRule": {
+    "repeatable": true,
+    "unitPages": 1,
+    "pages": [
+     4,
+     8
+    ],
+    "count": 5,
+    "head": [
+     1,
+     2,
+     3
+    ],
+    "tail": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ],
+    "note": "中间 5 页同构（p4–p8），可按需增减；首尾共 8 页固定"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "019_情景演绎双版本",
+    "images": [
+     5,
+     10
+    ],
+    "pageList": [
+     13
+    ],
+    "recommended": [],
+    "note": "抠图版：透明 PNG 主体 5–6 个 + 背景 2–4 张；免抠图版：普通照片 5–6 张。",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "开场-报纸动画（抠图版）": {
+   "name": "开场-报纸动画（抠图版）",
+   "kind": "OPEN",
+   "pages": 13,
+   "previewDir": "_materials/开场-报纸动画（抠图版）/preview",
+   "images": [
+    0,
+    0,
+    0,
+    6,
+    6,
+    6,
+    6,
+    7,
+    5,
+    5,
+    5,
+    5,
+    3
+   ],
+   "shotDir": "previews/开场-报纸动画（抠图版）",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg",
+    "p06.jpg",
+    "p07.jpg",
+    "p08.jpg",
+    "p09.jpg",
+    "p10.jpg",
+    "p11.jpg",
+    "p12.jpg",
+    "p13.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "opener",
+     "pages": "1"
+    },
+    {
+     "type": "sequence",
+     "pages": "2-3"
+    },
+    {
+     "type": "sequence",
+     "pages": "4-7"
+    },
+    {
+     "type": "page",
+     "pages": "8"
+    },
+    {
+     "type": "sequence",
+     "pages": "9-10"
+    },
+    {
+     "type": "page",
+     "pages": "11"
+    },
+    {
+     "type": "page",
+     "pages": "12"
+    },
+    {
+     "type": "page",
+     "pages": "13"
+    }
+   ],
+   "pageRule": {
+    "repeatable": true,
+    "unitPages": 1,
+    "pages": [
+     4,
+     7
+    ],
+    "count": 4,
+    "head": [
+     1,
+     2,
+     3
+    ],
+    "tail": [
+     8,
+     9,
+     10,
+     11,
+     12,
+     13
+    ],
+    "note": "中间 4 页同构（p4–p7），可按需增减；首尾共 9 页固定"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "019_情景演绎双版本",
+    "images": [
+     5,
+     10
+    ],
+    "pageList": [
+     13
+    ],
+    "recommended": [],
+    "note": "抠图版：透明 PNG 主体 5–6 个 + 背景 2–4 张；免抠图版：普通照片 5–6 张。",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "开场-指针": {
+   "name": "开场-指针",
+   "kind": "OPEN",
+   "pages": 1,
+   "previewDir": "_materials/开场-指针/preview",
+   "images": [
+    1
+   ],
+   "shotDir": "previews/开场-指针",
+   "shots": [
+    "p01.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "opener",
+     "pages": "1"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "006_加载指针",
+    "images": [
+     1,
+     1
+    ],
+    "pageList": [
+     1
+    ],
+    "recommended": [],
+    "note": "1 张深色照片（1200×900 槽位）；亮图会让白色标题与指针失去对比",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "开场-摄像机转场": {
+   "name": "开场-摄像机转场",
+   "kind": "OPEN",
+   "pages": 7,
+   "previewDir": "_materials/开场-摄像机转场/preview",
+   "images": [
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "shotDir": "previews/开场-摄像机转场",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg",
+    "p06.jpg",
+    "p07.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "opener",
+     "pages": "1"
+    },
+    {
+     "type": "sequence",
+     "pages": "2-5"
+    },
+    {
+     "type": "sequence",
+     "pages": "6-7"
+    }
+   ],
+   "pageRule": {
+    "repeatable": true,
+    "unitPages": 1,
+    "pages": [
+     2,
+     5
+    ],
+    "count": 4,
+    "head": [
+     1
+    ],
+    "tail": [
+     6,
+     7
+    ],
+    "note": "中间 4 页同构（p2–p5），可按需增减；首尾共 3 页固定"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "018_摄像机转场",
+    "images": [
+     1,
+     1
+    ],
+    "pageList": [
+     7
+    ],
+    "recommended": [],
+    "note": "1 张 16:9 横构图照片；副标题不超过 20 字（超过会缩字号）。",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "开场-斜切": {
+   "name": "开场-斜切",
+   "kind": "OPEN",
+   "pages": 2,
+   "previewDir": "_materials/开场-斜切/preview",
+   "images": [
+    2,
+    2
+   ],
+   "shotDir": "previews/开场-斜切",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "opener",
+     "pages": "1"
+    },
+    {
+     "type": "page",
+     "pages": "2"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "001_湖景斜切",
+    "images": [
+     1,
+     1
+    ],
+    "pageList": [
+     2
+    ],
+    "recommended": [],
+    "note": "1 张 4:3 横构图风景照，且不能太暗（黑标题压底图，亮度低于 140 会看不见）",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "开场-枫叶飘动": {
+   "name": "开场-枫叶飘动",
+   "kind": "OPEN",
+   "pages": 1,
+   "previewDir": "_materials/开场-枫叶飘动/preview",
+   "images": [
+    1
+   ],
+   "shotDir": "previews/开场-枫叶飘动",
+   "shots": [
+    "p01.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "opener",
+     "pages": "1"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "015_枫叶飘动",
+    "images": [
+     1,
+     1
+    ],
+    "pageList": [
+     1
+    ],
+    "recommended": [],
+    "note": "1 张 16:9 横图作整页背景（会被拉伸铺满，不做裁切）；色调偏暖、主体偏一侧更好，中心留给标题。",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "开场-环形加载": {
+   "name": "开场-环形加载",
+   "kind": "OPEN",
+   "pages": 4,
+   "previewDir": "_materials/开场-环形加载/preview",
+   "images": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "shotDir": "previews/开场-环形加载",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "opener",
+     "pages": "1"
+    },
+    {
+     "type": "page",
+     "pages": "2"
+    },
+    {
+     "type": "page",
+     "pages": "4"
+    },
+    {
+     "type": "transition",
+     "pages": "3"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "007_环形开场",
+    "images": [
+     1,
+     1
+    ],
+    "pageList": [
+     4
+    ],
+    "recommended": [],
+    "note": "1 张照片（1200×900 槽位）；只做开场 8 页就只换 image1，做整套 25 页则 13 处媒体槽逐一替换（各自按原尺寸裁切）",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "开场-玻璃碎片": {
+   "name": "开场-玻璃碎片",
+   "kind": "OPEN",
+   "pages": 3,
+   "previewDir": "_materials/开场-玻璃碎片/preview",
+   "images": [
+    1,
+    1,
+    1
+   ],
+   "shotDir": "previews/开场-玻璃碎片",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "opener",
+     "pages": "1"
+    },
+    {
+     "type": "page",
+     "pages": "2"
+    },
+    {
+     "type": "page",
+     "pages": "3"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "002_玻璃碎片",
+    "images": [
+     null,
+     null
+    ],
+    "pageList": [
+     3
+    ],
+    "recommended": [],
+    "note": "",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "开场-相机取景": {
+   "name": "开场-相机取景",
+   "kind": "OPEN",
+   "pages": 19,
+   "previewDir": "_materials/开场-相机取景/preview",
+   "images": [
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2
+   ],
+   "shotDir": "previews/开场-相机取景",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg",
+    "p06.jpg",
+    "p07.jpg",
+    "p08.jpg",
+    "p09.jpg",
+    "p10.jpg",
+    "p11.jpg",
+    "p12.jpg",
+    "p13.jpg",
+    "p14.jpg",
+    "p15.jpg",
+    "p16.jpg",
+    "p17.jpg",
+    "p18.jpg",
+    "p19.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "opener",
+     "pages": "1"
+    },
+    {
+     "type": "page",
+     "pages": "2"
+    },
+    {
+     "type": "sequence",
+     "pages": "3-17"
+    },
+    {
+     "type": "page",
+     "pages": "18"
+    },
+    {
+     "type": "page",
+     "pages": "19"
+    }
+   ],
+   "pageRule": {
+    "repeatable": true,
+    "unitPages": 1,
+    "pages": [
+     3,
+     17
+    ],
+    "count": 15,
+    "head": [
+     1,
+     2
+    ],
+    "tail": [
+     18,
+     19
+    ],
+    "note": "中间 15 页同构（p3–p17），可按需增减；首尾共 4 页固定"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "022_园林摄影集",
+    "images": [
+     1,
+     17
+    ],
+    "pageList": [
+     19
+    ],
+    "recommended": [],
+    "note": "照片流 17 页（16:9 整页）+ 小图 2 处；不足时循环使用，需先确认是否接受重复。",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "开场-词云": {
+   "name": "开场-词云",
+   "kind": "OPEN",
+   "pages": 1,
+   "previewDir": "_materials/开场-词云/preview",
+   "images": [
+    0
+   ],
+   "shotDir": "previews/开场-词云",
+   "shots": [
+    "p01.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "opener",
+     "pages": "1"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "021_词云开场",
+    "images": [
+     0,
+     0
+    ],
+    "pageList": [
+     1
+    ],
+    "recommended": [],
+    "note": "不用图片；需 12 段文字：标题 2–8 字、引子 4–7 字、3 条短句各 4–5 字、7 个关键词各 2–3 字。",
+    "builder": "",
+    "imageBuilder": ""
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "目录-滑动显示": {
+   "name": "目录-滑动显示",
+   "kind": "TOC",
+   "pages": 1,
+   "previewDir": "_materials/目录-滑动显示/preview",
+   "images": [
+    1
+   ],
+   "shotDir": "previews/目录-滑动显示",
+   "shots": [
+    "p01.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "toc",
+     "pages": "1-1"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "009_金边弧线",
+    "images": [
+     16,
+     16
+    ],
+    "pageList": [
+     1
+    ],
+    "recommended": [],
+    "note": "16 个槽位；少于 16 张可以重复使用同一张（按同图铺槽，不混旧图）",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "结尾-开幕致谢": {
+   "name": "结尾-开幕致谢",
+   "kind": "END",
+   "pages": 2,
+   "previewDir": "_materials/结尾-开幕致谢/preview",
+   "images": [
+    1,
+    1
+   ],
+   "shotDir": "previews/结尾-开幕致谢",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "end",
+     "pages": "1-2"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "009_金边弧线",
+    "images": [
+     16,
+     16
+    ],
+    "pageList": [
+     2
+    ],
+    "recommended": [],
+    "note": "16 个槽位；少于 16 张可以重复使用同一张（按同图铺槽，不混旧图）",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "结尾-开门动画": {
+   "name": "结尾-开门动画",
+   "kind": "END",
+   "pages": 2,
+   "previewDir": "_materials/结尾-开门动画/preview",
+   "images": [
+    0,
+    0
+   ],
+   "shotDir": "previews/结尾-开门动画",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "end",
+     "pages": "1-2"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "020_照片接力转场",
+    "images": [
+     3,
+     3
+    ],
+    "pageList": [
+     2
+    ],
+    "recommended": [],
+    "note": "3 张照片，每张需 4:3 与 16:9 两个版式比例；另需标题 1/2/3 与 THANK YOU 收尾。",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "结尾-扫光致谢": {
+   "name": "结尾-扫光致谢",
+   "kind": "END",
+   "pages": 1,
+   "previewDir": "_materials/结尾-扫光致谢/preview",
+   "images": [
+    0
+   ],
+   "shotDir": "previews/结尾-扫光致谢",
+   "shots": [
+    "p01.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "end",
+     "pages": "1-1"
+    }
+   ],
+   "pageRule": {
+    "repeatable": false,
+    "note": "各页结构不同，不可按页复制"
+   },
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "008_纯矢量动画",
+    "images": [
+     0,
+     0
+    ],
+    "pageList": [
+     1
+    ],
+    "recommended": [],
+    "note": "不依赖照片（纯矢量），只换文字",
+    "builder": "",
+    "imageBuilder": ""
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "开场-形变": {
+   "name": "开场-形变",
+   "kind": "OPEN",
+   "pages": 5,
+   "previewDir": "_materials/开场-形变/preview",
+   "images": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "shotDir": "previews/开场-形变",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "opener",
+     "pages": "1-5"
+    }
+   ],
+   "pageRule": null,
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "023_形状开窗",
+    "images": [
+     null,
+     null
+    ],
+    "pageList": [
+     5
+    ],
+    "recommended": [],
+    "note": "",
+    "builder": "",
+    "imageBuilder": ""
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  },
+  "内容-开窗换角": {
+   "name": "内容-开窗换角",
+   "kind": "PAGE",
+   "pages": 14,
+   "previewDir": "_materials/内容-开窗换角/preview",
+   "images": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2,
+    3,
+    2,
+    2,
+    2,
+    2
+   ],
+   "shotDir": "previews/内容-开窗换角",
+   "shots": [
+    "p01.jpg",
+    "p02.jpg",
+    "p03.jpg",
+    "p04.jpg",
+    "p05.jpg",
+    "p06.jpg",
+    "p07.jpg",
+    "p08.jpg",
+    "p09.jpg",
+    "p10.jpg",
+    "p11.jpg",
+    "p12.jpg",
+    "p13.jpg",
+    "p14.jpg"
+   ],
+   "shotExt": "jpg",
+   "units": [
+    {
+     "type": "sequence",
+     "pages": "1-14"
+    }
+   ],
+   "pageRule": null,
+   "dynamic": {
+    "rule": "fixed",
+    "sourceEffect": "023_形状开窗",
+    "images": [
+     null,
+     null
+    ],
+    "pageList": [
+     14
+    ],
+    "recommended": [],
+    "note": "",
+    "builder": "",
+    "imageBuilder": "refill_images.py"
+   },
+   "needsBridge": null,
+   "spliceHint": null
+  }
+ },
+ "counts": {
+  "开场": 16,
+  "目录": 1,
+  "内容": 19,
+  "结尾": 3,
+  "整套": 0
+ }
+}

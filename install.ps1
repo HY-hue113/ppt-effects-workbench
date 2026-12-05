@@ -1,0 +1,192 @@
+﻿#requires -Version 5.1
+
+<#
+
+安装 ppt-effects 工作台（测试版）
+
+
+
+用法：
+
+  powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 `
+
+    -PluginZip .\ppt-effects-workbench-0.1.0.zip `
+
+    -LibraryZip .\ppt-effects-library-core-0.1.0.zip
+
+
+
+参数都可省略，默认用当前目录下的两个 zip 和用户目录。
+
+#>
+
+param(
+
+  [string]$PluginZip = "",
+
+  [string]$LibraryZip = "",
+
+  [string]$Workspace = "$env:USERPROFILE\Documents\deepseek-harness\default-workspace",
+
+  [string]$Library = "$env:USERPROFILE\DSH效果库\ppt-effects",
+
+  [string]$Python = "python",
+
+  [string]$Profile = "desktop",
+
+  [switch]$SkipDeps,
+
+  [switch]$SkipHealth
+
+)
+
+
+
+$ErrorActionPreference = "Stop"
+
+function Step($text) { Write-Host "==> $text" -ForegroundColor Cyan }
+
+function Ok($text) { Write-Host "OK  $text" -ForegroundColor Green }
+
+function Warn($text) { Write-Host "WARN $text" -ForegroundColor Yellow }
+
+
+
+if (-not $PluginZip) {
+
+  $candidate = Get-ChildItem -Filter "ppt-effects-workbench-*.zip" | Select-Object -First 1
+
+  if ($candidate) { $PluginZip = $candidate.FullName }
+
+}
+
+if (-not $LibraryZip) {
+
+  $candidate = Get-ChildItem -Filter "ppt-effects-library-core-*.zip" | Select-Object -First 1
+
+  if ($candidate) { $LibraryZip = $candidate.FullName }
+
+}
+
+if (-not (Test-Path $PluginZip)) { throw "找不到插件包：$PluginZip" }
+
+if (-not (Test-Path $LibraryZip)) { throw "找不到效果库包：$LibraryZip" }
+
+
+
+Step "检查前置条件"
+
+if (-not (Test-Path "$env:USERPROFILE\.dsh")) { throw "没有找到 DSH（$env:USERPROFILE\.dsh），请先安装 DeepSeek Harness" }
+
+$powerpnt = Get-ChildItem "C:\Program Files\Microsoft Office" -Recurse -Filter POWERPNT.EXE -ErrorAction SilentlyContinue | Select-Object -First 1
+
+if (-not $powerpnt) { Warn "没找到 POWERPNT.EXE：生成/渲染会失败，请装 Microsoft PowerPoint 桌面版（WPS 不行）" }
+
+else { Ok "PowerPoint: $($powerpnt.FullName)" }
+
+try { $pyVersion = & $Python -c "import sys;print(sys.version.split()[0])" } catch { throw "Python 不可用：$Python" }
+
+Ok "Python $pyVersion"
+
+
+
+Step "解压插件到工作区"
+
+New-Item -ItemType Directory -Force -Path $Workspace | Out-Null
+
+$pluginTarget = Join-Path $Workspace "ppt-effects-workbench"
+
+if (Test-Path $pluginTarget) {
+
+  $backup = $pluginTarget + ".bak-" + (Get-Date -Format "yyyyMMdd-HHmmss")
+
+  Move-Item $pluginTarget $backup
+
+  Warn "已有插件目录，旧版本备份到 $backup"
+
+}
+
+Expand-Archive -Path $PluginZip -DestinationPath $Workspace -Force
+
+Ok "插件: $pluginTarget"
+
+
+
+Step "解压效果库（core）"
+
+New-Item -ItemType Directory -Force -Path $Library | Out-Null
+
+Expand-Archive -Path $LibraryZip -DestinationPath $Library -Force
+
+$libraryRoot = $Library
+
+if (Test-Path (Join-Path $Library "ppt-effects\tools")) { $libraryRoot = Join-Path $Library "ppt-effects" }
+
+Ok "效果库: $libraryRoot"
+
+
+
+if (-not $SkipDeps) {
+
+  Step "安装 Python 依赖"
+
+  & $Python -m pip install --user --disable-pip-version-check python-pptx lxml pillow numpy pyyaml xlsxwriter pathops uharfbuzz
+
+  if ($LASTEXITCODE -ne 0) { throw "pip 安装失败，见上面的输出" }
+
+  Ok "Python 依赖已安装"
+
+}
+
+
+
+Step "写入工作台配置"
+
+$configDir = Join-Path $env:USERPROFILE ".dsh"
+
+New-Item -ItemType Directory -Force -Path $configDir | Out-Null
+
+$config = [ordered]@{
+
+  workspaceRoot = $Workspace
+
+  desktopDir = (Join-Path ([Environment]::GetFolderPath("Desktop")) "Deepseek的ppt")
+
+  libraryRoot = $libraryRoot
+
+  pythonPath = (Get-Command $Python).Source
+
+}
+
+$config | ConvertTo-Json | Set-Content -Path (Join-Path $configDir "ppt-effects-workbench.json") -Encoding UTF8
+
+Ok "配置: $configDir\ppt-effects-workbench.json"
+
+
+
+Step "运行健康检查"
+
+if ($SkipHealth) {
+  Warn "已跳过健康检查（-SkipHealth）"
+} else {
+  $node = (Get-Command node -ErrorAction SilentlyContinue).Source
+  if (-not $node) {
+    $candidate = Join-Path $env:USERPROFILE ".dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe"
+    if (Test-Path $candidate) { $node = $candidate }
+  }
+  $checker = Join-Path $pluginTarget "tools\healthcheck.mjs"
+  if ($node -and (Test-Path $checker)) {
+    & $node $checker --offline
+    if ($LASTEXITCODE -ne 0) { Warn "健康检查有 FAIL，请按输出逐项修复后再用" }
+    else { Ok "健康检查通过（offline 警告可忽略）" }
+  } else { Warn "找不到 node 或 healthcheck.mjs，跳过检查" }
+}
+
+
+
+Write-Host ""
+
+Write-Host "下一步：在 DSH 里安装插件 bundle（本地目录或 zip），然后打开「PPT 工作台」。" -ForegroundColor Cyan
+
+Write-Host "如果插件已在 DSH 里，重启 DSH 或刷新页面即可。" -ForegroundColor Cyan
+

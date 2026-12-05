@@ -1,0 +1,13 @@
+{
+  "meta": {
+    "title": "PPT Effects workbench",
+    "description": "Wraps the ppt-master script layer and the ppt-effects library as tools: PPTX↔SVG round-trip, template import/apply/preview, delivery checks, SVG quality, text measuring, preset shapes and shape Boolean operations.",
+    "detail": "docs/DETAIL.md"
+  },
+  "tools": {
+    "pm_pptx_to_svg": "PPTX to SVG",
+    "pm_svg_to_pptx": "SVG to PPTX",
+    "pm_delivery_check": "Delivery check",
+    "pm_shape_boolean": "Shape Boolean"
+  }
+}

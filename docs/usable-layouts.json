@@ -1,0 +1,40 @@
+{
+  "version": 3,
+  "note": "版式库（2026-11-25 清空重建）。分类体系见 docs/LAYOUT_TAXONOMY.md：一级 cover/toc/section/content/end，二级 content.cards 等，可多标签。每页必须 verified:true 才可被自动选版式使用。",
+  "taxonomy": {
+    "primary": [
+      "cover",
+      "toc",
+      "section",
+      "content",
+      "end"
+    ],
+    "content": [
+      "content.cards",
+      "content.twocol",
+      "content.quad",
+      "content.steps",
+      "content.compare",
+      "content.list",
+      "content.data",
+      "content.quote",
+      "content.gallery",
+      "content.table"
+    ]
+  },
+  "schema": {
+    "tags": [
+      "primary(可多个)",
+      "sub..."
+    ],
+    "images": "none | optional | required",
+    "bullets": [
+      0,
+      0
+    ],
+    "verified": false,
+    "note": "",
+    "rule": "至少一个一级标签；一级可多挂（如 cover+section）；二级可多个"
+  },
+  "pages": {}
+}

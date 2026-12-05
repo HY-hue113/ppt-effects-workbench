@@ -1,0 +1,1611 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>版式编辑器</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.5 "Microsoft YaHei", system-ui, sans-serif; background: #f2f4f7; color: #1d2733; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 14px; background: #fff; border-bottom: 1px solid #dbe1ea; }
+  h1 { font-size: 15px; margin: 0 10px 0 0; }
+  select, button, input { font: inherit; }
+  select, button { padding: 5px 8px; border: 1px solid #c5cdd8; border-radius: 6px; background: #fff; color: #1d2733; }
+  button.primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  button.danger { color: #b42318; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; padding: 12px; }
+  .stage { background: #fff; border: 1px solid #dbe1ea; border-radius: 8px; padding: 8px; overflow: auto; }
+  canvas { display: block; width: 100%; height: auto; background: #fff; cursor: crosshair; border-radius: 4px; }
+  aside { background: #fff; border: 1px solid #dbe1ea; border-radius: 8px; padding: 10px; max-height: calc(100vh - 80px); overflow: auto; }
+  .hint { color: #667085; font-size: 12px; }
+  .box-row { display: grid; grid-template-columns: 18px 20px 70px 1fr 56px 24px 24px 32px 24px; gap: 5px; align-items: center; border-bottom: 1px solid #eef1f5; padding: 4px 0; cursor: pointer; }
+  .box-row.selected { background: #eef4ff; }
+  .box-row:hover { background: #f6f8fb; }
+  .box-row.dragging { opacity: 0.35; }
+  .box-row.drop-target { outline: 2px dashed #1f6feb; outline-offset: -2px; }
+  .layer-handle { cursor: grab; color: #98a2b3; font-size: 14px; line-height: 1; user-select: none; }
+  .layer-badge { font-size: 10px; color: #475467; white-space: nowrap; }
+  .layer-move { padding: 1px 4px; font-size: 11px; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; }
+  .coords { font-size: 10.5px; color: #667085; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    aside { max-height: none; }
+  }
+</style>
+
+<style>
+  header { display: none !important; }
+  #editor-bar { position: sticky; top: 0; z-index: 20; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    padding: 10px 14px; background: #fff; border-bottom: 1px solid #dbe1ea; }
+  #editor-bar strong { font-size: 15px; margin-right: 8px; }
+  #editor-bar input { min-width: 180px; }
+  #editor-bar .primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  #editor-status { color: #667085; font-size: 12px; margin-left: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>版式槽位标注</h1>
+  <label>页 <select id="page"></select></label>
+  <label>新框角色 <select id="role">
+    <option>标题</option><option selected>文框</option><option>图形框</option><option>导航</option><option>页脚</option>
+  </select></label>
+  <button class="primary" id="savePage">保存当页修改</button>
+  <span id="saveState" class="hint"></span>
+  <button id="clearSaves">清空全部保存</button>
+  <div class="actions" style="margin:0">
+    <button id="zoomOut" title="缩小">−</button>
+    <span id="zoomLabel" class="hint">100%</span>
+    <button id="zoomIn" title="放大">+</button>
+  </div>
+  <button class="primary" id="exportAll">导出全部 JSON</button>
+  <button id="exportPage">只导出本页</button>
+  <button id="resetPage">恢复本页</button>
+</header>
+
+<div id="editor-bar">
+  <strong>版式编辑器</strong>
+  <span class="hint" id="editor-kicker">新版式</span>
+  <select id="base-layout"></select>
+  <button id="load-base">添加版式</button>
+  <button id="blank-canvas">添加空白画布</button>
+  <input id="layout-name" placeholder="新版式名称" value="我的版式">
+  <select id="new-role" title="新框角色">
+    <option>标题</option><option selected>文框</option><option>图形框</option><option>导航</option><option>页脚</option>
+  </select>
+  <button class="primary" id="save-draft">保存为草稿</button>
+  <button class="primary" id="save-export">保存并导出</button>
+  <button id="gray-mode" style="display:none">灰块选择模式</button>
+  <button class="primary" id="gray-save" style="display:none">保存修改</button>
+  <button id="gray-cancel" style="display:none">取消</button>
+  <span class="hint" id="gray-state"></span>
+  <span id="editor-status"></span>
+</div>
+
+<main>
+  <section class="stage">
+    <div id="gray-debug" style="display:none;font:12px/1.6 Consolas,monospace;color:#1f6feb;padding:2px 4px">drag: idle</div>
+    <canvas id="canvas" width="1280" height="720"></canvas>
+    <p class="hint">左键选中：方形控制点拖边/角直线缩放；蓝色小圆点=编辑后的真实顶点；右键对象进入顶点编辑，拖动顶点改角、菱形改曲度，顶点模式下右键边可新增点，单击顶点切回直线缩放；Ctrl+拖动整体等比缩放。切页前会自动保存当前页。</p>
+  </section>
+  <aside>
+    <p class="hint" id="summary"></p>
+    <p class="hint">右侧列表从上到下 = 图层从高到低。拖动行或点 ↑ / ↓ 调整；列表会标出被上方框压住的对象。图片框应压在装饰上，导航/标题/文框应压在图片上。</p>
+    <div class="actions">
+      <button id="undo">撤销上一个新框</button>
+      <button id="clearNew" class="danger">清空本页新增框</button>
+    </div>
+    <div id="list"></div>
+    <div id="gray-panel" style="display:none">
+      <p class="hint">灰块模式：拖动鼠标框选 → 右侧点「确定」确认 → 再点灰块切换 灰/绿/红；「×」取消选取。</p>
+      <div class="actions" style="margin:6px 0">
+        <button id="gray-new" class="primary">新建灰块选区</button>
+      </div>
+      <p class="hint">灰块模式：拖动鼠标框选 → 右侧点「确定」确认 → 再点灰块切换 灰/绿/红；「×」取消选取。</p>
+      <div id="gray-pending"></div>
+    </div>
+  </aside>
+</main>
+<script>
+const ORIGINAL = {"page":"1280x720","pages":[{"page":1,"slots":[{"role":"标题","x":60,"y":28,"w":1160,"h":56,"from":"default-top"},{"role":"图形框","x":0,"y":158,"w":1280,"h":222,"from":"big#1"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"default-bottom"}]},{"page":2,"slots":[{"role":"导航","x":37,"y":95,"w":1204,"h":61,"from":"top-bar"},{"role":"标题","x":60,"y":24,"w":1160,"h":52,"from":"manual"},{"role":"图形框","x":357,"y":346,"w":565,"h":373,"from":"circle"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"manual"}]},{"page":3,"slots":[{"role":"标题","x":60,"y":28,"w":1160,"h":56,"from":"default-top"},{"role":"文框","x":60,"y":100,"w":373,"h":276,"from":"grid-3x2"},{"role":"文框","x":453,"y":100,"w":373,"h":276,"from":"grid-3x2"},{"role":"文框","x":846,"y":100,"w":373,"h":276,"from":"grid-3x2"},{"role":"文框","x":60,"y":392,"w":373,"h":276,"from":"grid-3x2"},{"role":"文框","x":453,"y":392,"w":373,"h":276,"from":"grid-3x2"},{"role":"文框","x":846,"y":392,"w":373,"h":276,"from":"grid-3x2"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"default-bottom"}]},{"page":4,"slots":[{"role":"标题","x":490,"y":40,"w":740,"h":56,"from":"manual"},{"role":"图形框","x":0,"y":0,"w":477,"h":719,"from":"left-block"},{"role":"文框","x":110,"y":224,"w":346,"h":437,"from":"card1"},{"role":"文框","x":499,"y":224,"w":346,"h":437,"from":"card2"},{"role":"文框","x":887,"y":224,"w":346,"h":437,"from":"card3"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"manual"}]},{"page":5,"slots":[{"role":"导航","x":53,"y":103,"w":1173,"h":76,"from":"top-band"},{"role":"标题","x":60,"y":191,"w":1160,"h":56,"from":"default-top"},{"role":"文框","x":60,"y":263,"w":373,"h":194,"from":"grid-3x2"},{"role":"文框","x":453,"y":263,"w":373,"h":194,"from":"grid-3x2"},{"role":"文框","x":846,"y":263,"w":373,"h":194,"from":"grid-3x2"},{"role":"文框","x":60,"y":473,"w":373,"h":194,"from":"grid-3x2"},{"role":"文框","x":453,"y":473,"w":373,"h":194,"from":"grid-3x2"},{"role":"文框","x":846,"y":473,"w":373,"h":194,"from":"grid-3x2"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"default-bottom"}]},{"page":6,"slots":[{"role":"标题","x":60,"y":20,"w":1160,"h":48,"from":"manual"},{"role":"文框","x":64,"y":120,"w":484,"h":138,"from":"row1"},{"role":"文框","x":64,"y":319,"w":484,"h":138,"from":"row2"},{"role":"文框","x":64,"y":517,"w":484,"h":138,"from":"row3"},{"role":"图形框","x":650,"y":67,"w":191,"h":252,"from":"img1"},{"role":"图形框","x":1088,"y":67,"w":191,"h":252,"from":"img2"},{"role":"图形框","x":650,"y":336,"w":191,"h":252,"from":"img3"},{"role":"图形框","x":1088,"y":336,"w":191,"h":252,"from":"img4"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"manual"}]},{"page":7,"slots":[{"role":"导航","x":509,"y":106,"w":697,"h":69,"from":"top-band"},{"role":"标题","x":60,"y":187,"w":1160,"h":56,"from":"default-top"},{"role":"文框","x":85,"y":196,"w":1110,"h":134,"from":"card#1"},{"role":"文框","x":85,"y":363,"w":1110,"h":134,"from":"card#2"},{"role":"文框","x":85,"y":530,"w":1110,"h":134,"from":"card#3"},{"role":"文框","x":85,"y":530,"w":412,"h":134,"from":"card#4"},{"role":"文框","x":85,"y":196,"w":412,"h":134,"from":"card#5"},{"role":"文框","x":85,"y":363,"w":412,"h":134,"from":"card#6"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"default-bottom"}]},{"page":8,"slots":[{"role":"标题","x":60,"y":30,"w":1160,"h":56,"from":"manual"},{"role":"文框","x":164,"y":200,"w":951,"h":130,"from":"row1"},{"role":"文框","x":164,"y":340,"w":951,"h":130,"from":"row2"},{"role":"文框","x":164,"y":480,"w":951,"h":130,"from":"row3"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"manual"}]},{"page":9,"slots":[{"role":"标题","x":60,"y":28,"w":1160,"h":56,"from":"default-top"},{"role":"文框","x":782,"y":118,"w":412,"h":378,"from":"card#1"},{"role":"文框","x":346,"y":118,"w":407,"h":378,"from":"card#2"},{"role":"文框","x":782,"y":520,"w":412,"h":144,"from":"card#3"},{"role":"文框","x":346,"y":520,"w":407,"h":144,"from":"card#4"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"default-bottom"}]},{"page":10,"slots":[{"role":"标题","x":60,"y":20,"w":1160,"h":48,"from":"manual"},{"role":"图形框","x":82,"y":188,"w":286,"h":286,"from":"card1"},{"role":"图形框","x":384,"y":118,"w":286,"h":286,"from":"card2"},{"role":"图形框","x":653,"y":188,"w":286,"h":286,"from":"card3"},{"role":"图形框","x":956,"y":118,"w":286,"h":286,"from":"card4"},{"role":"文框","x":101,"y":508,"w":165,"h":163,"from":"note1"},{"role":"文框","x":408,"y":428,"w":165,"h":151,"from":"note2"},{"role":"文框","x":677,"y":508,"w":165,"h":163,"from":"note3"},{"role":"文框","x":983,"y":428,"w":165,"h":151,"from":"note4"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"manual"}]},{"page":11,"slots":[{"role":"标题","x":60,"y":20,"w":1160,"h":48,"from":"manual"},{"role":"图形框","x":456,"y":126,"w":366,"h":366,"from":"circle"},{"role":"文框","x":67,"y":568,"w":213,"h":112,"from":"block1"},{"role":"文框","x":377,"y":568,"w":213,"h":112,"from":"block2"},{"role":"文框","x":688,"y":568,"w":213,"h":112,"from":"block3"},{"role":"文框","x":1002,"y":568,"w":213,"h":112,"from":"block4"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"manual"}]},{"page":12,"slots":[{"role":"标题","x":60,"y":20,"w":1160,"h":48,"from":"manual"},{"role":"文框","x":67,"y":185,"w":357,"h":93,"from":"row1"},{"role":"文框","x":67,"y":384,"w":357,"h":93,"from":"row2"},{"role":"文框","x":67,"y":583,"w":357,"h":93,"from":"row3"},{"role":"图形框","x":550,"y":106,"w":657,"h":276,"from":"big1"},{"role":"图形框","x":493,"y":400,"w":638,"h":276,"from":"big2"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"manual"}]},{"page":13,"slots":[{"role":"标题","x":60,"y":28,"w":1160,"h":56,"from":"default-top"},{"role":"文框","x":656,"y":118,"w":305,"h":259,"from":"card#1"},{"role":"文框","x":656,"y":409,"w":305,"h":259,"from":"card#2"},{"role":"文框","x":318,"y":118,"w":305,"h":259,"from":"card#3"},{"role":"文框","x":318,"y":409,"w":305,"h":259,"from":"card#4"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"default-bottom"}]},{"page":14,"slots":[{"role":"标题","x":60,"y":24,"w":1160,"h":52,"from":"manual"},{"role":"图形框","x":463,"y":174,"w":362,"h":362,"from":"circle"},{"role":"文框","x":60,"y":194,"w":252,"h":99,"from":"c1"},{"role":"文框","x":967,"y":194,"w":252,"h":99,"from":"c2"},{"role":"文框","x":60,"y":473,"w":252,"h":99,"from":"c3"},{"role":"文框","x":964,"y":473,"w":252,"h":99,"from":"c4"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"manual"}]},{"page":15,"slots":[{"role":"标题","x":60,"y":16,"w":1160,"h":44,"from":"manual"},{"role":"图形框","x":18,"y":72,"w":1243,"h":259,"from":"banner"},{"role":"文框","x":78,"y":522,"w":224,"h":109,"from":"col1"},{"role":"文框","x":387,"y":522,"w":224,"h":109,"from":"col2"},{"role":"文框","x":691,"y":522,"w":223,"h":109,"from":"col3"},{"role":"文框","x":997,"y":522,"w":223,"h":109,"from":"col4"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"manual"}]},{"page":16,"slots":[{"role":"标题","x":60,"y":24,"w":1160,"h":52,"from":"manual"},{"role":"图形框","x":387,"y":140,"w":293,"h":247,"from":"circle1"},{"role":"图形框","x":644,"y":140,"w":247,"h":293,"from":"circle2"},{"role":"文框","x":69,"y":180,"w":270,"h":159,"from":"c1"},{"role":"文框","x":941,"y":180,"w":270,"h":159,"from":"c2"},{"role":"文框","x":69,"y":464,"w":270,"h":159,"from":"c3"},{"role":"文框","x":941,"y":464,"w":270,"h":159,"from":"c4"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"manual"}]},{"page":17,"slots":[{"role":"标题","x":60,"y":28,"w":1160,"h":56,"from":"default-top"},{"role":"文框","x":901,"y":117,"w":291,"h":506,"from":"card#2"},{"role":"文框","x":83,"y":113,"w":291,"h":506,"from":"card#3"},{"role":"文框","x":428,"y":244,"w":423,"h":273,"from":"card#1"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"default-bottom"}]},{"page":18,"slots":[{"role":"标题","x":60,"y":20,"w":1160,"h":48,"from":"manual"},{"role":"文框","x":70,"y":120,"w":330,"h":480,"from":"col1"},{"role":"文框","x":470,"y":120,"w":330,"h":480,"from":"col2"},{"role":"文框","x":870,"y":120,"w":330,"h":480,"from":"col3"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"manual"}]},{"page":19,"slots":[{"role":"导航","x":355,"y":50,"w":568,"h":42,"from":"top-band"},{"role":"标题","x":60,"y":104,"w":1160,"h":56,"from":"default-top"},{"role":"文框","x":60,"y":176,"w":373,"h":238,"from":"grid-3x2"},{"role":"文框","x":453,"y":176,"w":373,"h":238,"from":"grid-3x2"},{"role":"文框","x":846,"y":176,"w":373,"h":238,"from":"grid-3x2"},{"role":"文框","x":60,"y":430,"w":373,"h":238,"from":"grid-3x2"},{"role":"文框","x":453,"y":430,"w":373,"h":238,"from":"grid-3x2"},{"role":"文框","x":846,"y":430,"w":373,"h":238,"from":"grid-3x2"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"default-bottom"}]},{"page":20,"slots":[{"role":"导航","x":73,"y":65,"w":1133,"h":75,"from":"top-band"},{"role":"标题","x":60,"y":152,"w":1160,"h":56,"from":"default-top"},{"role":"文框","x":415,"y":202,"w":446,"h":293,"from":"card#1"},{"role":"文框","x":257,"y":540,"w":768,"h":57,"from":"card#2"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"default-bottom"}]},{"page":21,"slots":[{"role":"导航","x":20,"y":518,"w":210,"h":31,"from":"left-column"},{"role":"标题","x":60,"y":28,"w":1160,"h":56,"from":"default-top"},{"role":"文框","x":489,"y":101,"w":301,"h":291,"from":"card#3"},{"role":"文框","x":85,"y":101,"w":257,"h":248,"from":"card#2"},{"role":"文框","x":937,"y":100,"w":257,"h":248,"from":"card#4"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"default-bottom"}]},{"page":22,"slots":[{"role":"标题","x":60,"y":24,"w":1160,"h":52,"from":"manual"},{"role":"文框","x":45,"y":264,"w":382,"h":386,"from":"c1"},{"role":"文框","x":467,"y":347,"w":344,"h":293,"from":"c2"},{"role":"文框","x":880,"y":264,"w":382,"h":386,"from":"c3"},{"role":"页脚","x":60,"y":676,"w":1160,"h":28,"from":"manual"}]}]};
+const COLORS = { '标题': '#2563eb', '文框': '#15803d', '图形框': '#b42318', '导航': '#7c3aed', '装饰': '#228b3c', '占位': '#c0392b', '未标': '#667085', '页脚': '#667085' };
+const clone = (value) => JSON.parse(JSON.stringify(value));
+const state = clone(ORIGINAL);
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const pageSelect = document.getElementById('page');
+const roleSelect = document.getElementById('role');
+const listEl = document.getElementById('list');
+const summaryEl = document.getElementById('summary');
+const grayStateEl = document.getElementById('gray-state');
+const grayDebugEl = document.getElementById('gray-debug');
+let page = 1;
+let image = new Image();
+let drawing = null;
+let newBoxes = [];
+let selected = null;
+let drag = null;
+const HANDLE = 12;
+let editMode = 'box';
+let zoom = 1;
+let history = [];
+let clipboard = null;
+let grayMode = false;
+let grayBlocks = [];
+let grayStore = {};
+let graySnapshot = null;
+let grayPending = [];
+let grayDrag = null;
+let grayCreating = false;
+let grayCreateRect = null;
+let grayMarks = {};   // key -> '装饰' | '占位'（按灰块自身存，不依赖槽位）
+try { grayStore = JSON.parse(localStorage.getItem('ppt-layout-gray') || '{}') || {}; } catch (_error) { grayStore = {}; }
+const GRAY_FILL = { '': 'rgba(140,140,140,0.45)', '装饰': 'rgba(34,139,60,0.55)', '占位': 'rgba(205,55,45,0.55)' };
+const GRAY_STROKE = { '': 'rgba(90,90,90,0.9)', '装饰': 'rgba(22,110,45,1)', '占位': 'rgba(170,35,25,1)' };
+function setStatus(text) {
+  if (typeof window.__setStatus === 'function') window.__setStatus(text);
+}
+
+function grayPageKey() { return (window.__layoutBase || ''); }
+function grayList() { return grayStore[grayPageKey()] || []; }
+function graySet(list) { grayStore[grayPageKey()] = list; localStorage.setItem('ppt-layout-gray', JSON.stringify(grayStore)); }
+function grayIdentity(block) {
+  return block.index !== undefined && block.index !== null ? String(block.index) : (Math.round(block.x) + ',' + Math.round(block.y));
+}
+function grayOutline(block) {
+  // 用原版式的真实轮廓点；没有就退化为四角
+  const points = Array.isArray(block.outline) ? block.outline : [];
+  if (points.length >= 3) return points;
+  return [[block.x, block.y], [block.x + block.w, block.y],
+          [block.x + block.w, block.y + block.h], [block.x, block.y + block.h]];
+}
+function grayPath(block) {
+  const points = grayOutline(block);
+  ctx.beginPath();
+  ctx.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i][0], points[i][1]);
+  ctx.closePath();
+}
+function pointInPolygon(point, polygon) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
+    const xi = polygon[i][0], yi = polygon[i][1];
+    const xj = polygon[j][0], yj = polygon[j][1];
+    const intersect = ((yi > point.y) !== (yj > point.y))
+      && (point.x < (xj - xi) * (point.y - yi) / ((yj - yi) || 1e-9) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+function grayHit(point) {
+  for (let index = grayBlocks.length - 1; index >= 0; index -= 1) {
+    const block = grayBlocks[index];
+    if (pointInPolygon(point, grayOutline(block))) return block;
+  }
+  return null;
+}
+function grayMarkOf(block) {
+  const key = grayIdentity(block);
+  if (grayMarks[key]) return grayMarks[key];
+  const hit = grayList().find((item) => grayIdentity(item) === key);
+  return hit ? hit.mark : '';
+}
+function dedupeGraySlots() {
+  const slots = current().slots;
+  const seen = new Set();
+  for (let index = slots.length - 1; index >= 0; index -= 1) {
+    const slot = slots[index];
+    if (!slot.gray) continue;
+    const key = slot.blockIndex !== undefined
+      ? 'b' + slot.blockIndex
+      : 'r' + Math.round(slot.x) + ',' + Math.round(slot.y);
+    if (seen.has(key)) slots.splice(index, 1);
+    else seen.add(key);
+  }
+}
+
+function graySlotAt(p) {
+  const list = topFirst().filter((box) => box.gray);
+  for (const box of list) {
+    if (p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h) return box;
+  }
+  return null;
+}
+
+function grayEdgesAt(box, p, tol) {
+  const t = tol || 16;
+  return {
+    l: Math.abs(p.x - box.x) <= t,
+    r: Math.abs(p.x - (box.x + box.w)) <= t,
+    t: Math.abs(p.y - box.y) <= t,
+    b: Math.abs(p.y - (box.y + box.h)) <= t,
+  };
+}
+
+function ensureGraySlot(block) {
+  const slots = current().slots;
+  const found = slots.find((slot) => slot.gray && slot.blockIndex !== undefined && slot.blockIndex === block.index)
+    || slots.find((slot) => slot.gray && Math.abs(slot.x - block.x) < 4 && Math.abs(slot.y - block.y) < 4);
+  if (found) return found;
+  const box = {
+    role: grayMarkOf(block) || '未标',
+    x: block.x, y: block.y, w: block.w, h: block.h, from: 'gray', gray: true, blockIndex: block.index,
+  };
+  slots.push(box);
+  return box;
+}
+
+document.getElementById('gray-new').addEventListener('click', () => {
+  if (!grayMode) return;
+  grayCreating = true;
+  grayCreateRect = null;
+  setStatus('新建灰块选区：在画布上拖出矩形');
+});
+
+function renderGrayPanel() {
+  const box = document.getElementById('gray-pending');
+  if (!box) return;
+  box.innerHTML = '';
+  const manual = current().slots.filter((slot) => slot.gray && slot.blockIndex === undefined);
+  const list = grayPending.length ? grayPending.slice() : grayBlocks.concat(manual);
+  if (!list.length) {
+    box.innerHTML = '<p class="hint">本页没有识别到灰块。</p>';
+    return;
+  }
+  const tip = document.createElement('p');
+  tip.className = 'hint';
+  tip.textContent = '每行可直接改 X / Y / W / H，点「选中」在画布上操作，点「切换」改 占位/装饰';
+  box.appendChild(tip);
+
+  for (const block of list) {
+    const slot = block.gray ? block : ensureGraySlot(block);
+    const row = document.createElement('div');
+    row.className = 'box-row' + (slot === selected ? ' selected' : '');
+    row.style.display = 'flex';
+    row.style.flexWrap = 'wrap';
+    row.style.gap = '4px';
+    row.style.alignItems = 'center';
+    row.style.padding = '4px 0';
+    row.style.borderBottom = '1px solid #eef1f5';
+
+    const label = document.createElement('span');
+    label.className = 'coords';
+    label.textContent = String(slot.role || '占位');
+    label.style.minWidth = '30px';
+    label.style.fontWeight = 'bold';
+    label.style.color = slot.role === '装饰' ? '#1f6f3a' : (slot.role === '占位' ? '#b42318' : '#667085');
+    row.appendChild(label);
+
+    for (const key of ['x', 'y', 'w', 'h']) {
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.value = String(Math.round(Number(slot[key]) || 0));
+      input.style.width = '58px';
+      input.style.font = '12px Consolas, monospace';
+      input.title = key.toUpperCase();
+      input.addEventListener('change', () => {
+        const next = Number(input.value);
+        if (!Number.isFinite(next)) return;
+        slot[key] = (key === 'w' || key === 'h') ? Math.max(8, next) : next;
+        // 灰块选框：按新的 x/y/w/h 重建轮廓，否则拖/改都不会生效
+        const gx = Number(slot.x) || 0;
+        const gy = Number(slot.y) || 0;
+        const gw = Math.max(8, Number(slot.w) || 8);
+        const gh = Math.max(8, Number(slot.h) || 8);
+        slot.x = gx; slot.y = gy; slot.w = gw; slot.h = gh;
+        slot.points = [{ x: gx, y: gy }, { x: gx + gw, y: gy }, { x: gx + gw, y: gy + gh }, { x: gx, y: gy + gh }];
+        slot.curves = [];
+        refreshBox(slot);
+        selected = slot;
+        draw();
+        renderList();
+        setStatus('已改选框 ' + key.toUpperCase() + ' = ' + Math.round(slot[key]));
+      });
+      row.appendChild(input);
+    }
+
+    const pick = document.createElement('button');
+    pick.textContent = '选中';
+    pick.className = 'layer-move';
+    pick.addEventListener('click', () => {
+      selected = slot;
+      draw();
+      renderList();
+      renderGrayPanel();
+      setStatus('已选中；可按 G 切换 占位/装饰');
+    });
+    row.appendChild(pick);
+
+    const toggle = document.createElement('button');
+    toggle.textContent = '切换';
+    toggle.className = 'layer-move';
+    toggle.addEventListener('click', () => {
+      slot.role = slot.role === '未标' ? '装饰' : (slot.role === '装饰' ? '占位' : '未标');
+      selected = slot;
+      grayMarks[grayIdentity(block)] = slot.role;
+      draw();
+      renderList();
+      renderGrayPanel();
+      setStatus('已切换：' + slot.role);
+    });
+    row.appendChild(toggle);
+
+    box.appendChild(row);
+  }
+}
+
+function current() {
+  return state.pages.find((item) => item.page === page);
+}
+function allBoxes() {
+  return current().slots.concat(newBoxes);
+}
+// z 越大越靠上；列表第一行是顶层。旧数据没有 z 时按原数组顺序补。
+function normalizeLayers() {
+  const all = allBoxes();
+  all.forEach((box, index) => {
+    if (!Number.isFinite(Number(box.z))) box.z = index;
+  });
+  const sorted = all.slice().sort((a, b) => Number(a.z) - Number(b.z));
+  sorted.forEach((box, index) => { box.z = index; });
+}
+function topFirst() {
+  normalizeLayers();
+  return allBoxes().slice().sort((a, b) => Number(b.z) - Number(a.z));
+}
+function bottomFirst() {
+  return topFirst().slice().reverse();
+}
+function applyLayerOrder(topRows) {
+  topRows.slice().reverse().forEach((box, index) => { box.z = index; });
+}
+function layerLabel(box) {
+  const total = allBoxes().length;
+  return '第 ' + (total - Number(box.z)) + ' / ' + total + ' 层';
+}
+function coveredBy(box) {
+  const area = Math.max(1, Number(box.w) * Number(box.h));
+  return topFirst().filter((other) => {
+    if (other === box || Number(other.z) <= Number(box.z)) return false;
+    const w = Math.max(0, Math.min(box.x + box.w, other.x + other.w) - Math.max(box.x, other.x));
+    const h = Math.max(0, Math.min(box.y + box.h, other.y + other.h) - Math.max(box.y, other.y));
+    return w * h > area * 0.35;
+  }).length;
+}
+function storageKey() {
+  return 'ppt-slot-annotate-p' + String(page).padStart(2, '0');
+}
+function snapshot() {
+  return {
+    page,
+    slots: JSON.parse(JSON.stringify(current().slots)),
+    newBoxes: JSON.parse(JSON.stringify(newBoxes)),
+  };
+}
+function pushHistory() {
+  history.push(snapshot());
+  if (history.length > 80) history.shift();
+}
+function undo() {
+  const item = history.pop();
+  if (!item) return;
+  if (item.page !== page) return;
+  current().slots = item.slots;
+  newBoxes = item.newBoxes;
+  selected = null;
+  draw();
+  renderList();
+}
+function copySelected() {
+  if (!selected) return;
+  clipboard = JSON.parse(JSON.stringify(selected));
+}
+function pasteClipboard() {
+  if (!clipboard) return;
+  const box = JSON.parse(JSON.stringify(clipboard));
+  box.points = (box.points || []).map((point) => ({ x: point.x + 20, y: point.y + 20 }));
+  box.curves = box.curves || [null, null, null, null];
+  box.from = 'paste';
+  pushHistory();
+  refreshBox(box);
+  if (box.gray) {
+    // 灰块选区：粘贴后是“新的手动选区”，不能沿用原 blockIndex（否则被判为同一块）
+    box.blockIndex = undefined;
+    delete box.blockIndex;
+    current().slots.push(box);
+    selected = box;
+    editMode = 'box';
+    draw();
+    renderList();
+    renderGrayPanel();
+    setStatus('已粘贴为新的灰块选区（按 G 设置 未标/装饰/占位）');
+    return;
+  }
+  newBoxes.push(box);
+  selected = box;
+  editMode = 'box';
+  draw();
+  renderList();
+}
+function savePage() {
+  normalizeLayers();
+  const item = current();
+  item.slots = item.slots.concat(newBoxes);
+  newBoxes = [];
+  localStorage.setItem(storageKey(), JSON.stringify(item.slots));
+  saveStateEl.textContent = '已保存 p' + String(page).padStart(2, '0');
+  draw();
+  renderList();
+}
+function setZoom(next) {
+  zoom = Math.max(0.5, Math.min(4, next));
+  canvas.style.width = (zoom * 100) + '%';
+  zoomLabel.textContent = Math.round(zoom * 100) + '%';
+}
+function loadPage() {
+  newBoxes = [];
+  selected = null;
+  editMode = 'box';
+  drag = null;
+  drawing = null;
+  history = [];
+  const item = current();
+  const saved = localStorage.getItem(storageKey());
+  if (saved) {
+    try {
+      item.slots = JSON.parse(saved);
+      saveStateEl.textContent = '已恢复保存 p' + String(page).padStart(2, '0');
+    } catch (_error) {
+      saveStateEl.textContent = '保存数据损坏，已用原始槽位';
+    }
+  } else {
+    saveStateEl.textContent = '未保存';
+  }
+  image = new Image();
+  image.onload = draw;
+  image.src = 'layouts/p' + String(page).padStart(2, '0') + '.png';
+  renderList();
+}
+function ensureShape(box) {
+  if (!Array.isArray(box.points) || box.points.length < 3) {
+    const x = Number(box.x) || 0;
+    const y = Number(box.y) || 0;
+    const w = Number(box.w) || 8;
+    const h = Number(box.h) || 8;
+    box.points = [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
+  }
+  if (!Array.isArray(box.curves)) box.curves = [];
+  if (box.curves.length !== box.points.length) {
+    const oldCurves = box.curves;
+    box.curves = Array.from({ length: box.points.length }, (_, index) => oldCurves[index] || null);
+  }
+  return box;
+}
+function refreshBox(box) {
+  ensureShape(box);
+  const xs = box.points.map((point) => point.x);
+  const ys = box.points.map((point) => point.y);
+  box.x = Math.max(0, Math.min(...xs));
+  box.y = Math.max(0, Math.min(...ys));
+  box.w = Math.max(8, Math.max(...xs) - box.x);
+  box.h = Math.max(8, Math.max(...ys) - box.y);
+}
+function edgeControl(box, index) {
+  ensureShape(box);
+  const a = box.points[index];
+  const b = box.points[(index + 1) % box.points.length];
+  return box.curves[index] || { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+function shapePath(box) {
+  ensureShape(box);
+  ctx.beginPath();
+  ctx.moveTo(box.points[0].x, box.points[0].y);
+  for (let index = 0; index < box.points.length; index += 1) {
+    const next = box.points[(index + 1) % box.points.length];
+    const control = edgeControl(box, index);
+    const straight = !box.curves[index]
+      || (Math.abs(control.x - (box.points[index].x + next.x) / 2) < 0.5
+        && Math.abs(control.y - (box.points[index].y + next.y) / 2) < 0.5);
+    if (straight) ctx.lineTo(next.x, next.y);
+    else ctx.quadraticCurveTo(control.x, control.y, next.x, next.y);
+  }
+  ctx.closePath();
+}
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (image.complete) ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  for (const box of bottomFirst()) {
+    if (grayMode) {
+      if (!box.gray) continue;      // 灰块模式只画灰块选框（颜色=角色：装饰绿/占位红）
+    } else if (box.gray) {
+      continue;                      // 正常模式不画灰块选框
+    }
+    drawBox(box, newBoxes.includes(box));
+  }
+  if (grayCreateRect) {
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = '#c0392b';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(grayCreateRect.x, grayCreateRect.y, grayCreateRect.w, grayCreateRect.h);
+    ctx.setLineDash([]);
+  }
+  if (selected) drawSelection(selected);
+  if (drawing) {
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(drawing.x, drawing.y, drawing.w, drawing.h);
+    ctx.setLineDash([]);
+  }
+}
+function drawBox(box, isNew) {
+  ensureShape(box);
+  refreshBox(box);
+  const color = COLORS[box.role] || '#667085';
+  shapePath(box);
+  ctx.fillStyle = color + '18';
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.font = 'bold 16px "Microsoft YaHei", sans-serif';
+  ctx.fillText((isNew ? '新·' : '') + box.role, box.x + 4, box.y + 19);
+}
+function drawSelection(box) {
+  ensureShape(box);
+  refreshBox(box);
+  ctx.setLineDash([6, 4]);
+  ctx.strokeStyle = '#111827';
+  ctx.lineWidth = 2;
+  if (editMode === 'vertex') {
+    shapePath(box);
+    ctx.stroke();
+  } else {
+    ctx.strokeRect(box.x, box.y, box.w, box.h);
+    // 默认缩放模式仍显示编辑后的真实顶点，避免看起来像被重置成矩形。
+    for (const point of box.points) {
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#2563eb';
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+  ctx.setLineDash([]);
+  for (const handle of handlesFor(box)) {
+    ctx.fillStyle = handle.kind === 'curve' ? '#fff7ed' : '#fff';
+    ctx.strokeStyle = handle.kind === 'curve' ? '#c2410c' : '#111827';
+    ctx.lineWidth = 2;
+    if (handle.kind === 'curve') {
+      ctx.beginPath();
+      ctx.moveTo(handle.x, handle.y - 7);
+      ctx.lineTo(handle.x + 7, handle.y);
+      ctx.lineTo(handle.x, handle.y + 7);
+      ctx.lineTo(handle.x - 7, handle.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (handle.kind === 'vertex') {
+      ctx.beginPath();
+      ctx.arc(handle.x, handle.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillRect(handle.x - HANDLE / 2, handle.y - HANDLE / 2, HANDLE, HANDLE);
+      ctx.strokeRect(handle.x - HANDLE / 2, handle.y - HANDLE / 2, HANDLE, HANDLE);
+    }
+  }
+}
+function boxHandles(box) {
+  ensureShape(box);
+  refreshBox(box);
+  const x1 = box.x, y1 = box.y, x2 = box.x + box.w, y2 = box.y + box.h;
+  const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+  return [
+    { kind: 'box', name: 'nw', x: x1, y: y1 }, { kind: 'box', name: 'n', x: cx, y: y1 }, { kind: 'box', name: 'ne', x: x2, y: y1 },
+    { kind: 'box', name: 'e', x: x2, y: cy }, { kind: 'box', name: 'se', x: x2, y: y2 }, { kind: 'box', name: 's', x: cx, y: y2 },
+    { kind: 'box', name: 'sw', x: x1, y: y2 }, { kind: 'box', name: 'w', x: x1, y: cy },
+  ];
+}
+function vertexHandles(box) {
+  ensureShape(box);
+  refreshBox(box);
+  const handles = [];
+  box.points.forEach((point, index) => handles.push({ kind: 'vertex', index, name: 'v' + index, x: point.x, y: point.y }));
+  for (let index = 0; index < box.points.length; index += 1) {
+    const control = edgeControl(box, index);
+    handles.push({ kind: 'curve', index, name: 'c' + index, x: control.x, y: control.y });
+  }
+  return handles;
+}
+function handlesFor(box) {
+  return editMode === 'vertex' ? vertexHandles(box) : boxHandles(box);
+}
+function point(event) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: Math.max(0, Math.min(1280, (event.clientX - rect.left) * canvas.width / rect.width)),
+    y: Math.max(0, Math.min(720, (event.clientY - rect.top) * canvas.height / rect.height)),
+  };
+}
+function hitHandle(box, p) {
+  if (!box) return null;
+  const handles = handlesFor(box);
+  const ordered = handles.filter((handle) => handle.kind !== 'box').concat(handles.filter((handle) => handle.kind === 'box'));
+  for (const handle of ordered) {
+    if (Math.hypot(p.x - handle.x, p.y - handle.y) <= HANDLE) return handle;
+  }
+  return null;
+}
+function hitBox(p) {
+  const boxes = topFirst().filter((box) => (grayMode ? box.gray : !box.gray));
+  for (const box of boxes) {
+    if (p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h) {
+      return { box, index: boxes.indexOf(box), isNew: newBoxes.includes(box) };
+    }
+  }
+  return null;
+}
+function edgeAt(box, p) {
+  ensureShape(box);
+  let best = -1;
+  let bestDistance = 18;
+  for (let index = 0; index < box.points.length; index += 1) {
+    const a = box.points[index];
+    const b = box.points[(index + 1) % box.points.length];
+    if (Math.hypot(p.x - a.x, p.y - a.y) < 14 || Math.hypot(p.x - b.x, p.y - b.y) < 14) continue;
+    const vx = b.x - a.x;
+    const vy = b.y - a.y;
+    const length2 = vx * vx + vy * vy;
+    const t = Math.max(0.05, Math.min(0.95, ((p.x - a.x) * vx + (p.y - a.y) * vy) / Math.max(1, length2)));
+    const distance = Math.hypot(p.x - (a.x + vx * t), p.y - (a.y + vy * t));
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = index;
+    }
+  }
+  return best;
+}
+function addPointOnEdge(box, index, p) {
+  const a = box.points[index];
+  const b = box.points[(index + 1) % box.points.length];
+  const vx = b.x - a.x;
+  const vy = b.y - a.y;
+  const length2 = vx * vx + vy * vy;
+  const t = Math.max(0.05, Math.min(0.95, ((p.x - a.x) * vx + (p.y - a.y) * vy) / Math.max(1, length2)));
+  box.points.splice(index + 1, 0, {
+    x: Math.round(a.x + vx * t),
+    y: Math.round(a.y + vy * t),
+  });
+  box.curves[index] = null;
+  box.curves.splice(index + 1, 0, null);
+  refreshBox(box);
+}
+function updateCursor(p) {
+  const handle = hitHandle(selected, p);
+  if (handle) {
+    canvas.style.cursor = handle.kind === 'curve' ? 'crosshair' : 'nwse-resize';
+    return;
+  }
+  if (hitBox(p)) {
+    canvas.style.cursor = 'move';
+    return;
+  }
+  canvas.style.cursor = 'crosshair';
+}
+canvas.addEventListener('mousemove', (event) => {
+  if (!grayMode) return;
+  const p = point(event);
+  updateCursor(p);
+});
+
+canvas.addEventListener('mousedown', (event) => {
+  if (grayMode && grayCreating) {
+    const p0 = point(event);
+    grayCreateRect = { x: p0.x, y: p0.y, w: 0, h: 0 };
+    draw();
+    return;
+  }
+  if (grayMode) {
+    const pHitGray = point(event);
+    // 1) 先看是否点在已有选框（含 6px 余量）
+    const hitGray = hitBox(pHitGray) || (() => {
+      const margin = 6;
+      const near = topFirst().filter((box) => box.gray).find((box) => (
+        pHitGray.x >= box.x - margin && pHitGray.x <= box.x + box.w + margin
+        && pHitGray.y >= box.y - margin && pHitGray.y <= box.y + box.h + margin
+      ));
+      return near ? { box: near } : null;
+    })();
+    // 2) 再看是否点在当前选框的顶点/曲度控制点上（控制点常在框外）
+    const handleHit = selected && selected.gray ? hitHandle(selected, pHitGray) : null;
+    if ((!hitGray || !hitGray.box) && !handleHit) return;
+    if (hitGray && hitGray.box && !handleHit) {
+      selected = hitGray.box;
+      ensureShape(selected);
+      draw();
+      renderList();
+      setStatus('已选中灰块选框 ' + Math.round(selected.w) + '×' + Math.round(selected.h)
+        + '（按 G 切换 未标/装饰/占位）');
+    }
+    // 命中控制点时保留当前选中，让下面的顶点/曲度分支接管
+  }
+
+  if (event.button !== 0) return;
+  const p = point(event);
+  if (event.ctrlKey) {
+    const hit = hitBox(p);
+    const box = hit ? hit.box : (selected && p.x >= selected.x && p.x <= selected.x + selected.w && p.y >= selected.y && p.y <= selected.y + selected.h ? selected : null);
+    if (box) {
+      selected = box;
+      ensureShape(selected);
+      pushHistory();
+      const center = { x: selected.x + selected.w / 2, y: selected.y + selected.h / 2 };
+      const startDist = Math.max(8, Math.hypot(p.x - center.x, p.y - center.y));
+      drag = {
+        mode: 'scale',
+        box: selected,
+        center,
+        startDist,
+        originalPoints: JSON.parse(JSON.stringify(selected.points)),
+        originalCurves: JSON.parse(JSON.stringify(selected.curves)),
+      };
+      draw();
+      renderList();
+      return;
+    }
+  }
+  const handle = hitHandle(selected, p);
+  if (handle) {
+    pushHistory();
+    drag = {
+      mode: handle.kind,
+      name: handle.name,
+      index: handle.index,
+      box: selected,
+      start: p,
+      originalBox: { x: selected.x, y: selected.y, w: selected.w, h: selected.h },
+      originalPoints: JSON.parse(JSON.stringify(selected.points)),
+      originalCurves: JSON.parse(JSON.stringify(selected.curves)),
+      moved: false,
+    };
+    return;
+  }
+  const hit = hitBox(p);
+  if (hit) {
+    selected = hit.box;
+    editMode = 'box';
+    ensureShape(selected);
+    pushHistory();
+    drag = {
+      mode: 'move',
+      box: hit.box,
+      start: p,
+      originalPoints: JSON.parse(JSON.stringify(selected.points)),
+      originalCurves: JSON.parse(JSON.stringify(selected.curves)),
+    };
+    draw();
+    renderList();
+    return;
+  }
+  selected = null;
+  drawing = { x: p.x, y: p.y, w: 0, h: 0, role: roleSelect.value, from: 'annotate' };
+});
+window.addEventListener('mousemove', (event) => {
+  if (grayMode && grayCreating && grayCreateRect) {
+    const pNow = point(event);
+    grayCreateRect.w = pNow.x - grayCreateRect.x;
+    grayCreateRect.h = pNow.y - grayCreateRect.y;
+    draw();
+    return;
+  }
+  if (grayMode && !drag && !drawing) return;
+  const p = point(event);
+  if (drag) {
+    const box = drag.box;
+    ensureShape(box);
+    if (Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > 2) drag.moved = true;
+    if (drag.mode === 'scale') {
+      const dist = Math.max(8, Math.hypot(p.x - drag.center.x, p.y - drag.center.y));
+      let maxScale = 10;
+      const allPoints = drag.originalPoints.concat((drag.originalCurves || []).filter(Boolean));
+      for (const point of allPoints) {
+        const dx = point.x - drag.center.x;
+        const dy = point.y - drag.center.y;
+        if (dx > 0) maxScale = Math.min(maxScale, (1280 - drag.center.x) / dx);
+        if (dx < 0) maxScale = Math.min(maxScale, drag.center.x / -dx);
+        if (dy > 0) maxScale = Math.min(maxScale, (720 - drag.center.y) / dy);
+        if (dy < 0) maxScale = Math.min(maxScale, drag.center.y / -dy);
+      }
+      const scale = Math.max(0.1, Math.min(maxScale, dist / drag.startDist));
+      box.points = drag.originalPoints.map((point) => ({
+        x: Math.round(drag.center.x + (point.x - drag.center.x) * scale),
+        y: Math.round(drag.center.y + (point.y - drag.center.y) * scale),
+      }));
+      box.curves = (drag.originalCurves || [null, null, null, null]).map((point) => (
+        point ? {
+          x: Math.round(drag.center.x + (point.x - drag.center.x) * scale),
+          y: Math.round(drag.center.y + (point.y - drag.center.y) * scale),
+        } : null
+      ));
+      refreshBox(box);
+    } else if (drag.mode === 'box') {
+      const original = drag.originalBox;
+      let left = original.x;
+      let top = original.y;
+      let right = original.x + original.w;
+      let bottom = original.y + original.h;
+      if (drag.name.includes('w')) left = p.x;
+      if (drag.name.includes('e')) right = p.x;
+      if (drag.name.includes('n')) top = p.y;
+      if (drag.name.includes('s')) bottom = p.y;
+      left = Math.max(0, Math.min(1280, left));
+      right = Math.max(0, Math.min(1280, right));
+      top = Math.max(0, Math.min(720, top));
+      bottom = Math.max(0, Math.min(720, bottom));
+      if (right - left < 8) {
+        if (drag.name.includes('w')) left = right - 8;
+        else right = left + 8;
+      }
+      if (bottom - top < 8) {
+        if (drag.name.includes('n')) top = bottom - 8;
+        else bottom = top + 8;
+      }
+      const scaleX = (right - left) / Math.max(1, original.w);
+      const scaleY = (bottom - top) / Math.max(1, original.h);
+      box.points = drag.originalPoints.map((point) => ({
+        x: Math.round(left + (point.x - original.x) * scaleX),
+        y: Math.round(top + (point.y - original.y) * scaleY),
+      }));
+      box.curves = (drag.originalCurves || [null, null, null, null]).map((point) => (
+        point ? {
+          x: Math.round(left + (point.x - original.x) * scaleX),
+          y: Math.round(top + (point.y - original.y) * scaleY),
+        } : null
+      ));
+      refreshBox(box);
+    } else if (drag.mode === 'move') {
+      const dx = p.x - drag.start.x;
+      const dy = p.y - drag.start.y;
+      box.points = drag.originalPoints.map((point) => ({
+        x: Math.max(0, Math.min(1280, point.x + dx)),
+        y: Math.max(0, Math.min(720, point.y + dy)),
+      }));
+      box.curves = (drag.originalCurves || [null, null, null, null]).map((point) => (
+        point ? {
+          x: Math.max(0, Math.min(1280, point.x + dx)),
+          y: Math.max(0, Math.min(720, point.y + dy)),
+        } : null
+      ));
+      refreshBox(box);
+    } else if (drag.mode === 'vertex') {
+      box.points[drag.index] = { x: Math.round(p.x), y: Math.round(p.y) };
+      refreshBox(box);
+    } else if (drag.mode === 'curve') {
+      box.curves[drag.index] = { x: Math.round(p.x), y: Math.round(p.y) };
+    }
+    draw();
+    renderList();
+    return;
+  }
+  if (drawing) {
+    drawing.w = Math.max(1, Math.abs(p.x - drawing.x));
+    drawing.h = Math.max(1, Math.abs(p.y - drawing.y));
+    drawing.x = Math.min(drawing.x, p.x);
+    drawing.y = Math.min(drawing.y, p.y);
+    draw();
+    return;
+  }
+  updateCursor(p);
+});
+window.addEventListener('mouseup', () => {
+  if (grayMode && grayCreateRect) {
+    const rect = {
+      x: Math.min(grayCreateRect.x, grayCreateRect.x + grayCreateRect.w),
+      y: Math.min(grayCreateRect.y, grayCreateRect.y + grayCreateRect.h),
+      w: Math.abs(grayCreateRect.w),
+      h: Math.abs(grayCreateRect.h),
+    };
+    grayCreateRect = null;
+    grayCreating = false;
+    if (rect.w >= 8 && rect.h >= 8) {
+      current().slots.push({
+        role: '未标', x: rect.x, y: rect.y, w: rect.w, h: rect.h,
+        from: 'gray-manual', gray: true,
+      });
+      selected = current().slots[current().slots.length - 1];
+      ensureShape(selected);
+      setStatus('已新建灰块选区 ' + Math.round(rect.w) + '×' + Math.round(rect.h) + '（按 G 切换状态）');
+    }
+    draw();
+    renderList();
+    renderGrayPanel();
+    return;
+  }
+  if (grayMode && !drag) {
+    // 灰块模式不该有“新建框”，若残留 drawing 虚线框会跟着鼠标跑，这里清掉
+    if (drawing) { drawing = null; draw(); }
+    return;
+  }
+  if (drag) {
+    const wasClick = !drag.moved && (drag.mode === 'vertex' || drag.mode === 'curve');
+    drag = null;
+    if (wasClick) editMode = 'box';
+    draw();
+    renderList();
+    return;
+  }
+  if (!drawing) return;
+  if (drawing.w >= 8 && drawing.h >= 8) {
+    pushHistory();
+    const x = Math.round(drawing.x);
+    const y = Math.round(drawing.y);
+    const w = Math.round(drawing.w);
+    const h = Math.round(drawing.h);
+    const box = {
+      role: drawing.role, from: drawing.from, x, y, w, h,
+      points: [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }],
+      curves: [null, null, null, null],
+      z: allBoxes().length,
+    };
+    newBoxes.push(box);
+    selected = box;
+    editMode = 'box';
+  }
+  drawing = null;
+  draw();
+  renderList();
+});
+canvas.addEventListener('contextmenu', (event) => {
+  event.preventDefault();
+  const p = point(event);
+  const hit = hitBox(p) || (() => {
+    const margin = 6;
+    const near = topFirst().filter((box) => grayMode ? box.gray : !box.gray).find((box) => (
+      p.x >= box.x - margin && p.x <= box.x + box.w + margin
+      && p.y >= box.y - margin && p.y <= box.y + box.h + margin
+    ));
+    return near ? { box: near } : null;
+  })();
+  if (!hit) return;
+  const wasSelected = selected === hit.box;
+  selected = hit.box;
+  ensureShape(selected);
+  if (editMode === 'vertex' && wasSelected) {
+    // 右键顶点：删掉这个顶点（至少保留 3 个）
+    const handle = hitHandle(selected, p);
+    if (handle && handle.kind === 'vertex' && selected.points.length > 3) {
+      pushHistory();
+      selected.points.splice(handle.index, 1);
+      selected.curves.splice(handle.index, 1);
+      refreshBox(selected);
+      draw();
+      renderList();
+      setStatus('已删除一个顶点，剩 ' + selected.points.length + ' 个');
+      return;
+    }
+    // 右键边：新增顶点
+    const edge = edgeAt(selected, p);
+    if (edge >= 0) {
+      pushHistory();
+      addPointOnEdge(selected, edge, p);
+      draw();
+      renderList();
+      renderGrayPanel();
+      setStatus('已在边上新增顶点，共 ' + selected.points.length + ' 个');
+      return;
+    }
+  }
+  editMode = 'vertex';
+  draw();
+  renderList();
+  setStatus('顶点编辑：右键边加点 / 右键顶点删点 / 单击顶点回到直线缩放');
+});
+function moveLayer(box, delta) {
+  const rows = topFirst();
+  const from = rows.indexOf(box);
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= rows.length) return;
+  pushHistory();
+  [rows[from], rows[to]] = [rows[to], rows[from]];
+  applyLayerOrder(rows);
+  draw();
+  renderList();
+}
+let layerDrag = null;
+function renderList() {
+  normalizeLayers();
+  const item = current();
+  const all = topFirst().filter((box) => grayMode || !box.gray);
+  summaryEl.textContent = 'p' + String(page).padStart(2, '0') + ' · 共 ' + all.length + ' 个框（新增 ' + newBoxes.length + '）'
+    + ' · 列表上方=图层上层，拖动排序'
+    + (selected ? ' · ' + (editMode === 'vertex' ? '顶点模式' : '直线缩放模式') : '');
+  listEl.innerHTML = '';
+  all.forEach((box) => {
+    ensureShape(box);
+    refreshBox(box);
+    const row = document.createElement('div');
+    row.className = 'box-row' + (box === selected ? ' selected' : '');
+    row.draggable = true;
+    row.addEventListener('click', () => { selected = box; editMode = 'box'; draw(); renderList(); });
+    row.addEventListener('dragstart', (event) => {
+      if (['BUTTON', 'SELECT', 'INPUT', 'TEXTAREA'].includes((event.target && event.target.tagName) || '')) {
+        event.preventDefault();
+        return;
+      }
+      layerDrag = box;
+      row.classList.add('dragging');
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', 'layer');
+      }
+    });
+    row.addEventListener('dragend', () => { layerDrag = null; row.classList.remove('dragging'); });
+    row.addEventListener('dragover', (event) => {
+      if (!layerDrag || layerDrag === box) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      row.classList.add('drop-target');
+    });
+    row.addEventListener('dragleave', () => row.classList.remove('drop-target'));
+    row.addEventListener('drop', (event) => {
+      event.preventDefault();
+      row.classList.remove('drop-target');
+      if (!layerDrag || layerDrag === box) return;
+      const rows = topFirst();
+      const from = rows.indexOf(layerDrag);
+      const to = rows.indexOf(box);
+      if (from < 0 || to < 0) return;
+      pushHistory();
+      const [moved] = rows.splice(from, 1);
+      rows.splice(to, 0, moved);
+      applyLayerOrder(rows);
+      layerDrag = null;
+      draw();
+      renderList();
+    });
+    const handle = document.createElement('span');
+    handle.className = 'layer-handle';
+    handle.textContent = '≡';
+    handle.title = '拖动调整图层；越靠上越在上层';
+    row.appendChild(handle);
+    const swatch = document.createElement('span');
+    swatch.className = 'swatch';
+    swatch.style.background = COLORS[box.role] || '#667085';
+    row.appendChild(swatch);
+    const select = document.createElement('select');
+    for (const role of Object.keys(COLORS)) {
+      const option = document.createElement('option');
+      option.value = role;
+      option.textContent = role;
+      option.selected = role === box.role;
+      select.appendChild(option);
+    }
+    select.addEventListener('click', (event) => event.stopPropagation());
+    select.addEventListener('change', () => { pushHistory(); box.role = select.value; draw(); renderList(); });
+    row.appendChild(select);
+    const text = document.createElement('span');
+    text.className = 'coords';
+    const curved = (box.curves || []).some(Boolean);
+    text.textContent = `${Math.round(box.x)},${Math.round(box.y)} · ${Math.round(box.w)}×${Math.round(box.h)}`
+      + (curved ? ' · 曲线' : '') + (box.from ? ' · ' + box.from : '')
+      + (coveredBy(box) ? ' · 被 ' + coveredBy(box) + ' 个框压住' : '');
+    row.appendChild(text);
+    const layer = document.createElement('span');
+    layer.className = 'layer-badge';
+    layer.textContent = layerLabel(box);
+    row.appendChild(layer);
+    const up = document.createElement('button');
+    up.className = 'layer-move';
+    up.textContent = '↑';
+    up.title = '上移一层';
+    up.addEventListener('click', (event) => { event.stopPropagation(); moveLayer(box, -1); });
+    row.appendChild(up);
+    const down = document.createElement('button');
+    down.className = 'layer-move';
+    down.textContent = '↓';
+    down.title = '下移一层';
+    down.addEventListener('click', (event) => { event.stopPropagation(); moveLayer(box, 1); });
+    row.appendChild(down);
+    const straight = document.createElement('button');
+    straight.textContent = '直';
+    straight.title = '清除曲度，恢复直边';
+    straight.style.padding = '2px 5px';
+    straight.addEventListener('click', (event) => {
+      event.stopPropagation();
+      pushHistory();
+      box.curves = [null, null, null, null];
+      draw(); renderList();
+    });
+    row.appendChild(straight);
+    const del = document.createElement('button');
+    del.textContent = '×';
+    del.className = 'danger';
+    del.title = '删除这个框';
+    del.addEventListener('click', (event) => {
+      event.stopPropagation();
+      pushHistory();
+      if (selected === box) selected = null;
+      const slotIndex = item.slots.indexOf(box);
+      if (slotIndex >= 0) item.slots.splice(slotIndex, 1);
+      else newBoxes.splice(newBoxes.indexOf(box), 1);
+      draw(); renderList();
+    });
+    row.appendChild(del);
+    listEl.appendChild(row);
+  });
+}
+function download(name, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+document.getElementById('exportAll').addEventListener('click', () => {
+  normalizeLayers();
+  for (const item of state.pages) {
+    for (const box of item.slots) { ensureShape(box); refreshBox(box); }
+    if (item.page === page) item.slots = current().slots.concat(newBoxes);
+  }
+  download('slot-corrections.json', { page: '1280x720', pages: state.pages });
+});
+document.getElementById('exportPage').addEventListener('click', () => {
+  const item = current();
+  for (const box of item.slots.concat(newBoxes)) { ensureShape(box); refreshBox(box); }
+  download('slot-p' + String(page).padStart(2, '0') + '.json', {
+    page: '1280x720', pages: [{ page: item.page, slots: item.slots.concat(newBoxes) }],
+  });
+});
+document.getElementById('resetPage').addEventListener('click', () => {
+  pushHistory();
+  const original = ORIGINAL.pages.find((item) => item.page === page);
+  current().slots = clone(original.slots);
+  newBoxes = [];
+  selected = null;
+  editMode = 'box';
+  localStorage.removeItem(storageKey());
+  saveStateEl.textContent = '已恢复原始槽位，未保存';
+  draw(); renderList();
+});
+document.getElementById('undo').addEventListener('click', undo);
+document.getElementById('clearNew').addEventListener('click', () => { pushHistory(); newBoxes = []; selected = null; draw(); renderList(); });
+document.getElementById('savePage').addEventListener('click', savePage);
+document.getElementById('clearSaves').addEventListener('click', () => {
+  for (let number = 1; number <= 22; number += 1) {
+    localStorage.removeItem('ppt-slot-annotate-p' + String(number).padStart(2, '0'));
+  }
+  const original = ORIGINAL.pages.find((item) => item.page === page);
+  current().slots = clone(original.slots);
+  newBoxes = [];
+  selected = null;
+  editMode = 'box';
+  saveStateEl.textContent = '已清空全部保存，恢复原始槽位';
+  draw();
+  renderList();
+});
+document.getElementById('zoomOut').addEventListener('click', () => setZoom(zoom / 1.15));
+document.getElementById('zoomIn').addEventListener('click', () => setZoom(zoom * 1.15));
+canvas.addEventListener('wheel', (event) => {
+  event.preventDefault();
+  setZoom(zoom * (event.deltaY < 0 ? 1.1 : 0.9));
+}, { passive: false });
+window.addEventListener('keydown', (event) => {
+  const tag = (event.target && event.target.tagName) || '';
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
+  const key = event.key.toLowerCase();
+  if (false && grayMode && key === 'g' && selected && selected.gray) {
+    event.preventDefault();
+    selected.role = selected.role === '未标' ? '装饰'
+      : (selected.role === '装饰' ? '占位' : '未标');
+    draw();
+    renderList();
+    renderGrayPanel();
+    setStatus('已切换：' + selected.role);
+    return;
+  }
+  if ((event.ctrlKey || event.metaKey) && key === 'z') {
+    event.preventDefault();
+    undo();
+  } else if ((event.ctrlKey || event.metaKey) && key === 'c') {
+    event.preventDefault();
+    copySelected();
+  } else if ((event.ctrlKey || event.metaKey) && key === 'v') {
+    event.preventDefault();
+    pasteClipboard();
+  } else if ((event.ctrlKey || event.metaKey) && key === 's') {
+    event.preventDefault();
+    savePage();
+  }
+});
+// 学习版式库（103 页）：重建“页”下拉；切到未加载的页时按需拉槽位
+(async () => {
+  try {
+    const response = await fetch('/ppt-workbench/layout-list');
+    const payload = await response.json();
+    if (!payload || !payload.ok || !Array.isArray(payload.layouts) || !payload.layouts.length) return;
+    pageSelect.innerHTML = '';
+    for (const row of payload.layouts) {
+      const option = document.createElement('option');
+      option.value = String(row.page);
+      option.textContent = row.id;
+      pageSelect.appendChild(option);
+    }
+    pageSelect.addEventListener('change', async () => {
+      const value = Number(pageSelect.value);
+      if (!state.pages.some((item) => item.page === value)) {
+        let slots = [];
+        try {
+          const resp = await fetch('/ppt-workbench/slots?page=' + encodeURIComponent('p' + String(value).padStart(3, '0')));
+          const data = await resp.json();
+          slots = (data && data.slots) || [];
+        } catch (_error) { slots = []; }
+        state.pages.push({ page: value, slots });
+      }
+      page = value;
+      loadPage();
+    });
+  } catch (_error) { /* 拉不到就保持原样 */ }
+})();
+
+loadPage();
+</script>
+
+<script>
+(() => {
+  const editorId = new URLSearchParams(location.search).get('id') || '';
+  let currentId = editorId;
+  let currentBase = '';
+  let currentBackground = '';
+  const statusEl = document.getElementById('editor-status');
+  window.__setStatus = (text) => { if (statusEl) statusEl.textContent = String(text == null ? '' : text); };
+  const baseSelect = document.getElementById('base-layout');
+  const nameInput = document.getElementById('layout-name');
+
+  const fillBaseOptions = (list) => {
+    baseSelect.innerHTML = '';
+    for (const row of list) {
+      const option = document.createElement('option');
+      option.value = row.id;
+      option.textContent = row.name || row.id;
+      baseSelect.appendChild(option);
+    }
+  };
+  // 优先从版式库拉 103 个；失败则退回旧的 p01-p22
+  fetch('/ppt-workbench/layout-list')
+    .then((response) => (response.ok ? response.json() : null))
+    .then((payload) => {
+      if (payload && payload.ok && Array.isArray(payload.layouts) && payload.layouts.length) {
+        fillBaseOptions(payload.layouts);
+        return;
+      }
+      fillBaseOptions(Array.from({ length: 22 }, (_, i) => {
+        const page = 'p' + String(i + 1).padStart(2, '0');
+        return { id: page, name: page };
+      }));
+    })
+    .catch(() => {
+      fillBaseOptions(Array.from({ length: 22 }, (_, i) => {
+        const page = 'p' + String(i + 1).padStart(2, '0');
+        return { id: page, name: page };
+      }));
+    });
+
+  const setStatus = (text) => { statusEl.textContent = text; };
+  const notify = (type) => {
+    if (window.parent && window.parent !== window) window.parent.postMessage({ type }, '*');
+    else if (window.opener) window.opener.postMessage({ type }, '*');
+  };
+  const readJson = async (response, label) => {
+    const text = await response.text();
+    if (!text.trim()) throw new Error(label + '：HTTP ' + response.status + '（请重启 DSH 加载最新路由）');
+    try {
+      return JSON.parse(text);
+    } catch (_error) {
+      throw new Error(label + '：返回的不是 JSON（HTTP ' + response.status + '）');
+    }
+  };
+  document.getElementById('new-role').addEventListener('change', (event) => {
+    roleSelect.value = event.target.value;
+  });
+
+  function whiteImage() {
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#fff"/></svg>'
+    );
+  }
+
+  function editorLoad(source) {
+    state.pages = [{
+      page: 1,
+      slots: JSON.parse(JSON.stringify(source.slots || [])),
+    }];
+    page = 1;
+    currentBase = source.base || '';
+    window.__layoutBase = currentBase;
+    currentBackground = source.background || '';
+    newBoxes = [];
+    selected = null;
+    history = [];
+    editMode = 'box';
+    image = new Image();
+    image.onload = draw;
+    image.src = currentBackground || whiteImage();
+    renderList();
+    grayMode = false;
+  grayBlocks = [];
+  const graySaveBtn = document.getElementById('gray-save');
+  const grayModeBtn = document.getElementById('gray-mode');
+  if (graySaveBtn) graySaveBtn.style.display = 'none';
+  const grayCancelBtn = document.getElementById('gray-cancel');
+  if (grayCancelBtn) grayCancelBtn.style.display = 'none';
+  graySnapshot = null;
+  if (grayModeBtn) grayModeBtn.style.display = '';
+  const asideEl = document.querySelector('aside');
+  if (asideEl) asideEl.style.display = '';
+  document.getElementById('editor-kicker').textContent = currentBase ? ('基于 ' + currentBase) : '空白画布';
+  }
+
+  async function loadBaseLayout(pageId) {
+    setStatus('加载版式…');
+    const response = await fetch('/ppt-workbench/layout-source?page=' + encodeURIComponent(pageId));
+    const data = await readJson(response, '版式请求');
+    if (!data.ok) throw new Error(data.error || '加载失败');
+    editorLoad({ base: pageId, background: data.image, slots: data.slots });
+    setStatus('已添加 ' + pageId + '，可在此基础上调整');
+  }
+
+  async function loadDraft(id) {
+    const response = await fetch('/ppt-workbench/custom-layouts');
+    const data = await readJson(response, '版式请求');
+    const item = (data.layouts || []).find((entry) => entry.id === id);
+    if (!item) throw new Error('草稿不存在');
+    currentId = id;
+    nameInput.value = item.name || '我的版式';
+    grayMarks = {};
+    for (const entry of (item.gray || [])) {
+      if (!entry || !entry.mark) continue;
+      grayMarks[Math.round(entry.x) + ',' + Math.round(entry.y)] = entry.mark;
+    }
+    editorLoad({
+      base: item.base || '',
+      background: item.base ? '/ppt-workbench/layout-image?page=' + encodeURIComponent(item.base) : '',
+      slots: item.slots || [],
+    });
+    // 把已保存的灰块标记还原成“灰块选框”（含手动新建的）
+    const pageNow = current();
+    for (const entry of (item.gray || [])) {
+      const points = (entry.points || []).map((pt) => ({ x: pt[0], y: pt[1] }));
+      const curves = (entry.curves || []).map((pt) => (pt ? { x: pt[0], y: pt[1] } : null));
+      pageNow.slots.push({
+        role: entry.mark && entry.mark !== '未标' ? entry.mark : '未标',
+        x: entry.x, y: entry.y, w: entry.w, h: entry.h,
+        from: 'gray', gray: true,
+        blockIndex: entry.index,
+        ...(points.length >= 3 ? { points, curves } : {}),
+      });
+    }
+    renderList();
+    draw();
+    setStatus('已打开草稿');
+  }
+
+  function payload(action) {
+    const item = current();
+    item.slots = item.slots.concat(newBoxes);
+    newBoxes = [];
+    return {
+      action,
+      id: currentId || undefined,
+      name: nameInput.value.trim() || '我的版式',
+      base: currentBase,
+      slots: item.slots.filter((slot) => !slot.gray),
+      gray: (() => {
+        const out = []
+        for (const slot of item.slots) {
+          if (!slot.gray) continue
+          out.push({ index: slot.blockIndex, x: slot.x, y: slot.y, w: slot.w, h: slot.h, mark: slot.role,
+            points: Array.isArray(slot.points) ? slot.points.map((pt) => [Math.round(pt.x), Math.round(pt.y)]) : [],
+            curves: Array.isArray(slot.curves) ? slot.curves.map((pt) => (pt ? [Math.round(pt.x), Math.round(pt.y)] : null)) : [] })
+        }
+        if (out.length) return out
+        for (const block of grayBlocks) {
+          const mark = grayMarkOf(block)
+          if (mark) out.push({ x: block.x, y: block.y, w: block.w, h: block.h, mark })
+        }
+        for (const slot of item.slots) {
+          if (slot.role !== '装饰' && slot.role !== '占位') continue
+          if (out.some((entry) => Math.abs(entry.x - slot.x) < 2 && Math.abs(entry.y - slot.y) < 2)) continue
+          out.push({ x: slot.x, y: slot.y, w: slot.w, h: slot.h, mark: slot.role })
+        }
+        return out
+      })(),
+    };
+  }
+
+  async function save(action) {
+    setStatus(action === 'export' ? '导出中…' : '保存中…');
+    const response = await fetch('/ppt-workbench/custom-layouts', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload(action)),
+    });
+    const data = await readJson(response, '版式请求');
+    if (!data.ok) throw new Error(data.error || '保存失败');
+    currentId = data.layout.id;
+    if (action === 'export') {
+      setStatus('已导出到版式素材');
+      notify('ppt-layout-exported');
+      if (window.parent === window && window.opener) setTimeout(() => window.close(), 700);
+    } else {
+      setStatus('已保存到我的草稿');
+      notify('ppt-layout-saved');
+    }
+  }
+
+  document.getElementById('load-base').addEventListener('click', async () => {
+    try { await loadBaseLayout(baseSelect.value); } catch (error) { setStatus('失败：' + error.message); }
+  });
+  document.getElementById('blank-canvas').addEventListener('click', () => {
+    editorLoad({ base: '', background: '', slots: [] });
+    setStatus('已添加空白画布');
+  });
+  function debugGray(phase) {
+  const el = grayDebugEl || document.getElementById('gray-debug');
+  if (!el) return;
+  el.style.display = grayMode ? '' : 'none';
+  el.textContent = 'drag: ' + phase + ' · pending: ' + grayPending.length
+    + ' · marked: ' + (grayList() || []).length;
+}
+
+// 灰块模式专用 Pointer 事件：pointer capture 保证松手一定回到 canvas
+document.getElementById('gray-mode').addEventListener('click', async () => {
+  try {
+    if (!currentBase) {
+      setStatus('空白画布没有灰块可选；先“添加版式”再切灰块模式');
+      return;
+    }
+    setStatus('读取灰块…');
+    const response = await fetch('/ppt-workbench/layout-gray?page=' + encodeURIComponent(currentBase));
+    const data = await readJson(response, '灰块请求');
+    grayBlocks = (data && data.blocks) || [];
+    if (!grayBlocks.length) {
+      setStatus('这一页没有可识别的灰块');
+      return;
+    }
+    graySnapshot = JSON.parse(JSON.stringify(grayList()));
+    grayMode = true;
+    canvas.dataset.gray = '1';
+    debugGray('idle');
+    document.getElementById('gray-cancel').style.display = '';
+    grayStateEl.textContent = '已标：装饰 ' + grayList().filter((item) => item.mark === '装饰').length
+      + ' / 占位 ' + grayList().filter((item) => item.mark === '占位').length;
+    const asideEl = document.querySelector('aside');
+    if (asideEl) asideEl.style.display = '';
+    const listEl2 = document.getElementById('list');
+    if (listEl2) listEl2.style.display = 'none';
+    const panelEl = document.getElementById('gray-panel');
+    if (panelEl) {
+      panelEl.style.display = '';
+      const asideBox = document.querySelector('aside');
+      if (asideBox && asideBox.firstElementChild !== panelEl) asideBox.prepend(panelEl);
+    }
+    for (const node of document.querySelectorAll('aside > p.hint, aside > .actions')) {
+      node.style.display = 'none';
+      node.dataset.hiddenByGray = '1';
+    }
+    grayPending = [];
+    for (const block of grayBlocks) {
+      const key = grayIdentity(block);
+      if (grayMarks[key]) continue;
+      const hit = grayList().find((entry) => Math.abs(entry.x - block.x) < 6 && Math.abs(entry.y - block.y) < 6);
+      if (hit) grayMarks[key] = hit.mark;
+    }
+    // 进入前先合并重复选框（改过尺寸后重叠判定会失效，容易多建）
+    dedupeGraySlots();
+    const pageSlots = current().slots;
+    const existing = (slot) => pageSlots.some((item) => {
+      if (!item.gray) return false;
+      if (item.blockIndex !== undefined && slot.index !== undefined && item.blockIndex === slot.index) return true; const ix = Math.max(0, Math.min(item.x + item.w, slot.x + slot.w) - Math.max(item.x, slot.x)); const iy = Math.max(0, Math.min(item.y + item.h, slot.y + slot.h) - Math.max(item.y, slot.y)); return (ix * iy) / Math.max(1, slot.w * slot.h) >= 0.8; });
+    for (const block of grayBlocks) {
+      if (existing(block)) continue;
+      // 每个灰块都建成选框（无论是否已标），角色按已有标记初始化
+      pageSlots.push({
+        role: grayMarkOf(block) || '未标',
+        x: block.x, y: block.y, w: block.w, h: block.h,
+        from: 'gray', gray: true, blockIndex: block.index,
+      });
+    }
+    renderList();
+    draw();
+    renderGrayPanel();
+    document.getElementById('gray-save').style.display = '';
+    document.getElementById('gray-mode').style.display = 'none';
+    draw();
+    setStatus('灰块模式：点一下切换 灰 → 装饰(绿) → 占位(红)');
+  } catch (error) {
+    const where = ((error && error.stack) || '').split('\n')[1] || '';
+    setStatus('失败：' + (error && error.message ? error.message : String(error)) + '  @' + where.trim());
+    if (window.console) console.error('gray-mode failed', error);
+  }
+});
+document.getElementById('gray-save').addEventListener('click', async () => {
+  try {
+    await save('save-draft');   // 真正落盘（含 gray 轮廓），不只是退出模式
+  } catch (error) {
+    setStatus('保存失败：' + (error && error.message ? error.message : String(error)));
+    return;
+  }
+  grayMode = false;
+  graySnapshot = null;
+  document.querySelector('aside').style.display = '';
+  const listEl3 = document.getElementById('list');
+  if (listEl3) listEl3.style.display = '';
+  const panelEl3 = document.getElementById('gray-panel');
+  if (panelEl3) panelEl3.style.display = 'none';
+  for (const node of document.querySelectorAll('aside > [data-hidden-by-gray]')) {
+    node.style.display = '';
+    delete node.dataset.hiddenByGray;
+  }
+  document.getElementById('gray-save').style.display = 'none';
+  document.getElementById('gray-cancel').style.display = 'none';
+  document.getElementById('gray-mode').style.display = '';
+  delete canvas.dataset.gray;
+  debugGray('idle');
+  draw();
+  renderList();
+  debugGray('idle');
+  setStatus('灰块标记已保存（' + currentBase + '）：导出时会按标记删/保');
+});
+document.getElementById('gray-cancel').addEventListener('click', () => {
+  if (graySnapshot !== null) graySet(JSON.parse(JSON.stringify(graySnapshot)));
+  graySnapshot = null;
+  grayMode = false;
+  document.querySelector('aside').style.display = '';
+  const listEl3 = document.getElementById('list');
+  if (listEl3) listEl3.style.display = '';
+  const panelEl3 = document.getElementById('gray-panel');
+  if (panelEl3) panelEl3.style.display = 'none';
+  for (const node of document.querySelectorAll('aside > [data-hidden-by-gray]')) {
+    node.style.display = '';
+    delete node.dataset.hiddenByGray;
+  }
+  document.getElementById('gray-save').style.display = 'none';
+  document.getElementById('gray-cancel').style.display = 'none';
+  document.getElementById('gray-mode').style.display = '';
+  delete canvas.dataset.gray;
+  debugGray('idle');
+  draw();
+  renderList();
+  setStatus('已取消：本次灰块改动没有保存');
+});
+document.getElementById('save-draft').addEventListener('click', async () => {
+    try { await save('save-draft'); } catch (error) { setStatus('失败：' + error.message); }
+  });
+  document.getElementById('save-export').addEventListener('click', async () => {
+    try { await save('export'); } catch (error) { setStatus('失败：' + error.message); }
+  });
+
+  // Ctrl+S in the original annotator saves local page; route it to draft save.
+  savePage = async () => {
+    try { await save('save-draft'); } catch (error) { setStatus('失败：' + error.message); }
+  };
+
+  if (editorId) {
+    loadDraft(editorId).catch((error) => setStatus('失败：' + error.message));
+  } else {
+    editorLoad({ base: '', background: '', slots: [] });
+  }
+})();
+</script>
+
+</body>
+</html>

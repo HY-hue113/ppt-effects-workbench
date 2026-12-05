@@ -1,0 +1,13 @@
+{
+  "meta": {
+    "title": "PPT 效果库工作台",
+    "description": "把 ppt-master 脚本层与 ppt-effects 库封装成工具：PPTX↔SVG 往返、模板导入/套用/预览、交付检查、SVG 质检、文本测量、预设形状、形状布尔运算。",
+    "detail": "docs/DETAIL.md"
+  },
+  "tools": {
+    "pm_pptx_to_svg": "PPTX 拆 SVG",
+    "pm_svg_to_pptx": "SVG 组 PPTX",
+    "pm_delivery_check": "交付前检查",
+    "pm_shape_boolean": "形状布尔运算"
+  }
+}

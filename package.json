@@ -1,0 +1,48 @@
+{
+  "name": "@local/ppt-effects-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "description": "PPT 效果库工作台：把 ppt-master 脚本层与 ppt-effects 库封装成工具",
+  "type": "module",
+  "scripts": {
+    "release:prepare": "node tools/prepare_release.mjs"
+  },
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib",
+    "client.js",
+    "tools",
+    "preview",
+    "data",
+    "locale/*.json",
+    "docs",
+    "LICENSE",
+    "install.ps1",
+    "verify.ps1",
+    "AI_INSTALL.md",
+    "icon.svg",
+    "cordis.patch.yml",
+    "cordis.patch.example.yml"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  }
+}
