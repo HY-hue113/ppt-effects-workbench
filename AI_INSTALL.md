@@ -33,6 +33,7 @@ ppt-effects-library-full-<ver>.zip      可选（参考件 + 预览，约 370 MB
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
   -PluginZip .\ppt-effects-workbench-<ver>.zip `
   -LibraryZip .\ppt-effects-library-core-<ver>.zip
+  -PreviewsZip .\ppt-effects-previews-<ver>.zip
 ```
 
 脚本会：

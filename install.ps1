@@ -69,6 +69,14 @@ if (-not $LibraryZip) {
 
 }
 
+if (-not $PreviewsZip) {
+
+  $candidate = Get-ChildItem -Filter "ppt-effects-previews-*.zip" | Select-Object -First 1
+
+  if ($candidate) { $PreviewsZip = $candidate.FullName }
+
+}
+
 if (-not (Test-Path $PluginZip)) { throw "找不到插件包：$PluginZip" }
 
 if (-not (Test-Path $LibraryZip)) { throw "找不到效果库包：$LibraryZip" }
