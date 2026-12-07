@@ -97,6 +97,9 @@ def main() -> int:
     parser.add_argument('--out', default='release')
     parser.add_argument('--version', default='0.1.0')
     parser.add_argument('--library', default=str(LIB))
+    parser.add_argument('--workspace', default=r'C:/Users/Administrator/Documents/deepseek-harness/default-workspace')
+    parser.add_argument('--with-full', action='store_true')
+    parser.add_argument('--with-previews', action='store_true')
     args = parser.parse_args()
     out = PLUGIN / args.out
     out.mkdir(exist_ok=True)
@@ -117,13 +120,35 @@ def main() -> int:
         count = add_tree(zf, lib_root, 'ppt-effects', want_library)
     print('library', library_zip.name, count, 'files', round(library_zip.stat().st_size / 1e6, 1), 'MB')
 
-    manifest = {
-        'version': version,
-        'assets': [
-            {'name': plugin_zip.name, 'sha256': sha256(plugin_zip)},
-            {'name': library_zip.name, 'sha256': sha256(library_zip)},
-        ],
-    }
+    if args.with_full:
+        full_zip = out / ('ppt-effects-library-full-%s.zip' % version)
+
+        def want_full(rel: str) -> bool:
+            parts = rel.split('/')
+            if any(part in ('.git', '__pycache__', '_backups') for part in parts):
+                return False
+            return not rel.endswith(('.bak', '.pyc'))
+
+        with zipfile.ZipFile(full_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
+            count = add_tree(zf, lib_root, 'ppt-effects', want_full)
+        print('full', full_zip.name, count, 'files', round(full_zip.stat().st_size / 1e6, 1), 'MB')
+
+    if args.with_previews:
+        previews_zip = out / ('ppt-effects-previews-%s.zip' % version)
+        preview_root = Path(args.workspace) / 'free' / 'previews'
+        with zipfile.ZipFile(previews_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
+            count = add_tree(zf, preview_root, 'free/previews', lambda rel: True)
+        print('previews', previews_zip.name, count, 'files', round(previews_zip.stat().st_size / 1e6, 1), 'MB')
+
+    assets = [
+        {'name': plugin_zip.name, 'sha256': sha256(plugin_zip)},
+        {'name': library_zip.name, 'sha256': sha256(library_zip)},
+    ]
+    if args.with_full and full_zip.is_file():
+        assets.append({'name': full_zip.name, 'sha256': sha256(full_zip)})
+    if args.with_previews and previews_zip.is_file():
+        assets.append({'name': previews_zip.name, 'sha256': sha256(previews_zip)})
+    manifest = {'version': version, 'assets': assets}
     (out / 'release.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
     print('sha256 写入', out / 'release.json')
     return 0

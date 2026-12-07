@@ -25,6 +25,7 @@ param(
   [string]$PluginZip = "",
 
   [string]$LibraryZip = "",
+  [string]$PreviewsZip = "",
 
   [string]$Workspace = "$env:USERPROFILE\Documents\deepseek-harness\default-workspace",
 
@@ -111,6 +112,13 @@ Expand-Archive -Path $PluginZip -DestinationPath $Workspace -Force
 Ok "插件: $pluginTarget"
 
 
+
+if ($PreviewsZip) {
+  Step "解压预览资源（素材图 / 动效视频）"
+  if (-not (Test-Path $PreviewsZip)) { throw "找不到预览包：$PreviewsZip" }
+  Expand-Archive -Path $PreviewsZip -DestinationPath $Workspace -Force
+  Ok "预览资源: $Workspace\free\previews"
+}
 
 Step "解压效果库（core）"
 

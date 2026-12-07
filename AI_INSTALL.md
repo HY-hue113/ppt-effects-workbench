@@ -17,8 +17,10 @@
 从 Releases 下载同一版本的两个文件：
 
 ```
-ppt-effects-workbench-<ver>.zip
-ppt-effects-library-core-<ver>.zip
+ppt-effects-workbench-<ver>.zip         必需（插件）
+ppt-effects-library-core-<ver>.zip      必需（素材 + 工具，不含参考件/预览）
+ppt-effects-previews-<ver>.zip          可选，但强烈建议（素材预览图 + 动效视频）
+ppt-effects-library-full-<ver>.zip      可选（参考件 + 预览，约 370 MB）
 ```
 
 校验（可选但推荐）：Release 里有 `release.json`，包含两个文件的 sha256。
