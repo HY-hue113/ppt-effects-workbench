@@ -76,7 +76,7 @@ def add_tree(zf: zipfile.ZipFile, root: Path, prefix: str, want) -> int:
         arc = (prefix + '/' + rel) if prefix else rel
         if not want(rel):
             continue
-        if prefix == 'ppt-effects':
+        if prefix in ('ppt-effects', 'free/previews'):
             zf.writestr(arc, scrub(path.read_bytes(), rel))
         else:
             zf.write(path, arc)
