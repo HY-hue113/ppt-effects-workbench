@@ -20,8 +20,8 @@
 ppt-effects-workbench-<ver>.zip         必需（插件）
 ppt-effects-library-core-<ver>.zip      必需（素材 + 工具，不含参考件/预览）
 ppt-effects-previews-<ver>.zip          可选，但强烈建议（素材预览图 + 动效视频）
+ppt-effects-library-full-<ver>.zip      可选；动效模式（按编号生成）需要它（含参考件，约 370 MB）
 
-> 参考件 full 包暂不发布；没有它只能做 core 范围内的生成与预览。
 ```
 
 校验（可选但推荐）：Release 里有 `release.json`，包含两个文件的 sha256。
@@ -103,5 +103,5 @@ Move-Item ...\ppt-effects-workbench.bak-<时间> ...\ppt-effects-workbench
 ## 7. 边界
 
 - 本测试版只支持 Windows + DSH + PowerPoint；
-- 效果库 core **不含** reference 参考件（约 129 MB）；full 包暂不发布，需要重渲/研究参考件时联系作者；
+- 效果库 core **不含** reference 参考件（约 129 MB）；要用动效模式按编号生成，请下载 full 包并用它替代 core 包；
 - 不要公开分发效果库里的参考 PPT、图片、模板，除非确认版权。

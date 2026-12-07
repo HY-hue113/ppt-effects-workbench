@@ -69,8 +69,8 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 ppt-effects-workbench-<ver>.zip        插件（必需）
 ppt-effects-library-core-<ver>.zip     素材/工具（必需，不含参考件与预览）
 ppt-effects-previews-<ver>.zip         预览图/视频（建议，约 72 MB）
+ppt-effects-library-full-<ver>.zip     含参考件（动效模式需要；约 370 MB）
 
-> 参考件 full 包暂不随 Release 发布；需要重渲/研究参考件时另行获取。
 ```
 
 然后交给 AI 按 [AI_INSTALL.md](AI_INSTALL.md) 安装，或手动：
