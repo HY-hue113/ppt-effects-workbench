@@ -103,5 +103,5 @@ Move-Item ...\ppt-effects-workbench.bak-<时间> ...\ppt-effects-workbench
 ## 7. 边界
 
 - 本测试版只支持 Windows + DSH + PowerPoint；
-- 效果库 core **不含** reference 参考件（约 200 MB），需要重渲/研究效果时再单独下载 full 包；
+- 效果库 core **不含** reference 参考件（约 129 MB）；full 包暂不发布，需要重渲/研究参考件时联系作者；
 - 不要公开分发效果库里的参考 PPT、图片、模板，除非确认版权。
