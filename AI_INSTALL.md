@@ -20,7 +20,8 @@
 ppt-effects-workbench-<ver>.zip         必需（插件）
 ppt-effects-library-core-<ver>.zip      必需（素材 + 工具，不含参考件/预览）
 ppt-effects-previews-<ver>.zip          可选，但强烈建议（素材预览图 + 动效视频）
-ppt-effects-library-full-<ver>.zip      可选（参考件 + 预览，约 370 MB）
+
+> 参考件 full 包暂不发布；没有它只能做 core 范围内的生成与预览。
 ```
 
 校验（可选但推荐）：Release 里有 `release.json`，包含两个文件的 sha256。
