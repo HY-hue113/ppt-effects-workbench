@@ -46,6 +46,18 @@ async function check(name, fn) {
   }
 }
 
+const userConfigPath = path.join(home, '.dsh', 'ppt-effects-workbench.json')
+function cfgValue(key) {
+  try {
+    const config = JSON.parse(fs.readFileSync(userConfigPath, 'utf8'))
+    return config[key] || ''
+  } catch {
+    return ''
+  }
+}
+const libraryRoot = process.env.PPT_EFFECTS_LIB || cfgValue('libraryRoot') || (fs.existsSync(effectsLink) ? fs.realpathSync(effectsLink) : '')
+const workspaceRoot = process.env.DSH_WORKSPACE || cfgValue('workspaceRoot') || path.join(pluginDir, '..')
+
 function cfgPython() {
   try {
     const yml = fs.readFileSync(path.join(pluginDir, 'cordis.patch.yml'), 'utf8')
@@ -100,7 +112,7 @@ await check('无重复 insert', () => {
 })
 
 await check('ppt-master 脚本', () => {
-  if (!fs.existsSync(path.join(skillDir, 'SKILL.md'))) throw new Error(`缺少 ${path.join(skillDir, 'SKILL.md')}`)
+  if (!fs.existsSync(path.join(skillDir, 'SKILL.md'))) return warn('ppt-master 脚本', '未安装 ppt-master（core 版可忽略）')
   const scriptsDir = path.join(skillDir, 'scripts')
   const missing = EXPECTED_SCRIPTS.filter((file) => !fs.existsSync(path.join(scriptsDir, file)))
   if (missing.length > 0) throw new Error(`缺少脚本 ${missing.join(', ')}`)
@@ -108,9 +120,9 @@ await check('ppt-master 脚本', () => {
 })
 
 await check('ppt-effects 联接', () => {
-  const target = fs.realpathSync(effectsLink)
-  if (!fs.existsSync(path.join(target, 'SKILL.md'))) throw new Error(`${target} 下没有 SKILL.md`)
-  pass('ppt-effects 联接', target)
+  if (!libraryRoot) return warn('ppt-effects 联接', '未配置效果库（可忽略）')
+  if (!fs.existsSync(path.join(libraryRoot, 'SKILL.md'))) return warn('ppt-effects 联接', libraryRoot + ' 下没有 SKILL.md')
+  pass('ppt-effects 联接', libraryRoot)
 })
 
 await check('python 依赖', () => {
@@ -209,9 +221,9 @@ await check('git 状态', () => {
 })
 
 await check('预览与参考件同步', () => {
-  const effectsRoot = path.join(home, '.dsh', 'skills', 'ppt-effects', 'effects')
-  const previewsRoot = path.join(pluginDir, '..', 'free', 'previews', 'effects')
-  if (!fs.existsSync(effectsRoot) || !fs.existsSync(previewsRoot)) return warn('预览与参考件同步', '缺少效果库或预览目录')
+  const effectsRoot = libraryRoot ? path.join(libraryRoot, 'effects') : ''
+  const previewsRoot = path.join(workspaceRoot, 'free', 'previews', 'effects')
+  if (!effectsRoot || !fs.existsSync(effectsRoot) || !fs.existsSync(previewsRoot)) return warn('预览与参考件同步', '缺少效果库或预览目录（core 版可忽略）')
   const stale = []
   for (const name of fs.readdirSync(effectsRoot)) {
     const refDir = path.join(effectsRoot, name, 'reference')
@@ -231,15 +243,15 @@ await check('预览与参考件同步', () => {
 })
 
 await check('视觉基线覆盖', () => {
-  const effectsRoot = path.join(home, '.dsh', 'skills', 'ppt-effects', 'effects')
+  const effectsRoot = libraryRoot ? path.join(libraryRoot, 'effects') : ''
   const baselineRoot = path.join(pluginDir, 'tools', 'baseline-matrix')
-  if (!fs.existsSync(effectsRoot)) return warn('视觉基线覆盖', '缺少效果库')
+  if (!effectsRoot || !fs.existsSync(effectsRoot)) return warn('视觉基线覆盖', '缺少效果库（core 版可忽略）')
   if (!fs.existsSync(baselineRoot)) return warn('视觉基线覆盖', '还没有基线目录（先跑 visual_matrix --update）')
   const motion = fs.readdirSync(effectsRoot).filter((name) => /^\d{3}_/.test(name))
   const files = new Set(fs.readdirSync(baselineRoot))
   const missing = motion.filter((name) => !files.has(name + '-p01.png'))
   if (missing.length > 0) throw new Error('缺少基线：' + missing.join('、'))
-  const previewsRoot = path.join(pluginDir, '..', 'free', 'previews', 'effects')
+  const previewsRoot = path.join(workspaceRoot, 'free', 'previews', 'effects')
   const missingTail = motion.filter((name) => {
     const dir = path.join(previewsRoot, name)
     const pages = fs.existsSync(dir) ? fs.readdirSync(dir).filter((file) => /^p\d+\.jpg$/.test(file)).length : 0
@@ -255,7 +267,10 @@ await check('素材与分组一致性', () => {
   const script = path.join(pluginDir, 'tools', 'check_material_sync.py')
   let output = ''
   try {
-    output = execFileSync(python, [script], { encoding: 'utf8', windowsHide: true, timeout: 180000 })
+    output = execFileSync(python, [script], {
+      encoding: 'utf8', windowsHide: true, timeout: 180000,
+      env: { ...process.env, PPT_EFFECTS_LIB: libraryRoot || process.env.PPT_EFFECTS_LIB || '', DSH_WORKSPACE: workspaceRoot },
+    })
   } catch (error) {
     output = String((error && (error.stdout || error.message)) || error)
     const lines = output.trim().split(/\r?\n/).filter(Boolean)
@@ -269,7 +284,7 @@ await check('界面与自由创作自检', () => {
   const suite = ['test_ui_smoke.mjs', 'test_free_state.mjs', 'test_image_need.mjs', 'test_routes.mjs']
   for (const file of suite) {
     try {
-      execFileSync(process.execPath, [path.join(pluginDir, 'tools', file)], { stdio: 'pipe', windowsHide: true })
+      execFileSync(process.execPath, [path.join(pluginDir, 'tools', file)], { stdio: 'pipe', windowsHide: true, env: { ...process.env, DSH_WORKSPACE: workspaceRoot, PPT_EFFECTS_LIB: libraryRoot || process.env.PPT_EFFECTS_LIB || '' } })
     } catch (error) {
       const output = String((error && (error.stdout || error.message)) || error).slice(-300)
       throw new Error(file + ' 失败：' + output)

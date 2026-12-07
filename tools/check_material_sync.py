@@ -32,6 +32,7 @@ def main() -> int:
             catalog[item.get('effect')] = item.get('pages')
 
     errors = []
+    warnings = []
     for folder in sorted(MAT.iterdir()):
         if not folder.is_dir():
             continue
@@ -44,7 +45,7 @@ def main() -> int:
         ref_dir = EFFECTS / effect / 'reference'
         refs = sorted(ref_dir.glob('*.pptx'))
         if not refs:
-            errors.append('%s 缺少参考件目录 %s' % (folder.name, effect))
+            warnings.append('%s 无参考件目录（core 包正常）' % folder.name)
             continue
         wanted = Path(manifest.get('source') or '').name
         reference = next((ref for ref in refs if ref.name == wanted), refs[0])
@@ -75,16 +76,18 @@ def main() -> int:
         reference = data.get('reference') or ''
         ref_path = group_file.parent / 'reference' / reference
         if not reference or not ref_path.exists():
-            errors.append('%s 的 reference 不存在：%s' % (group_file.name, reference))
+            warnings.append('%s 无参考件（core 包正常）' % group_file.name)
             continue
         total = pages(ref_path)
         slots = [slot.get('page') for group in data.get('groups', []) for slot in group.get('slots', [])]
         if slots and max(slots) > total:
             errors.append('%s 槽位页 %d 超出参考件 %d 页' % (group_file.name, max(slots), total))
 
+    for warning in warnings:
+        print('WARN', warning)
     for error in errors:
         print('FAIL', error)
-    print('检查完成：%d 个问题' % len(errors))
+    print('检查完成：%d 个问题 / %d 条提示' % (len(errors), len(warnings)))
     return 0 if not errors else 1
 
 
