@@ -99,6 +99,7 @@ def main() -> int:
     parser.add_argument('--library', default=str(LIB))
     parser.add_argument('--workspace', default=r'C:/Users/Administrator/Documents/deepseek-harness/default-workspace')
     parser.add_argument('--with-full', action='store_true')
+    parser.add_argument('--no-core', action='store_true')
     parser.add_argument('--with-previews', action='store_true')
     args = parser.parse_args()
     out = PLUGIN / args.out
@@ -116,9 +117,10 @@ def main() -> int:
 
     lib_root = Path(args.library)
     library_zip = out / ('ppt-effects-library-core-%s.zip' % version)
-    with zipfile.ZipFile(library_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
-        count = add_tree(zf, lib_root, 'ppt-effects', want_library)
-    print('library', library_zip.name, count, 'files', round(library_zip.stat().st_size / 1e6, 1), 'MB')
+    if not args.no_core:
+        with zipfile.ZipFile(library_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
+            count = add_tree(zf, lib_root, 'ppt-effects', want_library)
+        print('library', library_zip.name, count, 'files', round(library_zip.stat().st_size / 1e6, 1), 'MB')
 
     if args.with_full:
         full_zip = out / ('ppt-effects-library-full-%s.zip' % version)
@@ -140,10 +142,9 @@ def main() -> int:
             count = add_tree(zf, preview_root, 'free/previews', lambda rel: True)
         print('previews', previews_zip.name, count, 'files', round(previews_zip.stat().st_size / 1e6, 1), 'MB')
 
-    assets = [
-        {'name': plugin_zip.name, 'sha256': sha256(plugin_zip)},
-        {'name': library_zip.name, 'sha256': sha256(library_zip)},
-    ]
+    assets = [{'name': plugin_zip.name, 'sha256': sha256(plugin_zip)}]
+    if not args.no_core and library_zip.is_file():
+        assets.append({'name': library_zip.name, 'sha256': sha256(library_zip)})
     if args.with_full and full_zip.is_file():
         assets.append({'name': full_zip.name, 'sha256': sha256(full_zip)})
     if args.with_previews and previews_zip.is_file():

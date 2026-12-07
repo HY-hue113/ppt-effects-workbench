@@ -18,9 +18,8 @@
 
 ```
 ppt-effects-workbench-<ver>.zip         必需（插件）
-ppt-effects-library-core-<ver>.zip      必需（素材 + 工具，不含参考件/预览）
+ppt-effects-library-full-<ver>.zip      必需（素材 + 参考件 + 工具，约 370 MB）
 ppt-effects-previews-<ver>.zip          可选，但强烈建议（素材预览图 + 动效视频）
-ppt-effects-library-full-<ver>.zip      可选；动效模式（按编号生成）需要它（含参考件，约 370 MB）
 
 ```
 
@@ -33,7 +32,7 @@ ppt-effects-library-full-<ver>.zip      可选；动效模式（按编号生成�
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
   -PluginZip .\ppt-effects-workbench-<ver>.zip `
-  -LibraryZip .\ppt-effects-library-core-<ver>.zip
+  -LibraryZip .\ppt-effects-library-full-<ver>.zip
   -PreviewsZip .\ppt-effects-previews-<ver>.zip
 ```
 
@@ -103,5 +102,5 @@ Move-Item ...\ppt-effects-workbench.bak-<时间> ...\ppt-effects-workbench
 ## 7. 边界
 
 - 本测试版只支持 Windows + DSH + PowerPoint；
-- 效果库 core **不含** reference 参考件（约 129 MB）；要用动效模式按编号生成，请下载 full 包并用它替代 core 包；
+- 效果库只发布 full 包，已包含 reference 参考件（约 129 MB）；
 - 不要公开分发效果库里的参考 PPT、图片、模板，除非确认版权。

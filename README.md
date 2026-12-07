@@ -67,9 +67,8 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 
 ```
 ppt-effects-workbench-<ver>.zip        插件（必需）
-ppt-effects-library-core-<ver>.zip     素材/工具（必需，不含参考件与预览）
+ppt-effects-library-full-<ver>.zip     完整效果库：素材+参考件+工具（必需，约 370 MB）
 ppt-effects-previews-<ver>.zip         预览图/视频（建议，约 72 MB）
-ppt-effects-library-full-<ver>.zip     含参考件（动效模式需要；约 370 MB）
 
 ```
 

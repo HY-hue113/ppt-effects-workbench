@@ -63,7 +63,7 @@ if (-not $PluginZip) {
 
 if (-not $LibraryZip) {
 
-  $candidate = Get-ChildItem -Filter "ppt-effects-library-core-*.zip" | Select-Object -First 1
+  $candidate = Get-ChildItem -Filter "ppt-effects-library-*.zip" | Select-Object -First 1
 
   if ($candidate) { $LibraryZip = $candidate.FullName }
 
