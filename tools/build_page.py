@@ -34,6 +34,10 @@ WORKSPACE = HERE.parent.parent
 LIBRARY = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:/DSH效果库/ppt-effects')
 LAYOUT_DECK = LIBRARY / 'layout-tools' / 'reference' / '版式库-参考件-103页.pptx'
 
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import safe_export  # noqa: E402  成品落盘要走安全导出：手改后另存 -v2、备份、回执
+
 # 样式库里用到、但本机可能没有的字体 → 等价替换
 FONT_FALLBACK = {
     '华文宋体': '宋体',
@@ -1518,7 +1522,11 @@ def build(spec, manifest):
     if not out.is_absolute():
         out = WORKSPACE / out
     out.parent.mkdir(parents=True, exist_ok=True)
-    prs.save(str(out))
+    # 安全导出：正常重建原地覆盖（带备份）；被人工改过的成品自动另存 -v2，不覆盖
+    final = safe_export.save_pptx(prs, out, pages=len(prs.slides), notes='build_page')
+    if final != out:
+        print('成品已存在且被改过，另存为：%s' % final.name)
+    out = final
     # 页序说明：核对工具靠它区分“章节页/内容页”，否则会拿内容页槽位去比章节页
     sidecar = Path(str(out)[:-5] + '.pages.json')
     sidecar.write_text(json.dumps({'pages': [
