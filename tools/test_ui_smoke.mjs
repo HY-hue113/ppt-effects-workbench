@@ -239,6 +239,14 @@ const okVersions = barAt > 0 && versionAt > barAt && !clientSrc.includes("positi
 console.log(okVersions ? 'PASS 效果19 版本按钮在 bar 内' : 'FAIL 效果19 版本按钮位置')
 if (!okVersions) process.exitCode = 1
 
+// 多参考件效果（2/11/13/17/19）：动效与自由创作提示词都必须带「先问版本」
+const motionAt = clientSrc.indexOf("mode === 'motion'")
+const variantCallAt = clientSrc.indexOf('pushVariantLines(lines)', motionAt)
+const okVariant = motionAt > 0 && variantCallAt > motionAt
+  && clientSrc.includes('多参考件效果') && clientSrc.includes('不许默认挑一个参考件')
+console.log(okVariant ? 'PASS 多参考件先问版本（动效/自由创作）' : 'FAIL 多参考件提示词')
+if (!okVariant) process.exitCode = 1
+
 // 内容稿台账：客户端入口 + 路由 + 检查器 --pages
 const specSrc = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
 const checkerSrc = fs.readFileSync(new URL('./check_against_plan.py', import.meta.url), 'utf8')

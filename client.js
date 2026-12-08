@@ -3675,7 +3675,15 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           lines.push('多段动效拼接：不要直接用 free_kit merge；用 tools/splice_anim.py --base A.pptx --adds B.pptx --out 成品.pptx，它会做承载归一化（背景图→图片对象）、接缝补对象（画布外/透明对象自动补同名副本）与接缝自检；报告里 fallback=fade 表示接缝已自动降级为淡入，要在回执里说明。')
         }
         lines.push('开场-相机取景（效果22 的 p1–19）：固定 19 页整段插入，页数不随图数变；禁止拆页/复制/重排；图片用效果库 tools/refill_images.py --page N（1–19）逐页替换，不要重建形状、不要动 Morph 与背景填充；照片不足会循环使用，先问用户是否接受；生成后按 19 页核对。')
-        lines.push('效果19「情景演绎（双版本）」：抠图版（透明 PNG 主体 5–6 个 + 背景 2–4 张）与免抠图版（普通照片 5–6 张）是两套独立素材；生成前必须用 ask_user_question 问清用哪一版并确认素材清单（数量/格式），用户选了再生成，不要默认挑一版。')
+      }
+
+      // 多参考件效果：同一效果目录下有多份 reference，必须先问版本，不许默认挑一个
+      const pushVariantLines = (lines) => {
+        lines.push('多参考件效果：效果2（短版/长版/骑行）、效果11（经典/多图）、效果13（标准/原始）、'
+          + '效果17（经典/偏学术）、效果19（免抠图/抠图）的 reference 目录里有多份参考件。'
+          + '生成前必须用 ask_user_question 问清用哪一版，并确认素材数量/格式'
+          + '（效果19：抠图版=透明 PNG 主体 5–6 个 + 背景 2–4 张；免抠图版=普通照片 5–6 张）；'
+          + '用户选了再生成，不许默认挑一个参考件。')
       }
 
       const pushDynamicLines = (lines) => {
@@ -3722,6 +3730,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           lines.push('模式：动效模式')
           lines.push('效果编号：' + (effect.trim() || '（未指定，先给我效果表让我选）'))
           lines.push('图片张数/复用：' + (count.trim() || '（未说明，按效果规则问我）'))
+          pushVariantLines(lines)
           if (/效果\s*17/.test(effect)) lines.push('跨分区提示：学术模式有同骨架的「学术导航0」，请一并提示。')
         } else if (mode === 'academic') {
           lines.push('模式：学术模式')
@@ -3745,6 +3754,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           pushFreeColorLines(lines)
           pushDynamicLines(lines)
           pushFixedImageLines(lines)
+          pushVariantLines(lines)
         } else if (freePath === '修改') {
           lines.push('模式：自由创作模式')
           lines.push('路径：修改')
@@ -3759,6 +3769,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           pushFreeColorLines(lines)
           pushDynamicLines(lines)
           pushFixedImageLines(lines)
+          pushVariantLines(lines)
         }
         if (mode === 'free') {
           lines.push('补充要求：' + (extra.trim() || '（无）'))
