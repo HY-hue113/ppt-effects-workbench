@@ -173,3 +173,14 @@
 - 工作台「我的草稿」可重新打开这些草稿，再决定存 / 不存；不存时按用途转 动效 / 学术 / 自由创作。
 - 入库按效果库规则：新效果要补 `recipe.md` / `spec.json` / `index.md`，先给预览、用户确认后 `git commit`。
 - 本工作流本身有改动时，提交到 `ppt-effects-workbench` 的 git 仓库。
+
+## 8. 安全导出（2026-12-08）
+
+- 最终成品落盘必须走 `tools/safe_export.py`（或已接入它的 `build_from_plan.py` / `free_kit.py`）；不要直接 `prs.save(成品路径)`。
+- 目标文件已存在时：
+  - 有 `<文件>.receipt.json` 且 `outputHash` 与当前文件一致 → 允许覆盖；
+  - 没有回执，或 hash 不一致（被人工改过）→ **默认另存 `<name>-v2.pptx`**，不覆盖。
+- 确需覆盖时显式加 `--overwrite`；覆盖前自动备份到 `_backups/<YYYYMMDD>/`，保留 7 天。
+- `free_kit merge / fill / place` 输出同样遵守版本化与回执规则；调用方以命令打印的最终路径为准。
+- 保存弹窗的「可存 / 草稿」会写 `<文件>.receipt.json`（source/output 的 SHA256）。
+- 例外：`build_page.py` 的逐页中间产物不版本化（它是构建过程文件，不是最终交付）。
