@@ -173,17 +173,17 @@ def self_test() -> int:
         deck = Presentation()
         deck.slides.add_slide(deck.slide_layouts[6])
         first = save_pptx(deck, out)
-        assert first == out and out.exists(), 'first save'
+        assert first.resolve() == out.resolve() and out.exists(), 'first save'
         assert receipt_path(out).is_file(), 'receipt missing'
         second = save_pptx(deck, out)
-        assert second == out, 'unchanged output should be overwritten'
+        assert second.resolve() == out.resolve(), 'unchanged output should be overwritten'
         # 模拟人工修改输出
         out.write_bytes(out.read_bytes() + b'\0')
         third = save_pptx(deck, out)
-        assert third != out and third.name == 'demo-v2.pptx', 'edited output must version'
+        assert third.resolve() != out.resolve() and third.name == 'demo-v2.pptx', 'edited output must version'
         assert out.read_bytes().endswith(b'\0'), 'original must stay untouched'
         forced = save_pptx(deck, out, overwrite=True)
-        assert forced == out, 'overwrite should target original'
+        assert forced.resolve() == out.resolve(), 'overwrite should target original'
         assert list((root / '_backups').rglob('*.pptx')), 'backup missing'
     print('safe_export self-test: PASS')
     return 0
