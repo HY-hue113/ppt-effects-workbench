@@ -138,6 +138,17 @@ def save_pptx(deck, output, source='', overwrite=False, verify=False) -> Path:
     return final
 
 
+def save_pptx_inplace(deck, path, notes: str = '') -> Path:
+    """原地保存（如 free_kit 自动缩字）：先备份，再 tmp + 原子替换，并写回执。"""
+    path = Path(path)
+    backup = backup_file(path)
+    tmp = path.with_name(path.stem + '.tmp-%d%s' % (os.getpid(), path.suffix))
+    deck.save(str(tmp))
+    os.replace(tmp, path)
+    write_receipt(path, backup=backup, notes=notes)
+    return path
+
+
 def self_test() -> int:
     from pptx import Presentation
     with tempfile.TemporaryDirectory() as folder:

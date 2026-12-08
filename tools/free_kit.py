@@ -23,6 +23,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+import safe_export
 from collections import Counter
 from datetime import date
 from pathlib import Path
@@ -184,7 +185,7 @@ def fit_shapes(pptx, only=None, min_pt=9.0, floor_ratio=0.30):
                     r.font.size = Pt(round(s * new / base, 1))
                 adjusted.append((si, sh.name[:14], round(base, 1), round(new, 1)))
     if adjusted:
-        prs.save(str(pptx))
+        safe_export.save_pptx_inplace(prs, Path(pptx), notes='fit-text')
     return adjusted
 
 
