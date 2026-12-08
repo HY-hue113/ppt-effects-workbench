@@ -32,6 +32,11 @@ import tempfile
 import time
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import perf as perfkit  # noqa: E402  PPT_PERF=1 时才写 perf.json
+
 
 def cache_root():
     base = os.environ.get('LOCALAPPDATA') or tempfile.gettempdir()
@@ -141,6 +146,7 @@ def main() -> int:
 
     started = time.time()
     miss = [job for job in jobs if not job['hit']]
+    perf = perfkit.Perf()
 
     # 重新渲染前先把旧图留成 .prev.png，供改前/改后对比（覆盖前快照）
     for job in miss:
@@ -162,10 +168,11 @@ def main() -> int:
             sys.path.insert(0, str(Path(__file__).resolve().parent))
             from com_lock import com_lock
             with com_lock(timeout=args.timeout + 60):
-                run = subprocess.run(
-                    ['powershell', '-NoProfile', '-NonInteractive', '-Command', script],
-                    capture_output=True, timeout=args.timeout,
-                )
+                with perf.stage('render'):
+                    run = subprocess.run(
+                        ['powershell', '-NoProfile', '-NonInteractive', '-Command', script],
+                        capture_output=True, timeout=args.timeout,
+                    )
         except subprocess.TimeoutExpired:
             print('渲染超时（%ds）：PowerPoint COM 没在时限内完成。' % args.timeout)
             print('处理：1) 关掉残留的 POWERPNT 进程后重试；2) 或先只看形状表自检，别再重复渲染。')
@@ -207,6 +214,11 @@ def main() -> int:
           % (len(made), hit_n, len(miss), elapsed))
     for job in made:
         print(job['target'])
+    perf.count('pages', len(made))
+    perf.count('cacheHits', hit_n)
+    perf.count('rendered', len(miss))
+    perf.peak('page.max_ms', elapsed * 1000 / max(len(miss), 1))
+    perf.save(out / 'render')
     if compare:
         print('对比图: %s' % compare)
     if not made:

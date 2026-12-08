@@ -193,3 +193,6 @@
 - `build_page.py` 的成品也走安全导出（2026-12-08）：正常重建原地覆盖并留备份，**被人工改过才另存 `-v2`**；
   `<成品>.pages.json` / `<成品>.check.json` 跟着最终路径写，避免「核对面板读的是旧页」。
 - `save_pptx_inplace`（`free_kit` 自动缩字的原地保存）只备份 + 写回执，不另存 `-v2`。
+- **性能埋点（可选，默认关闭）**：`PPT_PERF=1` 时 `build_from_plan` 写 `<成品>.perf.json`、
+  `render_preview.py` 写 `<预览目录>\render.perf.json`（`stages.render` / `cacheHits` / `rendered` / `page.max_ms`）。
+  只在排查“哪一步慢”时打开，日常不要常开。
