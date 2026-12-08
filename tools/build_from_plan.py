@@ -55,6 +55,7 @@ def main():
     parser.add_argument('--base', required=True)
     parser.add_argument('--out', required=True)
     parser.add_argument('--overwrite', action='store_true', help='覆盖已存在且被改过的成品（默认另存 -v2）')
+    parser.add_argument('--verify', action='store_true', help='导出后用 PowerPoint 打开校验')
     args = parser.parse_args()
 
     perf = perfkit.Perf()
@@ -91,7 +92,7 @@ def main():
 
     with perf.stage('save'):
         final_path = safe_export.save_pptx(
-            target, Path(args.out), source=first_source, overwrite=args.overwrite)
+            target, Path(args.out), source=first_source, overwrite=args.overwrite, verify=args.verify)
     args.out = str(final_path)
     total = len(Presentation(args.out).slides)
     perf.count('pages', total)

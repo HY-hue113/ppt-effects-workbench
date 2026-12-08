@@ -67,6 +67,20 @@ def plan_output(output: Path, overwrite: bool = False) -> Path:
     return next_version(output)
 
 
+def prune_backups(root: Path, days: int = 7) -> None:
+    if not root.is_dir():
+        return
+    cutoff = datetime.now().timestamp() - days * 86400
+    for folder in root.iterdir():
+        if not folder.is_dir() or not folder.name.isdigit() or len(folder.name) != 8:
+            continue
+        try:
+            if folder.stat().st_mtime < cutoff:
+                shutil.rmtree(folder, ignore_errors=True)
+        except OSError:
+            pass
+
+
 def backup_file(output: Path) -> str:
     if not output.exists():
         return ''
@@ -76,6 +90,7 @@ def backup_file(output: Path) -> str:
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / ('%s-%s%s' % (output.stem, stamp, output.suffix))
     shutil.copy2(output, target)
+    prune_backups(output.parent / '_backups')
     return str(target)
 
 
@@ -102,6 +117,7 @@ def write_receipt(output: Path, source: str = '', pages: int = 0,
 
 def verify_pptx(path: Path) -> tuple:
     """用 PowerPoint COM 静默打开一次；返回 (ok, detail)。需要本机 PowerPoint。"""
+    path = Path(path).resolve()
     escaped = str(path).replace("'", "''")
     script = (
         "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';"
@@ -123,7 +139,7 @@ def verify_pptx(path: Path) -> tuple:
 
 def save_pptx(deck, output, source='', overwrite=False, verify=False) -> Path:
     """deck.save() 的安全版本；返回最终写入路径。"""
-    output = Path(output)
+    output = Path(output).expanduser().resolve()
     final = plan_output(output, overwrite=overwrite)
     final.parent.mkdir(parents=True, exist_ok=True)
     tmp = final.with_name(final.stem + '.tmp-%d%s' % (os.getpid(), final.suffix))
