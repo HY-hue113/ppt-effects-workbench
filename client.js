@@ -3736,7 +3736,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           lines.push('路径：创制')
           if (pageQueue.length) {
             lines.push('页序（按预览区从左到右）：' + queueSummary())
-            lines.push('页序拼装要求：调用 ppt-effects-workbench/tools/build_from_plan.py，把上面页序写成 plan.sequence（原稿页 = {"type":"orig","page":N}，素材页 = {"type":"material","name":"素材名","pages":[N]}），再按 plan 生成；素材来自 effects/_materials/。')
+            lines.push('页序拼装要求：调用 ppt-effects-workbench/tools/build_from_plan.py，把上面页序写成 plan.sequence（原稿页 = {"type":"orig","page":N}，素材页 = {"type":"material","name":"素材名","pages":[N]}），再按 plan 生成；素材来自 effects/_materials/。build_from_plan 默认安全导出：目标被手改时会另存 -v2，落盘路径以输出为准。')
           }
           if (backupTray.length) lines.push('备选区（尚未插入，请确认是否需要）：' + backupTray.map((row) => row.name).join('、'))
           pushOrigLines(lines)
@@ -3750,7 +3750,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           lines.push('路径：修改')
           if (pageQueue.length) {
             lines.push('页序（按预览区从左到右）：' + queueSummary())
-            lines.push('页序拼装要求：调用 ppt-effects-workbench/tools/build_from_plan.py，把上面页序写成 plan.sequence（原稿页 = {"type":"orig","page":N}，素材页 = {"type":"material","name":"素材名","pages":[N]}），再按 plan 生成；素材来自 effects/_materials/。')
+            lines.push('页序拼装要求：调用 ppt-effects-workbench/tools/build_from_plan.py，把上面页序写成 plan.sequence（原稿页 = {"type":"orig","page":N}，素材页 = {"type":"material","name":"素材名","pages":[N]}），再按 plan 生成；素材来自 effects/_materials/。build_from_plan 默认安全导出：目标被手改时会另存 -v2，落盘路径以输出为准。')
           }
           if (backupTray.length) lines.push('备选区（尚未插入，请确认是否需要）：' + backupTray.map((row) => row.name).join('、'))
           pushOrigLines(lines)
