@@ -232,8 +232,7 @@ def cmd_text(pptx, *pairs):
                             r2.text = ''
                         hits[a] += 1
                         touched.add((si, sh.shape_id))
-    out = src.parent / (src.stem + '-text.pptx')
-    prs.save(str(out))
+    out = safe_export.save_pptx(prs, src.parent / (src.stem + '-text.pptx'))
 
     if '--no-fit' not in sys.argv:
         adj = fit_shapes(out, only=touched)
@@ -345,7 +344,11 @@ def cmd_recolor(ws, name, palette):
         else:
             mapping[c] = primary
 
-    out = (ws / 'out' / ('%s-%s' % (src.stem, p['name']))).with_suffix('.pptx')
+    base_out = (ws / 'out' / ('%s-%s' % (src.stem, p['name']))).with_suffix('.pptx')
+    out = safe_export.plan_output(base_out)
+    if out != base_out:
+        print('目标已存在且被改过，另存为:', out.name)
+    backup = safe_export.backup_file(out) if out.exists() else ''
     shutil.copyfile(src, out)
     with zipfile.ZipFile(out) as z:
         items = {n: z.read(n) for n in z.namelist()}
@@ -384,6 +387,7 @@ def cmd_recolor(ws, name, palette):
     print('配色 %s：%d 个部件 + %d 个主题改写 -> %s' % (p['name'], n, tn, out))
     if mapping:
         print('映射:', ', '.join('%s→%s' % (a, b) for a, b in mapping.items()))
+    safe_export.write_receipt(out, backup=backup, notes='recolor')
     return out
 
 
