@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const PLUGIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const WORKSPACE = process.env.DSH_WORKSPACE ? path.resolve(process.env.DSH_WORKSPACE) : path.resolve(PLUGIN, '..')
 const tmp = path.join(WORKSPACE, 'tmp', 'route-fixture')
+if (!process.env.DSH_WORKSPACE) process.env.DSH_WORKSPACE = WORKSPACE
 
 function pythonPath() {
   if (process.env.DSH_PYTHON) return process.env.DSH_PYTHON

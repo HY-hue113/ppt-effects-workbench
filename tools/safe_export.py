@@ -117,7 +117,7 @@ def write_receipt(output: Path, source: str = '', pages: int = 0,
 
 def verify_pptx(path: Path) -> tuple:
     """用 PowerPoint COM 静默打开一次；返回 (ok, detail)。需要本机 PowerPoint。"""
-    path = Path(path).resolve()
+    path = Path(path).expanduser().absolute()
     escaped = str(path).replace("'", "''")
     script = (
         "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';"
@@ -139,7 +139,7 @@ def verify_pptx(path: Path) -> tuple:
 
 def save_pptx(deck, output, source='', overwrite=False, verify=False) -> Path:
     """deck.save() 的安全版本；返回最终写入路径。"""
-    output = Path(output).expanduser().resolve()
+    output = Path(output).expanduser().absolute()
     final = plan_output(output, overwrite=overwrite)
     final.parent.mkdir(parents=True, exist_ok=True)
     tmp = final.with_name(final.stem + '.tmp-%d%s' % (os.getpid(), final.suffix))
