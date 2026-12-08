@@ -176,11 +176,19 @@
 
 ## 8. 安全导出（2026-12-08）
 
-- 最终成品落盘必须走 `tools/safe_export.py`（或已接入它的 `build_from_plan.py` / `free_kit.py`）；不要直接 `prs.save(成品路径)`。
+- 最终成品落盘必须走 `tools/safe_export.py`（或已接入它的 `build_from_plan.py` / `splice_deck.py` / `free_kit.py`）；不要直接 `prs.save(成品路径)`。
 - 目标文件已存在时：
   - 有 `<文件>.receipt.json` 且 `outputHash` 与当前文件一致 → 允许覆盖；
   - 没有回执，或 hash 不一致（被人工改过）→ **默认另存 `<name>-v2.pptx`**，不覆盖。
 - 确需覆盖时显式加 `--overwrite`；覆盖前自动备份到 `_backups/<YYYYMMDD>/`，保留 7 天。
 - `free_kit merge / fill / place` 输出同样遵守版本化与回执规则；调用方以命令打印的最终路径为准。
 - 保存弹窗的「可存 / 草稿」会写 `<文件>.receipt.json`（source/output 的 SHA256）。
+- 回执字段（2026-12-08 补齐）：`pages` 为成品页数，`passthroughPages` / `rebuiltPages` 是成品里的原稿页号 / 素材页号，
+  `verified` 表示导出后是否用 PowerPoint 真开过一次；`source` / `output` 一律写绝对路径。
+- 计划里带 `bgImage` / `palette` 时，`build_from_plan` 在落盘后调用 `normalize_material_bg.py` 做后处理；
+  后处理只要改了文件，就必须重写回执 hash（`notes=bg-normalized`），否则下一次生成会被误判成「手改」而另存 `-v2`。
+- **自动换片（`advTm`）默认保留**：素材页会带原素材的换片计时（20/40 份素材有，0.02–9 s），
+  003/009/018 等效果把自动换片当节奏核心（009 spec 原文「这是节奏核心」）。
+  拼装/拼页工具会把「哪些页会自动换片」打印出来；用户要「单击翻页」时加 `--no-advance`（`splice_deck.py`、`build_from_plan.py` 都支持）。
 - 例外：`build_page.py` 的逐页中间产物不版本化（它是构建过程文件，不是最终交付）。
+  `save_pptx_inplace`（`free_kit` 自动缩字的原地保存）同理：只备份 + 写回执，不另存 `-v2`。

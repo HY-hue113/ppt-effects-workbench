@@ -26,6 +26,22 @@ def style_number(style_id):
     return int(digits) if digits else 0
 
 
+def resolve_preview(kind_dir, item):
+    """styles.json 的 preview 可能是相对路径、历史绝对路径或缺失；统一兜底到 preview-split/<id>.jpg。"""
+    raw = str(item.get('preview') or '').strip()
+    if not raw:
+        return None
+    direct = Path(raw) if Path(raw).is_absolute() else kind_dir / raw
+    if direct.exists():
+        return direct
+    for folder in ('preview-split', 'preview'):
+        for ext in ('.jpg', '.png'):
+            fallback = kind_dir / folder / (str(item.get('id') or '') + ext)
+            if fallback.exists():
+                return fallback
+    return direct
+
+
 def audit_kind(key, label, deck_name):
     from pptx import Presentation
     from pptx.enum.shapes import MSO_SHAPE_TYPE
@@ -40,6 +56,7 @@ def audit_kind(key, label, deck_name):
         'fail': [],
         'warn': [],
         'noPreview': 0,
+        'stalePreview': 0,
         'noFont': 0,
         'noSize': 0,
         'noSpacing': 0,
@@ -104,10 +121,14 @@ def audit_kind(key, label, deck_name):
                 result['warn'].append({'code': 'nav_bbox_differs', 'id': sid, 'stylesJson': [w, h], 'deckUnion': [bbox_w, bbox_h]})
 
         preview = item.get('preview') or ''
-        preview_path = TEXT / key / preview if preview else None
-        if not preview_path or not preview_path.exists():
+        preview_path = resolve_preview(TEXT / key, item)
+        if preview_path is None or not preview_path.exists():
             result['noPreview'] += 1
             result['fail'].append({'id': sid, 'code': 'preview_missing', 'preview': preview})
+        elif preview:
+            expected = Path(preview) if Path(preview).is_absolute() else (TEXT / key / preview)
+            if preview_path != expected:
+                result['stalePreview'] += 1
         if not (item.get('font') or '').strip():
             result['noFont'] += 1
         if not item.get('sizePt'):
@@ -135,9 +156,10 @@ def main():
     total_fail = 0
     for row in report['kinds']:
         total_fail += len(row.get('fail') or [])
-        print('%-9s styles=%-4s pages=%-4s fail=%-3s warn=%-3s noPreview=%-3s noFont=%-3s noSize=%-3s noSpacing=%-3s'
+        print('%-9s styles=%-4s pages=%-4s fail=%-3s warn=%-3s noPreview=%-3s stalePreview=%-3s noFont=%-3s noSize=%-3s noSpacing=%-3s'
               % (row.get('kind'), row.get('styles'), row.get('pages'), len(row.get('fail') or []),
-                 len(row.get('warn') or []), row.get('noPreview'), row.get('noFont'), row.get('noSize'), row.get('noSpacing')))
+                 len(row.get('warn') or []), row.get('noPreview'), row.get('stalePreview'), row.get('noFont'),
+                 row.get('noSize'), row.get('noSpacing')))
     print('report:', out)
     print('total_fail:', total_fail)
     return 0 if total_fail == 0 else 1

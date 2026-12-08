@@ -18,10 +18,12 @@ python tools\splice_deck.py `
 | 步骤 | 说明 |
 |---|---|
 | 以开场素材为母版 | 整册沿用开场素材的 Master/Layout |
-| 逐页复制 | 复制来源页的 `cSld`（背景 + 形状树）、`p:transition`、`p:timing` |
+| 逐页复制 | 复制来源页的 `cSld`（背景 + 形状树）、`p:transition`（含 `mc:AlternateContent` 包着的 morph）、`p:timing` |
 | 关系重挂 | 图片重新挂到目标页；`tags`/`custData`/超链接等非图片引用**丢弃** |
 | 背景统一 | 传 `--bg-image` 时自动调用 `normalize_material_bg.py` |
-| 约束提示 | 可重复单元、`needsBridge` 等以警告形式输出 |
+| 安全落盘 | 走 `safe_export.save_pptx`：目标被手改 → 另存 `-v2`；覆盖前备份；写 `.receipt.json`（页数/hash） |
+| 自动换片 | 默认**保留**素材自带的 `advTm`（003/009/018 等效果靠它控节奏）；`--no-advance` 改成单击换片 |
+| 约束提示 | 可重复单元、`needsBridge`、自动换片页数与毫秒范围都以提示形式输出 |
 
 ## 实测
 
@@ -29,6 +31,7 @@ python tools\splice_deck.py `
 |---|---|
 | 开场-斜切(2) + 内容-动态时间轴(1) + 结尾-开门动画(2) | 5 页，PowerPoint 可打开 |
 | 开场-玻璃碎片(3) + 内容-动态拉页(5) + 内容-动态时间轴(1) + 结尾-扫光致谢(1) | 10 页，背景 10 页全部替换成功`（设置保持检查：一致 10 页）` |
+| 开场-开门动画(3)，2026-12-08 | 默认：3 页 morph + 自动换片 1 s（COM `AdvanceOnTime=-1`）；`--no-advance`：morph 保留、`AdvanceOnTime=0` |
 
 ## 踩过的坑（重要）
 
@@ -42,7 +45,10 @@ python tools\splice_deck.py `
 1. **纯色/渐变背景页不会统一**（只报告），拼接后会出现"照片页 + 绿底页"混排；
 2. **文字没有替换**：素材自带的示例文字会保留（需要文本台）；
 3. 母版来自开场素材，其它素材的母版装饰可能变化；
-4. 可重复单元不会自动增删（需先 `build_material_variant`）。
+4. 可重复单元不会自动增删（需先 `build_material_variant`）；
+5. **自动换片会跟着素材走**：20/40 份素材带 `advTm`（0.02–9 s），拼好放映时这些页会自己翻。
+   这是 003/009/018 等效果的节奏设计（009 spec 明确写「自动换片 2 秒，这是节奏核心」），**默认保留**；
+   要做「单击翻页」的可编辑册子时加 `--no-advance`。
 
 ## 下一步
 

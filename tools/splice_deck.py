@@ -15,13 +15,27 @@ import argparse
 import copy
 import io
 import json
+import re
+import sys
 from pathlib import Path
 
 from pptx import Presentation
 from pptx.oxml.ns import qn
 
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import safe_export  # noqa: E402
+
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:  # noqa: BLE001
+    pass
+
 MATERIALS = Path(r'D:/DSH效果库/ppt-effects/effects/_materials')
 NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+NS_MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006'
 
 
 def material_pages(name):
@@ -76,7 +90,48 @@ def remap_rels(source_slide, target_slide, element):
     return mapping
 
 
-def append_slide(target_deck, source_slide, layout):
+def transition_nodes(element):
+    """返回页里的转场节点：直接的 p:transition，以及 mc:AlternateContent 包着的。
+
+    PowerPoint 2010+ 的转场（p14/p159 morph 等）写在
+    <mc:AlternateContent><mc:Choice><p:transition/></mc:Choice>…</mc:AlternateContent> 里，
+    只用 find('p:transition') 会漏掉，拼完的页就没转场了。
+    """
+    found = []
+    for child in element:
+        if child.tag == qn('p:transition'):
+            found.append(child)
+        elif child.tag == '{%s}AlternateContent' % NS_MC and child.find('.//' + qn('p:transition')) is not None:
+            found.append(child)
+    return found
+
+
+def advance_ms(slide):
+    """页里的自动换片时间（毫秒）；没有就返回 0。接受 Slide 或 XML 元素。"""
+    element = getattr(slide, '_element', slide)
+    xml = getattr(element, 'xml', '') or ''
+    found = re.search(r'advTm="(\d+)"', xml)
+    return int(found.group(1)) if found else 0
+
+
+def strip_advance(node):
+    """去掉自动换片计时（advTm）与“禁用单击”（advClick=0），改回纯单击换片。
+
+    003 / 009 / 018 等效果的 recipe 把 advTm 当节奏核心，默认**不**清；
+    只有用户明确要“可编辑册子、单击翻页”时才用。
+    """
+    removed = 0
+    for element in node.iter():
+        for attr in ('advTm',):
+            if element.get(attr) is not None:
+                del element.attrib[attr]
+                removed += 1
+        if element.get('advClick') == '0':
+            del element.attrib['advClick']
+    return removed
+
+
+def append_slide(target_deck, source_slide, layout, no_advance=False):
     """把 source_slide 的内容追加到 target_deck（新建一页，套用 target 的 layout）。"""
     new_slide = target_deck.slides.add_slide(layout)
     new_element = new_slide._element
@@ -95,14 +150,31 @@ def append_slide(target_deck, source_slide, layout):
     old_csld = new_element.find(qn('p:cSld'))
     new_element.replace(old_csld, src_csld_copy)
 
-    # 复制转场与动画时间轴
+    # 复制转场（含 AlternateContent 里的）与动画时间轴，顺序保持 transition → timing
     for tag in ('p:transition', 'p:timing'):
-        src_node = src_element.find(qn(tag))
-        if src_node is not None:
-            old = new_element.find(qn(tag))
-            if old is not None:
-                new_element.remove(old)
-            new_element.append(copy.deepcopy(src_node))
+        old = new_element.find(qn(tag))
+        if old is not None:
+            new_element.remove(old)
+    ext = new_element.find(qn('p:extLst'))
+
+    def add_node(node):
+        cloned = copy.deepcopy(node)
+        if ext is not None:
+            ext.addprevious(cloned)
+        else:
+            new_element.append(cloned)
+
+    for node in transition_nodes(src_element):
+        cloned = copy.deepcopy(node)
+        if no_advance:
+            strip_advance(cloned)
+        if ext is not None:
+            ext.addprevious(cloned)
+        else:
+            new_element.append(cloned)
+    src_timing = src_element.find(qn('p:timing'))
+    if src_timing is not None:
+        add_node(src_timing)
     return new_slide
 
 
@@ -114,14 +186,23 @@ def main():
     parser.add_argument('--out', required=True)
     parser.add_argument('--bg-image', default='')
     parser.add_argument('--report', default='')
+    parser.add_argument('--no-advance', action='store_true',
+                        help='去掉素材页的自动换片计时，改成单击换片（默认保留，多数效果靠它控节奏）')
     args = parser.parse_args()
 
     report = {'opener': args.opener, 'contents': [], 'end': args.end, 'warnings': [], 'pages': []}
+    auto_advance = []
 
     opener_folder, opener_deck, opener_slides = material_pages(args.opener)
     target = Presentation(str(opener_folder / 'source.pptx'))
     base_layout = target.slide_layouts[0]
     report['pages'].append({'from': args.opener, 'pages': len(opener_slides), 'role': 'opener'})
+    for slide in opener_slides:
+        if advance_ms(slide):
+            auto_advance.append(advance_ms(slide))
+    if args.no_advance:
+        for slide in target.slides:
+            strip_advance(slide._element)
 
     for name in [c.strip() for c in args.contents.split(',') if c.strip()]:
         folder, deck, slides = material_pages(name)
@@ -130,33 +211,62 @@ def main():
         if rule.get('repeatable'):
             report['warnings'].append('%s 有可重复单元（%s），如需增删页请先用 build_material_variant' % (name, rule.get('note')))
         for slide in slides:
-            append_slide(target, slide, base_layout)
+            append_slide(target, slide, base_layout, no_advance=args.no_advance)
+            if advance_ms(slide):
+                auto_advance.append(advance_ms(slide))
         report['pages'].append({'from': name, 'pages': len(slides), 'role': 'content',
                                 'needsBridge': info.get('units', [{}])[0].get('needsBridge')})
 
     if args.end:
         folder, deck, slides = material_pages(args.end)
         for slide in slides:
-            append_slide(target, slide, base_layout)
+            append_slide(target, slide, base_layout, no_advance=args.no_advance)
+            if advance_ms(slide):
+                auto_advance.append(advance_ms(slide))
         report['pages'].append({'from': args.end, 'pages': len(slides), 'role': 'end'})
 
-    target.save(args.out)
+    # 最终落盘走 safe_export：被手改过会另存 -v2，并写回执
+    opener_count = len(opener_slides)
+    final = safe_export.save_pptx(
+        target, Path(args.out), source=opener_folder / 'source.pptx',
+        pages=len(target.slides), notes='splice',
+        passthrough=list(range(1, opener_count + 1)),
+        rebuilt=list(range(opener_count + 1, len(target.slides) + 1)))
 
     if args.bg_image:
+        import shutil
         import subprocess
-        import sys
-        subprocess.run([sys.executable, str(Path(__file__).parent / 'normalize_material_bg.py'),
-                        '--pptx', args.out, '--image', args.bg_image, '--out', args.out],
-                       check=False)
+        before = safe_export.sha256_file(final)
+        keep = final.with_name(final.name + '.pre-normalize')
+        shutil.copy2(final, keep)
+        result = subprocess.run(
+            [sys.executable, str(Path(__file__).parent / 'normalize_material_bg.py'),
+             '--pptx', str(final), '--image', args.bg_image, '--out', str(final)],
+            check=False)
+        if result.returncode != 0:
+            shutil.move(str(keep), str(final))
+            raise SystemExit('背景统一失败（exit %d）：已还原成后处理前的成品' % result.returncode)
+        keep.unlink()
         report['background'] = args.bg_image
+        if safe_export.sha256_file(final) != before:
+            previous = safe_export.read_receipt(final)
+            safe_export.write_receipt(
+                final, source=opener_folder / 'source.pptx', pages=len(target.slides),
+                passthrough=list(range(1, opener_count + 1)),
+                rebuilt=list(range(opener_count + 1, len(target.slides) + 1)),
+                backup=previous.get('backup', ''), notes='splice+bg', verified=False)
 
-    total = len(Presentation(args.out).slides)
+    total = len(Presentation(str(final)).slides)
     report['total'] = total
-    print('拼接完成：%d 页 ｜ 输出 %s' % (total, args.out))
+    report['autoAdvance'] = auto_advance if not args.no_advance else []
+    print('拼接完成：%d 页 ｜ 输出 %s' % (total, final))
     for row in report['pages']:
         print('   %-8s %-28s %d 页' % (row['role'], row['from'], row['pages']))
     for warn in report['warnings']:
         print('   ⚠', warn)
+    if auto_advance and not args.no_advance:
+        print('   自动换片 %d 页（素材自带计时 %d–%d ms）：放映时会自己翻；要单击换片加 --no-advance'
+              % (len(auto_advance), min(auto_advance), max(auto_advance)))
     if args.report:
         Path(args.report).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding='utf-8')
 

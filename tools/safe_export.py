@@ -40,9 +40,11 @@ def read_receipt(output: Path) -> dict:
     if not path.is_file():
         return {}
     try:
-        return json.loads(path.read_text(encoding='utf-8'))
+        data = json.loads(path.read_text(encoding='utf-8'))
     except Exception:
         return {}
+    # 合法 JSON 但不是对象（[] / null / "x"）也要当成"没有回执"，否则 .get 会炸
+    return data if isinstance(data, dict) else {}
 
 
 def next_version(output: Path) -> Path:
@@ -89,18 +91,25 @@ def backup_file(output: Path) -> str:
     folder = output.parent / '_backups' / day
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / ('%s-%s%s' % (output.stem, stamp, output.suffix))
+    index = 2
+    while target.exists():  # 同一秒内多次覆盖：备份不能互相踩
+        target = folder / ('%s-%s-%d%s' % (output.stem, stamp, index, output.suffix))
+        index += 1
     shutil.copy2(output, target)
     prune_backups(output.parent / '_backups')
     return str(target)
 
 
 def write_receipt(output: Path, source: str = '', pages: int = 0,
-                  passthrough=None, rebuilt=None, backup: str = '', notes: str = '') -> dict:
+                  passthrough=None, rebuilt=None, backup: str = '', notes: str = '',
+                  verified: bool = False) -> dict:
+    output = Path(output).expanduser().absolute()
+    source = str(Path(source).expanduser().absolute()) if source else ''
     data = {
         'version': 1,
         'exportedAt': datetime.now().astimezone().isoformat(timespec='seconds'),
         'tool': 'safe_export.py',
-        'source': str(source or ''),
+        'source': source,
         'sourceHash': sha256_file(Path(source)) if source and Path(source).is_file() else '',
         'output': str(output),
         'outputHash': sha256_file(output),
@@ -108,6 +117,7 @@ def write_receipt(output: Path, source: str = '', pages: int = 0,
         'passthroughPages': list(passthrough or []),
         'rebuiltPages': list(rebuilt or []),
         'backup': backup,
+        'verified': bool(verified),
         'operator': 'ai',
         'notes': notes,
     }
@@ -137,31 +147,67 @@ def verify_pptx(path: Path) -> tuple:
     return text.strip().startswith('OK'), text.strip()[-300:]
 
 
-def save_pptx(deck, output, source='', overwrite=False, verify=False) -> Path:
+def slide_count(deck, fallback: int = 0) -> int:
+    """尽量从 deck 读出页数，读不到就用调用方给的数。"""
+    try:
+        return int(len(deck.slides))
+    except Exception:
+        return int(fallback or 0)
+
+
+def pages_of(path) -> int:
+    """读一个已落盘 pptx 的页数；读不到返回 0（回执用）。"""
+    try:
+        from pptx import Presentation
+        return int(len(Presentation(str(path)).slides))
+    except Exception:
+        return 0
+
+
+def save_pptx(deck, output, source='', overwrite=False, verify=False, pages=0,
+              passthrough=None, rebuilt=None, notes='') -> Path:
     """deck.save() 的安全版本；返回最终写入路径。"""
     output = Path(output).expanduser().absolute()
     final = plan_output(output, overwrite=overwrite)
     final.parent.mkdir(parents=True, exist_ok=True)
     tmp = final.with_name(final.stem + '.tmp-%d%s' % (os.getpid(), final.suffix))
-    deck.save(str(tmp))
-    if verify:
-        ok, detail = verify_pptx(tmp)
-        if not ok:
-            raise RuntimeError('导出后 PowerPoint 打不开：' + detail)
-    backup = backup_file(final)
-    os.replace(tmp, final)
-    write_receipt(final, source=source, backup=backup)
+    backup = ''
+    try:
+        deck.save(str(tmp))
+        if verify:
+            ok, detail = verify_pptx(tmp)
+            if not ok:
+                raise RuntimeError('导出后 PowerPoint 打不开：' + detail)
+        backup = backup_file(final)
+        os.replace(tmp, final)
+    finally:
+        # 校验失败 / 保存失败时不把半成品 .tmp-* 留在输出目录
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+    write_receipt(final, source=source, pages=pages or slide_count(deck),
+                  passthrough=passthrough, rebuilt=rebuilt,
+                  backup=backup, notes=notes, verified=verify)
     return final
 
 
 def save_pptx_inplace(deck, path, notes: str = '') -> Path:
     """原地保存（如 free_kit 自动缩字）：先备份，再 tmp + 原子替换，并写回执。"""
-    path = Path(path)
+    path = Path(path).expanduser().absolute()
     backup = backup_file(path)
     tmp = path.with_name(path.stem + '.tmp-%d%s' % (os.getpid(), path.suffix))
-    deck.save(str(tmp))
-    os.replace(tmp, path)
-    write_receipt(path, backup=backup, notes=notes)
+    try:
+        deck.save(str(tmp))
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+    write_receipt(path, pages=slide_count(deck), backup=backup, notes=notes)
     return path
 
 
@@ -185,6 +231,30 @@ def self_test() -> int:
         forced = save_pptx(deck, out, overwrite=True)
         assert forced.resolve() == out.resolve(), 'overwrite should target original'
         assert list((root / '_backups').rglob('*.pptx')), 'backup missing'
+        # 回执：绝对路径、页数、校验标记
+        data = read_receipt(out)
+        assert Path(data['output']).is_absolute(), 'receipt output must be absolute'
+        assert data['pages'] == 1, 'receipt pages must match deck: %r' % data.get('pages')
+        assert data['outputHash'] == sha256_file(out), 'receipt outputHash must match file'
+        assert data['verified'] is False, 'verified flag should be false without verify'
+        save_pptx(deck, out, pages=1, passthrough=[1], rebuilt=[])
+        data = read_receipt(out)
+        assert data['passthroughPages'] == [1], 'passthrough pages must be recorded'
+        assert data['rebuiltPages'] == [], 'rebuilt pages must be recorded'
+        # 校验失败：不留 .tmp-*、不动原文件
+        original = out.read_bytes()
+        real_verify = globals()['verify_pptx']
+        globals()['verify_pptx'] = lambda _path: (False, 'mock failure')
+        try:
+            try:
+                save_pptx(deck, out, verify=True)
+                raise AssertionError('verify failure must raise')
+            except RuntimeError as error:
+                assert 'PowerPoint' in str(error), 'error should mention PowerPoint'
+        finally:
+            globals()['verify_pptx'] = real_verify
+        assert out.read_bytes() == original, 'failed verify must not touch original'
+        assert not list(root.rglob('*.tmp-*')), 'failed verify must clean tmp files'
     print('safe_export self-test: PASS')
     return 0
 

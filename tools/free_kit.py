@@ -387,7 +387,7 @@ def cmd_recolor(ws, name, palette):
     print('配色 %s：%d 个部件 + %d 个主题改写 -> %s' % (p['name'], n, tn, out))
     if mapping:
         print('映射:', ', '.join('%s→%s' % (a, b) for a, b in mapping.items()))
-    safe_export.write_receipt(out, backup=backup, notes='recolor')
+    safe_export.write_receipt(out, pages=safe_export.pages_of(out), backup=backup, notes='recolor')
     return out
 
 
@@ -450,7 +450,7 @@ def cmd_fill(ws, pptx, content_json):
         sys.exit(r.returncode)
     backup = safe_export.backup_file(out) if out.exists() else ''
     os.replace(tmp, out)
-    safe_export.write_receipt(out, backup=backup, notes='fill')
+    safe_export.write_receipt(out, pages=safe_export.pages_of(out), backup=backup, notes='fill')
     print('填充产物 ->', out)
     return out
 
@@ -666,7 +666,7 @@ def cmd_merge(ws, target, *sources):
         print('   已把 %s 的切换改成淡入（--fix-seams）。' % '、'.join('第%d页' % x for x in fixed))
     elif any('morph' in ln for ln in lines):
         print('   这次没有自动修；需要的话加 --fix-seams 重跑，接缝处会改成淡入。')
-    safe_export.write_receipt(out, backup=backup, notes='merge')
+    safe_export.write_receipt(out, pages=safe_export.pages_of(out), backup=backup, notes='merge')
     return out
 
 
@@ -715,7 +715,7 @@ def cmd_place(ws, pptx, page, img, x=2.0, y=2.0, w=10.0, h=None):
               + "Write-Output ('已放置到第 %d 页');" % int(page)
               + "$p.Close();$a.Quit()")
     _ps(script)
-    safe_export.write_receipt(out, backup=backup, notes='place')
+    safe_export.write_receipt(out, pages=safe_export.pages_of(out), backup=backup, notes='place')
     print('产物 ->', out)
     return out
 

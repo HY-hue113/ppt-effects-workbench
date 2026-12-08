@@ -13,6 +13,7 @@
   python normalize_material_bg.py --pptx <输入.pptx> --image <图.jpg> --out <输出.pptx>
 """
 import argparse
+import sys
 import tempfile
 import hashlib
 import json
@@ -21,6 +22,13 @@ from pathlib import Path
 from PIL import Image, ImageFilter
 from pptx import Presentation
 from pptx.oxml.ns import qn
+
+# 控制台/管道统一 UTF-8：GBK 控制台打印 ⚠ 会抛 UnicodeEncodeError，把已落盘的后处理判成失败
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:  # noqa: BLE001
+    pass
 
 MATERIALS = Path(r'D:/DSH效果库/ppt-effects/effects/_materials')
 PALETTE_FILE = Path(r'D:/DSH效果库/ppt-effects/palette-tools/palettes.json')
@@ -270,7 +278,7 @@ def main():
     parser.add_argument('--effect')
     parser.add_argument('--pptx')
     parser.add_argument('--pages', default='1-999')
-    parser.add_argument('--image', required=True)
+    parser.add_argument('--image', default='', help='背景图；只改配色时可省略')
     parser.add_argument('--out', required=True)
     parser.add_argument('--report')
     parser.add_argument('--palette', default='', help='配色名（如 学术蓝 / academic-blue）')
@@ -279,6 +287,13 @@ def main():
     args = parser.parse_args()
 
     palette = load_palette(args.palette)
+    if args.palette and palette is None:
+        try:
+            names = [v.get('name') or k for k, v in json.loads(
+                PALETTE_FILE.read_text(encoding='utf-8')).get('palettes', {}).items()]
+        except Exception:  # noqa: BLE001
+            names = []
+        raise SystemExit('配色不存在：%s（可用：%s）' % (args.palette, '、'.join(names) or '未读到 palettes.json'))
     source = Path(args.pptx) if args.pptx else MATERIALS / args.effect / 'source.pptx'
     deck = Presentation(str(source))
     total = len(deck.slides)
@@ -288,7 +303,7 @@ def main():
         layers = detect_layers(slide)
         kinds = [k for k, _ in layers]
         entry = {'page': index, 'kinds': kinds, 'replaced': 0}
-        if index in targets:
+        if args.image and index in targets:
             entry['replaced'] = replace_layers(slide, args.image, layers)
         # 纯色 / 渐变背景：按选定配色改写（不改图片层）
         if index in targets and palette:
@@ -321,7 +336,7 @@ def main():
             label = '+'.join(row['kinds']) or 'none'
             note = ('换 %d 层' % row['replaced']) if row['replaced'] else row.get('hint', '')
             print('   p%02d %-42s %s' % (row['page'], label, note))
-    if args.verify and not args.no_verify:
+    if args.verify and not args.no_verify and args.image:
         same, diff, stale = verify_settings(source, args.out, targets)
         if palette:
             print('设置保持检查：图片层未改（配色改写 %d 页，属预期）' % len([d for d in diff] or []))

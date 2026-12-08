@@ -20,6 +20,7 @@ WS = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 
 import normalize_carrier  # noqa: E402
+import safe_export  # noqa: E402
 import seam_stitch  # noqa: E402
 
 FREE_KIT = HERE / 'free_kit.py'
@@ -92,10 +93,19 @@ def main() -> int:
     base = Path(args.base).resolve()
     adds = [Path(item.strip()).resolve() for item in args.adds.split(',') if item.strip()]
     out = Path(args.out).resolve()
+    # 成品落盘同样守安全导出规矩：被手改过就另存 -v2，覆盖前备份，结束写回执
+    final = safe_export.plan_output(out)
+    if final != out:
+        print('目标已存在且被改过，另存为:', final.name)
+    backup = safe_export.backup_file(final) if final.exists() else ''
+    pre = None
+    if final.exists():
+        pre = final.with_name(final.name + '.pre-splice')
+        shutil.copy2(final, pre)
     work = Path(tempfile.mkdtemp(prefix='splice-', dir=str(WS / 'tmp')))
     try:
         merged = merge(base, adds, work)
-        shutil.copy2(merged, out)
+        shutil.copy2(merged, final)
 
         pages = []
         for item in [base] + adds:
@@ -112,11 +122,13 @@ def main() -> int:
             target_pages = []
             for seam in seams:
                 target_pages.extend([seam, seam + 1])
-            normalize_report = normalize_carrier.normalize(out, out.with_name(out.stem + '-norm.pptx'), pages=target_pages, fills=True, flatten_groups=True)
-            shutil.move(str(out.with_name(out.stem + '-norm.pptx')), str(out))
+            normalize_report = normalize_carrier.normalize(
+                final, final.with_name(final.stem + '-norm.pptx'),
+                pages=target_pages, fills=True, flatten_groups=True)
+            shutil.move(str(final.with_name(final.stem + '-norm.pptx')), str(final))
 
-        stitch_report = seam_stitch.stitch(out, seams, args.seam, str(out))
-        scan_report = scan(out, seams)
+        stitch_report = seam_stitch.stitch(final, seams, args.seam, str(final))
+        scan_report = scan(final, seams)
 
         # IR 结构比对：页数与图片槽总数必须与输入合计一致
         sys.path.insert(0, str(HERE))
@@ -127,7 +139,7 @@ def main() -> int:
             for item in [base] + adds
             for page in deck_ir.build_ir(str(item))['pages']
         )
-        out_ir = deck_ir.build_ir(str(out))
+        out_ir = deck_ir.build_ir(str(final))
         actual_pages = len(out_ir['pages'])
         actual_images = sum(len(page['images']) for page in out_ir['pages'])
         ir_check = {
@@ -135,9 +147,14 @@ def main() -> int:
             'pages': {'expected': expected_pages, 'actual': actual_pages},
             'images': {'expected': expected_images, 'actual': actual_images},
         }
+        safe_export.write_receipt(
+            final, source=base, pages=actual_pages, backup=backup,
+            notes='splice_anim', verified=False)
+        if pre is not None:
+            pre.unlink()
         print(json.dumps({
             'ok': True,
-            'out': str(out),
+            'out': str(final),
             'pages': sum(pages),
             'seams': seams,
             'normalize': normalize_report,
@@ -146,6 +163,11 @@ def main() -> int:
             'irCheck': ir_check,
         }, ensure_ascii=False, indent=1))
         return 0
+    except BaseException:
+        # 中途失败：把拼接前的成品放回去，不留半成品
+        if pre is not None and pre.exists():
+            shutil.move(str(pre), str(final))
+        raise
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
