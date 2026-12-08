@@ -444,7 +444,7 @@ def cmd_fill(ws, pptx, content_json):
 
     r = subprocess.run([sys.executable, '-X', 'utf8', str(script), str(tpl), str(norm), str(tmp)],
                        capture_output=True, text=True, encoding='utf-8', errors='ignore')
-    print((r.stdout or '').strip()[-500:])
+    print((r.stdout or '').strip().replace(str(tmp), str(out))[-500:])
     if r.returncode != 0:
         print((r.stderr or '').strip()[-400:])
         sys.exit(r.returncode)
