@@ -27,6 +27,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import splice_deck  # noqa: E402
 import safe_export  # noqa: E402
+import perf as perfkit  # noqa: E402
 
 MATERIALS = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:/DSH效果库/ppt-effects') / 'effects' / '_materials'
 
@@ -56,8 +57,10 @@ def main():
     parser.add_argument('--overwrite', action='store_true', help='覆盖已存在且被改过的成品（默认另存 -v2）')
     args = parser.parse_args()
 
-    plan = json.loads(Path(args.plan).read_text(encoding='utf-8-sig'))
-    groups = group_plan(plan, args.base)
+    perf = perfkit.Perf()
+    with perf.stage('parse'):
+        plan = json.loads(Path(args.plan).read_text(encoding='utf-8-sig'))
+        groups = group_plan(plan, args.base)
     if not groups:
         raise SystemExit('计划为空')
 
@@ -86,10 +89,14 @@ def main():
             if 1 <= page <= len(slides):
                 splice_deck.append_slide(target, slides[page - 1], layout)
 
-    final_path = safe_export.save_pptx(
-        target, Path(args.out), source=first_source, overwrite=args.overwrite)
+    with perf.stage('save'):
+        final_path = safe_export.save_pptx(
+            target, Path(args.out), source=first_source, overwrite=args.overwrite)
     args.out = str(final_path)
     total = len(Presentation(args.out).slides)
+    perf.count('pages', total)
+    perf.count('groups', len(groups))
+    perf.save(final_path)
     print('计划 %d 段 → %d 页 ｜ 输出 %s' % (len(groups), total, args.out))
     # IR 结构核对：页数必须等于计划页数
     try:
