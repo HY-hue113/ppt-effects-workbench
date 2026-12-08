@@ -51,7 +51,7 @@ def cmd_new(theme):
 
 
 def cmd_add(ws, eff):
-    ws = Path(ws)
+    ws = Path(ws).resolve()
     hits = [p for p in (LIB / 'effects').iterdir() if p.is_dir() and p.name.startswith(eff)]
     if not hits:
         sys.exit('找不到效果: %s' % eff)
@@ -299,7 +299,7 @@ def color_source_of(filename):
 
 
 def cmd_recolor(ws, name, palette):
-    ws = Path(ws)
+    ws = Path(ws).resolve()
     src = ws / 'assets' / name
     if not src.exists():
         cand = list((ws / 'assets').glob(name))
@@ -417,15 +417,19 @@ def _ps(script):
 
 def cmd_fill(ws, pptx, content_json):
     """按占位名批量填文字/图片（复用 template-tools/fill_template.py）。"""
-    ws = Path(ws)
+    ws = Path(ws).resolve()
     tpl = Path(pptx) if Path(pptx).is_absolute() else ws / 'assets' / pptx
     if not tpl.exists():
         sys.exit('模板不存在: %s' % tpl)
     script = LIB / 'template-tools' / 'tools' / 'fill_template.py'
     if not script.exists():
         sys.exit('找不到 fill_template.py')
-    out = ws / 'out' / (tpl.stem + '-filled.pptx')
-    out.parent.mkdir(parents=True, exist_ok=True)
+    base_out = ws / 'out' / (tpl.stem + '-filled.pptx')
+    base_out.parent.mkdir(parents=True, exist_ok=True)
+    out = safe_export.plan_output(base_out)
+    if out != base_out:
+        print('目标已存在且被改过，另存为:', out.name)
+    tmp = out.with_name(out.stem + '.tmp-%d%s' % (os.getpid(), out.suffix))
 
     cj = Path(content_json)
     if not cj.is_absolute():
@@ -434,12 +438,15 @@ def cmd_fill(ws, pptx, content_json):
     norm.parent.mkdir(parents=True, exist_ok=True)
     norm.write_text(cj.read_text('utf-8-sig'), encoding='utf-8')
 
-    r = subprocess.run([sys.executable, '-X', 'utf8', str(script), str(tpl), str(norm), str(out)],
+    r = subprocess.run([sys.executable, '-X', 'utf8', str(script), str(tpl), str(norm), str(tmp)],
                        capture_output=True, text=True, encoding='utf-8', errors='ignore')
     print((r.stdout or '').strip()[-500:])
     if r.returncode != 0:
         print((r.stderr or '').strip()[-400:])
         sys.exit(r.returncode)
+    backup = safe_export.backup_file(out) if out.exists() else ''
+    os.replace(tmp, out)
+    safe_export.write_receipt(out, backup=backup, notes='fill')
     print('填充产物 ->', out)
     return out
 
@@ -575,7 +582,7 @@ def cmd_merge(ws, target, *sources):
     InsertFromFile(File, Index, SlideStart, SlideEnd)：Index 为 1-based 插入位置，
     SlideStart/SlideEnd 为源文件 1-based 页号。指定页时先整份插入再删多余页。
     """
-    ws = Path(ws).resolve()
+    ws = Path(ws).resolve().resolve()
     sources = tuple(s for s in sources if not s.startswith('--'))
     tgt = Path(target) if Path(target).is_absolute() else ws / 'assets' / target
     if not tgt.exists():
@@ -591,8 +598,12 @@ def cmd_merge(ws, target, *sources):
         keep = [int(x) for x in pages.split(',')] if pages else []
         pairs.append((src, keep, _slide_count(src)))
 
-    out = ws / 'out' / (tgt.stem + '-merged.pptx')
-    out.parent.mkdir(parents=True, exist_ok=True)
+    base_out = ws / 'out' / (tgt.stem + '-merged.pptx')
+    base_out.parent.mkdir(parents=True, exist_ok=True)
+    out = safe_export.plan_output(base_out)
+    if out != base_out:
+        print('目标已存在且被改过，另存为:', out.name)
+    backup = safe_export.backup_file(out) if out.exists() else ''
     work = ws / 'draft' / ('merge-' + tgt.name)
     work.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(tgt, work)
@@ -651,12 +662,13 @@ def cmd_merge(ws, target, *sources):
         print('   已把 %s 的切换改成淡入（--fix-seams）。' % '、'.join('第%d页' % x for x in fixed))
     elif any('morph' in ln for ln in lines):
         print('   这次没有自动修；需要的话加 --fix-seams 重跑，接缝处会改成淡入。')
+    safe_export.write_receipt(out, backup=backup, notes='merge')
     return out
 
 
 def cmd_place(ws, pptx, page, img, x=2.0, y=2.0, w=10.0, h=None):
     """把图片放进指定页（cm 坐标）。"""
-    ws = Path(ws)
+    ws = Path(ws).resolve()
     src = Path(pptx)
     if not src.is_absolute():
         for base in (ws / 'assets', ws / 'out', Path.cwd()):
@@ -666,7 +678,7 @@ def cmd_place(ws, pptx, page, img, x=2.0, y=2.0, w=10.0, h=None):
                 break
         else:
             src = ws / 'assets' / pptx
-    pic = Path(img)
+    pic = Path(img).resolve()
     if not src.exists():
         sys.exit('PPT 不存在: %s' % src)
     if not pic.exists():
@@ -674,8 +686,12 @@ def cmd_place(ws, pptx, page, img, x=2.0, y=2.0, w=10.0, h=None):
         if not cand:
             sys.exit('图片不存在: %s' % pic)
         pic = cand[0]
-    out = ws / 'out' / (src.stem + '-placed.pptx')
-    out.parent.mkdir(parents=True, exist_ok=True)
+    base_out = ws / 'out' / (src.stem + '-placed.pptx')
+    base_out.parent.mkdir(parents=True, exist_ok=True)
+    out = safe_export.plan_output(base_out)
+    if out != base_out:
+        print('目标已存在且被改过，另存为:', out.name)
+    backup = safe_export.backup_file(out) if out.exists() else ''
     work = ws / 'draft' / ('place-' + src.name)
     shutil.copy2(src, work)
 
@@ -695,6 +711,7 @@ def cmd_place(ws, pptx, page, img, x=2.0, y=2.0, w=10.0, h=None):
               + "Write-Output ('已放置到第 %d 页');" % int(page)
               + "$p.Close();$a.Quit()")
     _ps(script)
+    safe_export.write_receipt(out, backup=backup, notes='place')
     print('产物 ->', out)
     return out
 
