@@ -242,7 +242,8 @@ if (!okVersions) process.exitCode = 1
 // 多参考件效果（2/11/13/17/19）：动效与自由创作提示词都必须带「先问版本」
 const motionAt = clientSrc.indexOf("mode === 'motion'")
 const variantCallAt = clientSrc.indexOf('pushVariantLines(lines)', motionAt)
-const okVariant = motionAt > 0 && variantCallAt > motionAt
+const variantCalls = (clientSrc.match(/pushVariantLines\(lines\)/g) || []).length
+const okVariant = motionAt > 0 && variantCallAt > motionAt && variantCalls === 1
   && clientSrc.includes('多参考件效果') && clientSrc.includes('不许默认挑一个参考件')
 console.log(okVariant ? 'PASS 多参考件先问版本（动效/自由创作）' : 'FAIL 多参考件提示词')
 if (!okVariant) process.exitCode = 1

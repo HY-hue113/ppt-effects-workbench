@@ -68,6 +68,17 @@ def motion_entries():
             continue
         preview_dir = PLUGIN.parent / "free" / "previews" / "effects" / effect_dir.name
         frames = len(list(preview_dir.glob("p*.jpg"))) if preview_dir.is_dir() else 1
+        # 多版本效果（如 019 免抠/抠图）：每个版本一个子目录，lightbox 底部 bar 出切换按钮
+        versions = []
+        if preview_dir.is_dir():
+            for sub in sorted(p for p in preview_dir.iterdir() if p.is_dir()):
+                count = len(list(sub.glob("p*.jpg")))
+                if count:
+                    versions.append({
+                        "label": sub.name,
+                        "dir": "previews/effects/%s/%s" % (effect_dir.name, sub.name),
+                        "frames": count,
+                    })
         yield {
             "id": effect_id,
             "name": name,
@@ -79,6 +90,7 @@ def motion_entries():
             "palette": None,
             "frames": max(1, frames),
             "shotDir": "previews/effects/" + effect_dir.name,
+            **({"versions": versions} if len(versions) > 1 else {}),
         }
 
 
@@ -163,6 +175,17 @@ def thumb_name_for(entry: dict) -> str:
     return re.sub(r"[^0-9A-Za-z_-]", "_", entry["id"])[:40] + ".jpg"
 
 
+def manifest_image(path: Path) -> str:
+    """manifest 里的 image 一律写相对路径 + 正斜杠（库里/插件目录各取相对根）。"""
+    target = Path(path)
+    for root in (LIB, PLUGIN.parent):
+        try:
+            return target.relative_to(root).as_posix()
+        except ValueError:
+            continue
+    return str(target).replace("\\", "/")
+
+
 def main() -> int:
     PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
     items = []
@@ -187,6 +210,8 @@ def main() -> int:
             item["frames"] = int(entry["frames"])
         if entry.get("shotDir"):
             item["shotDir"] = entry["shotDir"]
+        if entry.get("versions"):
+            item["versions"] = entry["versions"]
         items.append(item)
         manifest.append({
             "id": entry["id"],
@@ -196,7 +221,8 @@ def main() -> int:
             "palette": entry["palette"],
             "name": entry["name"],
             "summary": entry["summary"],
-            "image": str(entry["image"]),
+            # 库里一律写相对路径，别把本机绝对路径提交进仓库
+            "image": manifest_image(entry["image"]),
             "thumbFile": thumb_name,
         })
     (PREVIEW_DIR / "manifest.json").write_text(
