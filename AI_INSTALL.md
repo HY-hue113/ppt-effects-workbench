@@ -19,9 +19,11 @@
 ```
 ppt-effects-workbench-<ver>.zip         必需（插件）
 ppt-effects-library-full-<ver>.zip      必需（素材 + 参考件 + 工具，约 370 MB）
-ppt-effects-previews-<ver>.zip          可选，但强烈建议（素材预览图 + 动效视频）
+ppt-effects-previews-<ver>.zip          必需（预览图 + 动效视频；不装则点开大图/播放动效空白）
 
 ```
+
+> 预览包只影响“点开卡片之后”的大图与动效视频；效果卡上的缩略图是内嵌在插件里的，不装预览包也能看到卡片。
 
 校验（可选但推荐）：Release 里有 `release.json`，包含两个文件的 sha256。
 
@@ -87,6 +89,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\verify.ps1
 | healthcheck FAIL | 按失败项修；常见是 Python 模块缺、效果库路径不对 |
 | 插件装了但工作台不显示 | 重启 DSH（客户端 bundle 在启动时构建） |
 | 打开 PPT 弹"修复" | 用工作台「可存」前的校验；坏文件不要保存 |
+| 动效预览点开空白 / 播放没画面 | 先确认 `<workspace>\free\previews\effects\<效果名>\p01.jpg` 与 `effect-videos\<效果名>.mp4` 是否存在；没有就是没装/装错 previews 包，重跑 `Expand-Archive ppt-effects-previews-*.zip -DestinationPath "<workspace>" -Force`。装了仍空白时，在浏览器 F12 → Network 看 `/ppt-workbench/free-shot`、`/ppt-workbench/free-media` 是否 404，并把 `workspaceRoot` 配置与实际工作区核对 |
 
 ## 6. 回滚
 

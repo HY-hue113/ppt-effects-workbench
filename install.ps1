@@ -1,4 +1,4 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 
 <#
 
@@ -75,6 +75,11 @@ if (-not $PreviewsZip) {
 
   if ($candidate) { $PreviewsZip = $candidate.FullName }
 
+}
+
+if (-not $PreviewsZip) {
+  Write-Host "[WARN] 没找到预览包 ppt-effects-previews-*.zip：效果卡片能看，但点开大图 / 播放动效会空白。" -ForegroundColor Yellow
+  Write-Host "       装完可补跑：Expand-Archive <previews.zip> -DestinationPath `"$Workspace`" -Force" -ForegroundColor Yellow
 }
 
 if (-not (Test-Path $PluginZip)) { throw "找不到插件包：$PluginZip" }

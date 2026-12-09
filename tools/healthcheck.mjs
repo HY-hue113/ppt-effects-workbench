@@ -251,6 +251,26 @@ await check('预览与参考件同步', () => {
   pass('预览与参考件同步', '逐页预览均不早于参考件')
 })
 
+await check('动效预览资源', () => {
+  // 卡片缩略图是内嵌在 client.js 的；这里查的是点开大图/播放动效要用的 free/previews
+  const previews = path.join(workspaceRoot, 'free', 'previews')
+  const effects = path.join(previews, 'effects')
+  const videos = path.join(previews, 'effect-videos')
+  if (!fs.existsSync(previews)) {
+    return warn('动效预览资源', '未安装 previews 包：卡片能看，点开大图/播放动效会空白（解压 ppt-effects-previews-*.zip 到 ' + workspaceRoot + '）')
+  }
+  const dirs = fs.existsSync(effects) ? fs.readdirSync(effects).filter((name) => fs.statSync(path.join(effects, name)).isDirectory()) : []
+  const withP01 = dirs.filter((name) => fs.existsSync(path.join(effects, name, 'p01.jpg')))
+  const videoCount = fs.existsSync(videos) ? fs.readdirSync(videos).filter((file) => file.endsWith('.mp4')).length : 0
+  if (withP01.length === 0) {
+    return warn('动效预览资源', 'previews 目录存在但没有 p01.jpg：点开大图会空白，检查解压位置是否为 ' + effects)
+  }
+  if (videoCount === 0) {
+    return warn('动效预览资源', withP01.length + ' 个效果有静态帧，但没有动效视频（播放会失败）')
+  }
+  pass('动效预览资源', withP01.length + '/' + dirs.length + ' 个效果有 p01，' + videoCount + ' 个动效视频')
+})
+
 await check('视觉基线覆盖', () => {
   const effectsRoot = libraryRoot ? path.join(libraryRoot, 'effects') : ''
   const baselineRoot = path.join(pluginDir, 'tools', 'baseline-matrix')

@@ -1519,8 +1519,13 @@ async function readJsonResponse(response, label) {
       const dir = (active ? active.dir : (item && item.shotDir)) || ''
       const [page, setPage] = React.useState(1)
       const [showVideo, setShowVideo] = React.useState(false)
-      React.useEffect(() => { setPage(1); setVersionIndex(0); setShowVideo(false) }, [props.index])
-      React.useEffect(() => { setPage(1) }, [versionIndex])
+      const [imgFailed, setImgFailed] = React.useState(false)
+      const [mediaNote, setMediaNote] = React.useState('')
+      React.useEffect(() => {
+        setPage(1); setVersionIndex(0); setShowVideo(false); setImgFailed(false); setMediaNote('')
+      }, [props.index])
+      React.useEffect(() => { setPage(1); setImgFailed(false); setMediaNote('') }, [versionIndex])
+      React.useEffect(() => { setImgFailed(false); setMediaNote('') }, [page])
       const goto = (step) => {
         if (!item) return
         if (total > 1) {
@@ -1563,13 +1568,32 @@ async function readJsonResponse(response, label) {
           src: videoUrl, poster: shot || item.thumb, controls: true, autoPlay: true, loop: true,
           style: { ...S.lightboxImage, background: '#000' },
           onClick: (event) => event.stopPropagation(),
-          onError: () => setShowVideo(false),
+          onError: () => {
+            setShowVideo(false)
+            setMediaNote('动效视频缺失：' + videoRel + '（检查 previews 资源包是否解压到工作区 free/previews）')
+          },
         })
         : h('img', {
-          src: shot || item.thumb,
+          src: imgFailed ? (item.thumb || '') : (shot || item.thumb),
           alt: item.name, style: S.lightboxImage,
           onClick: (event) => event.stopPropagation(),
+          onError: () => {
+            if (!imgFailed) {
+              setImgFailed(true)
+              setMediaNote('预览图缺失：' + (dir || '(未配置预览目录)') + '/p'
+                + String(page).padStart(2, '0') + '.jpg'
+                + '；已回退到内嵌缩略图，请检查 previews 资源包')
+            }
+          },
         }),
+      mediaNote ? h('div', {
+        style: {
+          position: 'absolute', left: '50%', top: 18, transform: 'translateX(-50%)',
+          maxWidth: '82%', padding: '8px 14px', borderRadius: 10,
+          background: 'rgba(120,30,30,0.86)', color: '#fff', fontSize: 12.5, lineHeight: 1.45,
+          zIndex: 5, pointerEvents: 'none',
+        },
+      }, mediaNote) : null,
       h('button', {
         type: 'button', style: { ...S.lightboxNav, right: 18 }, 'aria-label': '下一个',
         disabled: total > 1 ? page >= total : props.items.length < 2,

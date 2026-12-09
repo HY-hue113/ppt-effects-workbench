@@ -1,4 +1,4 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 <#
 只检查、不修改：python 依赖 / 插件目录 / 效果库 / PowerPoint / 配置 / healthcheck
 用法：powershell -NoProfile -ExecutionPolicy Bypass -File verify.ps1
@@ -23,6 +23,13 @@ Check "DSH 目录" (Test-Path "$env:USERPROFILE\.dsh") "$env:USERPROFILE\.dsh"
 Check "插件目录" (Test-Path (Join-Path $Workspace "ppt-effects-workbench\client.js")) (Join-Path $Workspace "ppt-effects-workbench")
 Check "效果库 tools" (Test-Path (Join-Path $libraryRoot "tools\refill_images.py")) $libraryRoot
 Check "效果库 materials" (Test-Path (Join-Path $libraryRoot "effects\_materials")) (Join-Path $libraryRoot "effects\_materials")
+
+$previewRoot = Join-Path $Workspace "free\previews\effects"
+$previewCount = 0
+if (Test-Path $previewRoot) {
+  $previewCount = (Get-ChildItem $previewRoot -Recurse -Filter "p01.jpg" -ErrorAction SilentlyContinue | Measure-Object).Count
+}
+Check "动效预览资源" ($previewCount -gt 0) "$previewCount 个效果有 p01（没装 previews 包时点开大图会空白）"
 
 $powerpnt = Get-ChildItem "C:\Program Files\Microsoft Office" -Recurse -Filter POWERPNT.EXE -ErrorAction SilentlyContinue | Select-Object -First 1
 Check "PowerPoint" ($null -ne $powerpnt) $(if ($powerpnt) { $powerpnt.FullName } else { "未找到（WPS 不支持）" })
