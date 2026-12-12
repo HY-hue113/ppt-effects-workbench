@@ -4115,6 +4115,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             try { window.localStorage.setItem('ppt-workbench-compose-run', run) } catch (_error) { /* ignore */ }
           }
           const source = String(origPath || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean)[0] || ''
+          if (freePath === '修改' && !source) {
+            setComposeNote('修改模式要先填原稿 pptx 路径；想从零开始就回第 2 步选「创制」。')
+            return
+          }
           const query = '/ppt-workbench/compose-open?run=' + encodeURIComponent(run)
             + '&mode=' + encodeURIComponent(freePath)
             + (source ? '&source=' + encodeURIComponent(source) : '')

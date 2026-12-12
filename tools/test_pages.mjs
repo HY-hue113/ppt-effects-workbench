@@ -222,6 +222,7 @@ check(source.includes('组合稿：') && source.includes('只按效果重建动�
 const hostSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'lib', 'index.js'), 'utf8')
 check(hostSrc.includes("path: '/ppt-workbench/compose-open'") && hostSrc.includes("path: '/ppt-workbench/compose'"),
   '宿主有 compose-open / compose 路由')
+check(source.includes('修改模式要先填原稿 pptx 路径'), '修改模式没原稿时拦住并提示')
 check(hostSrc.includes('--compose') && hostSrc.includes('composeServers'), '宿主按 run 复用编辑器实例')
 // 导航按钮在下面（内容之后），不在顶部
 check(source.includes('最后一步：确认后点上面的「开始制作（工作台）」'), '页脚有上一步 / 下一步（最后一步给发起提示）')
