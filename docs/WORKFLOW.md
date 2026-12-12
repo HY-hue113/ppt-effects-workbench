@@ -156,7 +156,7 @@
 - **学术版面体检（2026-12-12，门禁）**：`python tools/academic_layout_check.py <成品.pptx> --out <目录>`，
   检查压字 / 文字互叠 / 出界 / 空图框 / 占位残留；有 blocker 退出 1，报告 `academic-layout-check.json` +
   每页 `pNN.issues.png`（红框=blocker、黄框=warn）。学术稿问「存 / 不存」前先跑一遍；空图框是 warn，不拦。
-- **学术结构一致性（2026-12-12）**：`python tools/academic_structure_check.py <成品.pptx> [--expected-pages N] [--toc-page N --require-chapters]`
+- **学术视觉体检（2026-12-12，advisory）**：`python tools/academic_visual_check.py <成品.pptx> --out <目录>`，\n  查正文级文字对比度（只查显式 RGB 颜色、字号 ≥14、框面积 ≥1% 的页）与图片拉伸（跳过带裁剪的图）；\n  只出 warn，不拦交付。\n- **学术结构一致性（2026-12-12）**：`python tools/academic_structure_check.py <成品.pptx> [--expected-pages N] [--toc-page N --require-chapters]`
   检查页数、空白页、重复标题、导航缺失/厚度不一致、标题基线漂移；目录页按「01 标题」行解析，缺章节页时
   默认 warn、`--require-chapters` 时 blocker。封面/目录/结尾页自动跳过基线检查。
 - **页级编辑台（2026-12-12，MVP）**：`python tools/page_editor_server.py --pptx <成品.pptx>`，浏览器里按页改文字/换图，
