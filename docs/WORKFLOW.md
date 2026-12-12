@@ -148,6 +148,8 @@
 - **文案残留门禁（2026-12-12）**：问「存 / 不存」之前跑
   `python tools/check_copy_residue.py <成品.pptx>`；有 HIGH（示例同学 / 示例数据 / 请输入 / 待补充 / XXX 等）先修再问。
   这条只查文案，不替代上面两条结构检查。
+- **文本溢出估算（2026-12-12，advisory）**：`python tools/check_text_fit.py <成品.pptx>` 按框宽高与字号估算
+  “明显装不下”的文本框（自动适配的框会跳过）；FAIL 先看是不是该换字号/换版式，不作为硬门禁。
 - **素材预检（2026-11-21）**：清单里的 `preflight` 段有 `missing_material` 就停止；有 `aspect_crop` / `no_image`
   必须先报用户并说明裁掉多少，确认后再生成。
 - **预览渲染（2026-11-21）**：只走 `tools/render_preview.py` 或 `free_kit.py render`；同一文件未改动会命中缓存（0 秒），
