@@ -6928,7 +6928,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
               onClick: () => { setMode(value); setStep(2) },
               style: {
                 display: 'flex', alignItems: 'center', gap: 18, width: '100%',
-                padding: '30px 24px', borderRadius: 12, cursor: 'pointer',
+                minHeight: 120, boxSizing: 'border-box',
+                padding: '34px 26px', borderRadius: 14, cursor: 'pointer',
                 textAlign: 'left', fontFamily: 'inherit', color: 'inherit',
                 border: mode === value
                   ? '1px solid var(--dsw-alias-label-primary)'
@@ -6936,14 +6937,14 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
                 background: mode === value ? 'var(--dsw-alias-interactive-bg-hover)' : 'transparent',
               },
             },
-            h('span', { style: { fontSize: 17, fontWeight: 700, minWidth: 104, flex: '0 0 auto' } }, label),
+            h('span', { style: { fontSize: 18, fontWeight: 700, minWidth: 112, flex: '0 0 auto' } }, label),
             h('span', {
               style: {
-                flex: 1, minWidth: 0, fontSize: 13, lineHeight: '20px',
+                flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: '21px',
                 color: 'var(--dsw-alias-label-secondary)',
               },
             }, MODE_HINTS[value]),
-            h('span', { style: { fontSize: 20, opacity: 0.45, flex: '0 0 auto' } }, '›'),
+            h('span', { style: { fontSize: 22, opacity: 0.45, flex: '0 0 auto' } }, '›'),
             )),
           ),
         ),
