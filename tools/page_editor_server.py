@@ -440,6 +440,9 @@ def compose_setup(workspace, run_id, source, mode_name):
             info = deck_info(str(deck))
             state['pageCount'] = info.get('pages', 0)
             state['pages'] = info.get('slides', [])
+        saved_file = compose_dir / 'compose.json'
+        if not saved_file.exists():
+            saved_file.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding='utf-8')
         return state
     if source:
         shutil.copy2(source, deck)
@@ -447,9 +450,11 @@ def compose_setup(workspace, run_id, source, mode_name):
         if deck_blank is None:
             raise RuntimeError('没有 deck_ops，创建不了空白稿')
         deck_blank(str(deck))
-    return {'runId': run_id, 'mode': mode_name, 'deck': str(deck), 'source': source or '',
-            'pages': [], 'pageCount': 0, 'palette': '', 'effect': '', 'notes': '',
-            'updatedAt': time.strftime('%Y-%m-%dT%H:%M:%S%z')}
+    state = {'runId': run_id, 'mode': mode_name, 'deck': str(deck), 'source': source or '',
+             'pages': [], 'pageCount': 0, 'palette': '', 'effect': '', 'notes': '',
+             'updatedAt': time.strftime('%Y-%m-%dT%H:%M:%S%z')}
+    (compose_dir / 'compose.json').write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding='utf-8')
+    return state
 
 
 def prefetch_previews(handler_cls, deck, pages):
