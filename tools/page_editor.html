@@ -52,6 +52,7 @@
   <button id="next" title="下一页">›</button>
   <span class="spacer"></span>
   <span id="composeBar" style="display:none; gap:6px; align-items:center">
+    <select id="paletteSel" title="整册换色" style="height:28px;border-radius:6px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:12px"></select>
     <button id="addMat">＋ 素材页</button>
     <button id="dupPage" title="复制当前页">复制</button>
     <button id="delPage" title="删除当前页">删除</button>
@@ -113,6 +114,9 @@
       await loadMaterials();
       state.materialsLoaded = true;
     }
+    if (data.compose) {
+      await loadPalettes(data.compose.palette || '');
+    }
     state.page = Math.min(Math.max(1, state.page), Math.max(1, data.pages.length));
     showPage(state.page);
     startThumbPoll();
@@ -133,6 +137,22 @@
   }
 
   // ---------- 组合模式 ----------
+  async function loadPalettes(current) {
+    const sel = document.getElementById('paletteSel');
+    if (!sel) return;
+    if (!sel.options.length) {
+      const res = await (await fetch('/api/palettes')).json();
+      (res.palettes || []).forEach((item) => {
+        const option = document.createElement('option');
+        option.value = item.name || item.id;
+        option.textContent = item.name || item.id;
+        option.style.color = '#1b2430';
+        sel.appendChild(option);
+      });
+    }
+    if (current) sel.value = current;
+  }
+
   async function loadMaterials() {
     const res = await (await fetch('/api/materials')).json();
     state.materials = res.materials || [];
@@ -343,6 +363,21 @@
   $('downPage').onclick = () => {
     if (state.page >= state.data.pages.length) return;
     pageOp('move', { from: state.page, to: state.page + 1 });
+  };
+  $('paletteSel').onchange = async (event) => {
+    const name = event.target.value;
+    if (!name) return;
+    $('msg').textContent = '正在整册换色：' + name + '…';
+    try {
+      const out = await (await fetch('/api/palette', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }),
+      })).json();
+      if (!out.ok) { $('msg').textContent = '换色失败：' + out.error; return; }
+      $('msg').textContent = '已换色：' + name;
+      await load();
+    } catch (error) {
+      $('msg').textContent = '换色失败：' + error.message;
+    }
   };
   $('submitCompose').onclick = async () => {
     $('msg').textContent = '提交中…';

@@ -60,6 +60,7 @@ class Handler(BaseHTTPRequestHandler):
     render_lock = threading.Lock()   # PowerPoint COM 不能并发：预览渲染串行
     rendering = set()                # 正在后台渲染的页（'p03' 这种 key）
     busy = threading.Event()         # 有页操作在跑：后台预渲染暂停
+    prefetch_active = False          # 是否已有一轮后台预渲染在跑
     compose = None       # 组合模式状态（dict）或 None
     materials = None     # 素材索引（list）或 None
     workspace = None     # 工作区根（组合模式用）
@@ -77,6 +78,27 @@ class Handler(BaseHTTPRequestHandler):
         self.compose['updatedAt'] = time.strftime('%Y-%m-%dT%H:%M:%S%z')
         target = self.compose_dir() / 'compose.json'
         target.write_text(json.dumps(self.compose, ensure_ascii=False, indent=2), encoding='utf-8')
+
+    def invalidate_previews(self):
+        """页内容变了：清掉已渲染的预览，后台重渲染一轮。"""
+        for pattern in ('p*.png', 't*.png'):
+            for path in Path(self.tmp).glob(pattern):
+                try:
+                    path.unlink()
+                except Exception:  # noqa: BLE001
+                    pass
+        if self.prefetch_active:
+            return
+        self.prefetch_active = True
+
+        def work():
+            try:
+                count = (deck_info(self.deck) or {}).get('pages', 0) if deck_info else 0
+                prefetch_previews(Handler, self.deck, count)
+            finally:
+                Handler.prefetch_active = False
+
+        threading.Thread(target=work, daemon=True).start()
 
     def snapshot(self):
         if not self.compose:
@@ -158,11 +180,16 @@ class Handler(BaseHTTPRequestHandler):
                     'mode': self.compose.get('mode'),
                     'pageCount': self.compose.get('pageCount', len(data.get('pages', []))),
                     'submitted': bool(self.compose.get('submittedAt')),
+                    'palette': self.compose.get('palette') or '',
+                    'effect': self.compose.get('effect') or '',
                 }
             self.send_json(data)
             return
         if url.path == '/api/compose':
             self.send_json({'ok': True, 'compose': self.compose})
+            return
+        if url.path == '/api/palettes':
+            self.send_json({'ok': True, 'palettes': palettes_of(self.workspace)})
             return
         if url.path == '/api/materials':
             self.send_json({'ok': True, 'materials': self.materials or []})
@@ -235,7 +262,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         if path not in ('/api/apply', '/api/page/insert', '/api/page/delete', '/api/page/move',
-                        '/api/page/duplicate', '/api/submit'):
+                        '/api/page/duplicate', '/api/submit', '/api/palette'):
             self.send_json({'ok': False, 'error': 'not found'}, 404)
             return
         length = int(self.headers.get('content-length', '0'))
@@ -246,7 +273,8 @@ class Handler(BaseHTTPRequestHandler):
                 with self.lock:
                     if self.compose:
                         self.snapshot()
-                    result = apply(str(self.deck), payload, str(out))
+                    result = apply(str(self.deck), payload, str(out), in_place=bool(self.compose))
+                self.invalidate_previews()
                 result['checks'] = self.run_checks(str(out))
                 self.send_json({'ok': True, **result})
             except SystemExit as error:
@@ -280,6 +308,21 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/page/duplicate':
                     result = deck_duplicate(self.deck, int(payload.get('page')),
                                             payload.get('index'))
+                elif path == '/api/palette':
+                    name = str(payload.get('name') or '')
+                    if not name:
+                        raise ValueError('缺少配色名')
+                    self.invalidate_previews()
+                    proc = subprocess.run([sys.executable, str(HERE / 'free_kit.py'), 'recolor',
+                                           str(self.workspace), self.deck, name, '--in-place'],
+                                          capture_output=True, timeout=300)
+                    if proc.returncode != 0:
+                        raise RuntimeError((proc.stderr or proc.stdout).decode('utf-8', 'replace')[-400:])
+                    self.compose['palette'] = name
+                    self.invalidate_previews()
+                    self.save_compose()
+                    self.send_json({'ok': True, 'palette': name, 'raw': proc.stdout.decode('utf-8', 'replace')[-160:]})
+                    return
                 else:  # submit
                     self.compose['palette'] = str(payload.get('palette') or '')
                     self.compose['effect'] = str(payload.get('effect') or '')
@@ -288,6 +331,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.save_compose()
                     self.send_json({'ok': True, 'compose': self.compose})
                     return
+                self.invalidate_previews()
                 self.save_compose()
                 self.send_json({'ok': True, **result, 'compose': {
                     'pageCount': self.compose.get('pageCount'),
@@ -336,6 +380,18 @@ def show_slideshow(path, page):
         return {'ok': True, 'message': '已从第 %d 页开始放映' % page}
     except Exception as error:  # noqa: BLE001
         return {'ok': False, 'error': '放映失败：%s' % error}
+
+
+def palettes_of(workspace):
+    """配色列表（来自 free/assets.json）。"""
+    index = Path(workspace) / 'free' / 'assets.json' if workspace else None
+    if not index or not index.exists():
+        return []
+    try:
+        data = json.loads(index.read_text(encoding='utf-8'))
+    except Exception:  # noqa: BLE001
+        return []
+    return data.get('palettes') or []
 
 
 def load_materials(workspace):
@@ -413,6 +469,7 @@ def prefetch_previews(handler_cls, deck, pages):
                                capture_output=True, timeout=180)
             except Exception:  # noqa: BLE001
                 continue
+    handler_cls.prefetch_active = False
 
 
 def main() -> int:
@@ -456,6 +513,7 @@ def main() -> int:
         print('组合稿：%s（%s，%d 页）' % (deck, state['mode'], state.get('pageCount') or 0))
         if deck_info:
             count = deck_info(str(deck)).get('pages', 0)
+            Handler.prefetch_active = True
             threading.Thread(target=prefetch_previews, args=(Handler, deck, count), daemon=True).start()
         if not args.no_open:
             threading.Timer(0.3, lambda: webbrowser.open(url)).start()

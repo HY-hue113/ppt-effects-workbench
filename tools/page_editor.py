@@ -115,8 +115,8 @@ def set_text_keep_format(shape, text):
             run._r.insert(0, deepcopy(r_pr))
 
 
-def apply(pptx, ops, out):
-    from safe_export import save_pptx  # 同目录
+def apply(pptx, ops, out, in_place=False):
+    from safe_export import save_pptx, save_pptx_inplace  # 同目录
 
     prs = Presentation(str(pptx))
     changed = 0
@@ -166,7 +166,10 @@ def apply(pptx, ops, out):
     if changed == 0:
         raise SystemExit('没有要应用的修改')
     output = Path(out) if out else Path(pptx).with_name(Path(pptx).stem + '.edited.pptx')
-    result = save_pptx(prs, str(output), source=str(pptx), pages=len(prs.slides), notes='page_editor')
+    if in_place:
+        result = save_pptx_inplace(prs, str(output), notes='page_editor')
+    else:
+        result = save_pptx(prs, str(output), source=str(pptx), pages=len(prs.slides), notes='page_editor')
     return {'file': str(result), 'changed': changed}
 
 

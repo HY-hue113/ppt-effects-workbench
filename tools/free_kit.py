@@ -299,12 +299,15 @@ def color_source_of(filename):
 
 def cmd_recolor(ws, name, palette):
     ws = Path(ws).resolve()
-    src = ws / 'assets' / name
-    if not src.exists():
-        cand = list((ws / 'assets').glob(name))
-        if not cand:
-            sys.exit('assets 里没有: %s' % name)
-        src = cand[0]
+    if Path(name).is_absolute() and Path(name).exists():
+        src = Path(name)
+    else:
+        src = ws / 'assets' / name
+        if not src.exists():
+            cand = list((ws / 'assets').glob(name))
+            if not cand:
+                sys.exit('assets 里没有: %s' % name)
+            src = cand[0]
 
     force = '--force' in sys.argv
     cs = color_source_of(src.name)
@@ -344,12 +347,18 @@ def cmd_recolor(ws, name, palette):
         else:
             mapping[c] = primary
 
-    base_out = (ws / 'out' / ('%s-%s' % (src.stem, p['name']))).with_suffix('.pptx')
-    out = safe_export.plan_output(base_out)
-    if out != base_out:
-        print('目标已存在且被改过，另存为:', out.name)
-    backup = safe_export.backup_file(out) if out.exists() else ''
-    shutil.copyfile(src, out)
+    in_place = '--in-place' in sys.argv
+    if in_place:
+        out = src
+        backup = safe_export.backup_file(out) if out.exists() else ''
+        print('原地改色：', out)
+    else:
+        base_out = (ws / 'out' / ('%s-%s' % (src.stem, p['name']))).with_suffix('.pptx')
+        out = safe_export.plan_output(base_out)
+        if out != base_out:
+            print('目标已存在且被改过，另存为:', out.name)
+        backup = safe_export.backup_file(out) if out.exists() else ''
+        shutil.copyfile(src, out)
     with zipfile.ZipFile(out) as z:
         items = {n: z.read(n) for n in z.namelist()}
 
