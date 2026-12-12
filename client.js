@@ -3006,6 +3006,7 @@ async function readJsonResponse(response, label) {
       const [settings, setSettings] = React.useState(loadSettings)
       const [showSettings, setShowSettings] = React.useState(false)
       const [navActive, setNavActive] = React.useState('new')
+      const [view, setView] = React.useState('new')
       const [settingsAdvanced, setSettingsAdvanced] = React.useState(false)
       const [advancedOpen, setAdvancedOpen] = React.useState(() => {
         try { return localStorage.getItem('ppt-workbench-advanced-open') === '1' } catch (_error) { return false }
@@ -6242,7 +6243,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         }))
         .filter((group) => group.tools.length > 0)
 
-      return h('div', { style: pageStyle, className: 'ppt-workbench' },
+      return h('div', { style: pageStyle, className: 'ppt-workbench', 'data-view': view },
         showDrafts ? h(DraftsModal, {
           drafts,
           onClose: () => setShowDrafts(false),
@@ -6413,6 +6414,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
               grid-template-areas: "canvas" "left" "right" !important;
             }
           }
+          .ppt-workbench[data-view="new"] div:has(> div > .w-help-mark) { display: none !important; }
+          .ppt-workbench[data-view="help"] div:has(> div > .w-new-mark) { display: none !important; }
           @media (max-width: 900px) {
             .ppt-workbench .w-rail {
               display: none !important;
@@ -6440,11 +6443,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           },
         }, 'P'),
         [
-          ['new', '新建', '＋', () => { setNavActive('new'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' }) }],
+          ['new', '新建', '＋', () => { setNavActive('new'); setView('new'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' }) }],
           ['gallery', '效果库', '▦', () => { setNavActive('gallery'); setGalleryView('motion') }],
           ['drafts', '我的草稿', '▤', () => { setNavActive('drafts'); setShowDrafts(true) }],
           ['result', '最近成品', '◷', () => { setNavActive('result'); if (latestFile) openFile(latestFile, true); else setOpenNote('还没有成品，先生成一册') }],
-          ['help', '帮助', '?', () => { setNavActive('help'); setTourStep(0); setTourOpen(true) }],
+          ['help', '帮助', '?', () => { setNavActive('help'); setView('help'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' }) }],
         ].map(([key, label, icon, action]) => h('button', {
           key, type: 'button', onClick: action,
           style: {
@@ -6478,7 +6481,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         ),
         h('div', { style: S.card },
           h('div', { style: S.cardHead },
-            h('span', { style: S.cardTitle }, '我要做什么'),
+            h('span', { style: S.cardTitle, className: 'w-new-mark' }, '我要做什么'),
             h('span', { style: S.cardNote }, '选一个目标，直接落到对应模式与下一步'),
           ),
           h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8, marginTop: 6 } },
@@ -6676,7 +6679,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         ) : null,
         h('div', { style: S.card },
           h('div', { style: S.cardHead },
-            h('span', { style: S.cardTitle }, '1. 选择模式'),
+            h('span', { style: S.cardTitle, className: 'w-new-mark' }, '1. 选择模式'),
             h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
               h('span', { style: S.cardNote }, MODE_HINTS[mode]),
               h('button', {
@@ -6688,7 +6691,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           h(Segmented, { label: '模式', options: MODES, value: mode, onChange: setMode }),
         ),
         mode === 'motion' ? h('div', { style: S.card },
-          h('div', { style: S.cardHead }, h('span', { style: S.cardTitle }, '2. 选效果')),
+          h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark' }, '2. 选效果')),
           h('div', { style: S.fieldLabel }, '效果编号'),
           h('div', { style: S.rowInline },
             h('input', {
@@ -6707,7 +6710,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           }),
         ) : null,
         mode === 'academic' ? h('div', { style: S.card },
-          h('div', { style: S.cardHead }, h('span', { style: S.cardTitle }, '2. 选配色与版式')),
+          h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark' }, '2. 选配色与版式')),
           h('div', { style: S.fieldLabel }, '配色（4 主推 + 7 学科，均可选）'),
           h(PalettePicker, { value: palette, onChange: setPalette }),
           h('div', { style: S.fieldLabel }, '自定义主色（可选，如 #1F4E79）'),
@@ -6749,11 +6752,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         ) : null,
         mode === 'free' ? h('div', null,
           h('div', { id: 'stage-free-pages', style: S.card },
-            h('div', { style: S.cardHead, 'data-tour': 'page-queue-head' }, h('span', { style: S.cardTitle }, '2. 路径与页序')),
+            h('div', { style: S.cardHead, 'data-tour': 'page-queue-head' }, h('span', { style: S.cardTitle, className: 'w-new-mark' }, '2. 路径与页序')),
             h('div', { 'data-tour': 'free-path' }, h(Segmented, { label: '路径', options: FREE_PATHS, value: freePath, onChange: setFreePath })),
             h('p', { style: S.hint }, FREE_HINTS[freePath] || ''),
             h('div', { style: { marginTop: 10, paddingTop: 10, borderTop: '1px solid #e3e6ea' } },
-              h('div', { style: S.cardHead }, h('span', { style: S.cardTitle }, '页序（预览区）')),
+              h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark' }, '页序（预览区）')),
               h('p', { style: S.hint, 'data-tour': 'page-order-hint' }, '卡片从左到右就是成品页序：× 删除，左键长按拖动可调整顺序（进度自动保存，切回会话可继续）。'),
               freePath === '修改' ? h('div', null,
                 h('div', { style: S.fieldLabel }, '插入 / 拖入要改的 PPT'),
@@ -7007,7 +7010,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           }) : null,
         ) : null,
         mode === 'free' ? h('div', { id: 'stage-free-material', style: S.card },
-          h('div', { style: S.cardHead, 'data-tour': 'material-card-head' }, h('span', { style: S.cardTitle }, '3. 素材与要求')),
+          h('div', { style: S.cardHead, 'data-tour': 'material-card-head' }, h('span', { style: S.cardTitle, className: 'w-new-mark' }, '3. 素材与要求')),
           h('div', { style: S.fieldLabel }, '配色（预设 / 自定义 / 无）'),
           h('div', { style: S.actionsRow },
             h('button', {
@@ -7101,7 +7104,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           }),
         ) : null,
         h('div', { id: 'stage-run', style: S.card },
-          h('div', { style: S.cardHead }, h('span', { style: S.cardTitle }, '发起') ),
+          h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark' }, '发起') ),
           h('div', { style: S.actionsRow },
             lastRun && lastRun.prompt ? h('button', {
               type: 'button', style: S.button,
@@ -7495,7 +7498,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         ),
         h('div', { style: S.card },
           h('div', { style: S.cardHead },
-            h('span', { style: S.cardTitle }, '运行（实验）'),
+            h('span', { style: S.cardTitle, className: 'w-help-mark' }, '运行（实验）'),
             h('span', { style: S.cardNote }, '先检测 Host 接口；这一步不会生成或改文件'),
           ),
           h('div', { style: S.actionsRow },
@@ -8163,7 +8166,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           )),
         ),
         h('div', { style: S.cardHead },
-          h('span', { style: S.cardTitle }, '高级：底层工具与自检'),
+          h('span', { style: S.cardTitle, className: 'w-help-mark' }, '高级：底层工具与自检'),
           h('button', { type: 'button', style: S.button, onClick: () => setToolsOpen((value) => !value) },
             toolsOpen ? '收起' : '展开'),
         ),
@@ -8188,7 +8191,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             onToggle: () => setCollapsed((previous) => ({ ...previous, [group.title]: previous[group.title] !== true })),
           }))) : null,
         h('div', { style: S.card },
-          h('div', { style: S.cardHead }, h('span', { style: S.cardTitle }, '自检与文档')),
+          h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-help-mark' }, '自检与文档')),
           h('p', { style: S.sub }, '工具消失 / schema 报错 / 脚本找不到时，先跑自检，不要直接停用插件。'),
           h(CodeLine, { value: (WORKSPACE_DIR ? WORKSPACE_DIR + '\\tools\\workbench_healthcheck.cmd' : 'tools\\workbench_healthcheck.cmd') }),
           h('p', { style: { ...S.sub, marginTop: 12 } }, '文档（点「打开」用系统默认程序打开）：'),
