@@ -7606,6 +7606,12 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         ) : null,
         h('div', { id: 'stage-run', style: S.card },
           h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark w-k-confirm' }, '确认发起') ),
+          mode === 'free' && compose && (!compose.submittedAt || !compose.pageCount)
+            ? h('p', { style: { ...S.hint, color: '#b26a00' } },
+              !compose.pageCount
+                ? '组合稿还是 0 页：回第 3 步把页排好再提交，别让会话空跑。'
+                : '组合稿还没提交：先回编辑器点「提交组合稿」，我才会按这版页序生成。')
+            : null,
           h('div', { style: { ...S.chips, padding: '4px 0 10px' } },
             (() => {
               const summary = mode === 'motion'

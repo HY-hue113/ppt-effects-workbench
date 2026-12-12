@@ -223,6 +223,7 @@ const hostSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'lib', 'index.js'), 'utf8
 check(hostSrc.includes("path: '/ppt-workbench/compose-open'") && hostSrc.includes("path: '/ppt-workbench/compose'"),
   '宿主有 compose-open / compose 路由')
 check(source.includes("'&effect=' + encodeURIComponent(composeEffect.trim())"), '效果编号传给 compose-open')
+check(source.includes('组合稿还没提交：先回编辑器点'), '确认页提示组合稿未提交/0 页')
 check(source.includes('改用页级编辑器'), '旧版队列能切回新版编辑器')
 const serverSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'page_editor_server.py'), 'utf8')
 check(serverSrc.includes("--effect") && serverSrc.includes("'effect': (effect or '')"), '组合稿服务接收 --effect 并写进 compose.json')
