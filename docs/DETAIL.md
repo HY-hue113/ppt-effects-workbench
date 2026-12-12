@@ -110,6 +110,14 @@ bundle 带客户端半 `client.js`：
   - **我的草稿**：`DraftsModal` 的 `page` 模式，保留导入、查看、继续编辑 / 继续修改、可存？、移除、删除文件、全选删除；
   - **最近成品**：`ResultsPage` 读 `/ppt-workbench/recent`（桌面成品目录 + 工作区 `out/`，按 mtime 倒序，带同名预览图），
     每行给 预览图 / 页级编辑 / 打开 PPT / 复制路径 / 在文件夹中显示。
+- **分模式步骤（2026-12-13）**：`MODE_STEPS` 给每个模式声明自己的步骤，根节点带 `data-mode` + `data-step`，
+  收口 CSS 由步骤表生成（`div:has(> div > .w-k-<key>)` 隐藏整张卡，不是只隐藏标题）；卡片标题上的
+  `w-k-mode / w-k-effect / w-k-material / w-k-params / w-k-confirm` 对应各步。
+  - 动效 4 步：选模式 → 选效果（大号编号 + 效果库）→ 填素材（张数 / 复用）→ 确认发起（摘要 chips）；
+  - 学术 5 步：选模式 → 选配色（大色块）→ 选版式（7 张大卡）→ 校徽与校名 → 确认发起；
+  - 自由创作 5 步：选模式 → 选路径（两条大条）→ 排页序（原稿 / 素材 / 拖动）→ 图片与文案 → 确认发起；
+  - 卡片 key：`w-k-mode / w-k-effect / w-k-material / w-k-palette / w-k-layout / w-k-logo / w-k-path / w-k-queue / w-k-assets / w-k-confirm`；
+  - 上一步 / 下一步在内容**下方**的页脚（44px 高，旁边写「下一步：xxx」）；顶部只留 `第 N / M 步` 和圆点进度。
 - 页面顶部是**三模式启动器**：
   - 动效：效果编号 + 图片张数/复用
   - 学术：配色（11 套色块，另可填自定义主色 hex）+ 版式（导航0、导航栏1–6）+ 校徽/学校名称
