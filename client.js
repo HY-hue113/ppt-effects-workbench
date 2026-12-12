@@ -6414,6 +6414,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           }
           .ppt-workbench[data-view="new"] div:has(> .cardHead > .w-help-mark) { display: none !important; }
           .ppt-workbench[data-view="help"] div:has(> .cardHead > .w-new-mark) { display: none !important; }
+          .ppt-workbench .w-hide { display: none !important; }
           .ppt-workbench[data-step="1"] div:has(> .cardHead > .w-step2),
           .ppt-workbench[data-step="1"] div:has(> .cardHead > .w-step3) { display: none !important; }
           .ppt-workbench[data-step="2"] div:has(> .cardHead > .w-step1),
@@ -6451,7 +6452,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         }, 'P'),
         [
           ['new', '新建', '＋', () => { setNavActive('new'); setView('new'); setStep(1); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' }) }],
-          ['gallery', '效果库', '▦', () => { setNavActive('gallery'); setGalleryView('motion') }],
+          ['gallery', '效果库', '▦', () => { setGalleryView('motion') }],
           ['drafts', '我的草稿', '▤', () => { setNavActive('drafts'); setShowDrafts(true) }],
           ['result', '最近成品', '◷', () => { setNavActive('result'); if (latestFile) openFile(latestFile, true); else setOpenNote('还没有成品，先生成一册') }],
           ['help', '帮助', '?', () => { setNavActive('help'); setView('help'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' }) }],
@@ -6480,19 +6481,19 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         ) : null,
         h('h2', { style: S.title }, 'PPT 效果库工作台'),
         h('p', { style: S.sub }, '三模式启动器：选模式与素材，一键发起会话；写正文前仍会先问你四要素。'),
-        h('div', { style: S.chips },
+        h('div', { style: S.chips, className: 'w-hide' },
           h('span', { style: S.chip }, toolCount + ' 个 pm_* 工具'),
           h('span', { style: S.chip }, '生成类需二次确认'),
           h('span', { style: S.chip }, '动效 / 学术 / 自由创作'),
         ),
         h('div', { style: S.actionsRow },
           h('button', {
-            type: 'button', style: S.button,
+            type: 'button', style: { ...S.button, display: 'none' },
             onClick: () => { setTourStep(0); setTourOpen(true) },
           }, '新手导引'),
-          h('span', { style: S.cardNote }, '第一次用先看这个：模式 → 页序/素材 → 发起 → 预览 → 保存'),
+          h('span', { style: { ...S.cardNote, display: 'none' } }, '第一次用先看这个：模式 → 页序/素材 → 发起 → 预览 → 保存'),
         ),
-        h('div', { style: S.card },
+        h('div', { style: S.card, display: 'none' },
           h('div', { style: S.cardHead },
             h('span', { style: S.cardTitle, className: 'w-new-mark w-step1' }, '我要做什么'),
             h('span', { style: S.cardNote }, '选一个目标，直接落到对应模式与下一步'),
@@ -6518,6 +6519,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           ),
         ),
         h('div', {
+          className: (generating || lastStep) ? '' : 'w-hide',
           style: {
             ...S.card, position: 'sticky', top: 0, zIndex: 8,
             backgroundColor: 'var(--dsw-alias-bg-layer-2)',
@@ -6656,7 +6658,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           style: { ...S.card, borderColor: 'var(--dsw-alias-label-primary)' },
         },
         h('div', { style: S.cardHead },
-          h('span', { style: S.cardTitle }, '下一步建议'),
+          h('span', { style: S.cardTitle, className: 'w-step2' }, '下一步建议'),
           h('span', { style: S.cardNote }, nextAction.text),
           h('button', {
             type: 'button', style: S.button,
@@ -6701,7 +6703,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
               }, '我的草稿'),
             ),
           ),
-          h(Segmented, { label: '模式', options: MODES, value: mode, onChange: setMode }),
+          h(Segmented, { label: '模式', options: MODES, value: mode, onChange: (value) => { setMode(value); setStep(2) } }),
         ),
         mode === 'motion' ? h('div', { style: S.card },
           h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark w-step2' }, '2. 选效果')),
