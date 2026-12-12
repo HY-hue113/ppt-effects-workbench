@@ -153,6 +153,9 @@
 - **排版/图层透视（2026-12-12，只读）**：`python tools/layout_inspect.py <成品.pptx> --out <目录> [--pages 1,3]`
   输出每页 `pNN.inspect.png`（包围盒 + 图层序号 + 类型图例）与 `layout-report.json`
   （形状列表、重叠对、文字被更高层形状覆盖的告警）；用于排查“图压字 / 装饰盖内容 / 图层顺序”。
+- **学术版面体检（2026-12-12，门禁）**：`python tools/academic_layout_check.py <成品.pptx> --out <目录>`，
+  检查压字 / 文字互叠 / 出界 / 空图框 / 占位残留；有 blocker 退出 1，报告 `academic-layout-check.json` +
+  每页 `pNN.issues.png`（红框=blocker、黄框=warn）。学术稿问「存 / 不存」前先跑一遍；空图框是 warn，不拦。
 - **页级编辑台（2026-12-12，MVP）**：`python tools/page_editor_server.py --pptx <成品.pptx>`，浏览器里按页改文字/换图，
   保存为 `<名称>.edited.pptx`（走 safe_export，回执 + 备份），原稿不动。
   文字支持多段（保留段落与首个 run 的字号/字体）；图片用文件选择或拖拽（前端转 data URL，服务端落临时文件）。
