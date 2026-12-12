@@ -9,12 +9,15 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -22,17 +25,109 @@ from urllib.parse import parse_qs, urlparse
 
 from page_editor import apply, scan
 
+try:  # 组合模式用到的页操作（PowerPoint COM）
+    from deck_ops import blank as deck_blank, delete as deck_delete, duplicate as deck_duplicate
+    from deck_ops import info as deck_info, insert as deck_insert, move as deck_move
+except Exception:  # noqa: BLE001
+    deck_blank = deck_delete = deck_duplicate = deck_info = deck_insert = deck_move = None
+
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')
 
 HERE = Path(__file__).resolve().parent
 HTML = (HERE / 'page_editor.html').read_text(encoding='utf-8')
+_PLACEHOLDER = None
+
+
+def placeholder_png():
+    """缩略图渲染中的占位图（320x180 浅灰），避免浏览器连接被长时间占住。"""
+    global _PLACEHOLDER
+    if _PLACEHOLDER is None:
+        try:
+            from PIL import Image
+            buffer = io.BytesIO()
+            Image.new('RGB', (320, 180), (238, 242, 247)).save(buffer, format='PNG')
+            _PLACEHOLDER = buffer.getvalue()
+        except Exception:  # noqa: BLE001
+            _PLACEHOLDER = bytes.fromhex('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6360000002000154a24fbf0000000049454e44ae426082')
+    return _PLACEHOLDER
 
 
 class Handler(BaseHTTPRequestHandler):
     deck = None
     tmp = None
     lock = threading.Lock()
+    render_lock = threading.Lock()   # PowerPoint COM 不能并发：预览渲染串行
+    rendering = set()                # 正在后台渲染的页（'p03' 这种 key）
+    busy = threading.Event()         # 有页操作在跑：后台预渲染暂停
+    compose = None       # 组合模式状态（dict）或 None
+    materials = None     # 素材索引（list）或 None
+    workspace = None     # 工作区根（组合模式用）
+
+    # ---------- 组合模式小工具 ----------
+    def compose_dir(self):
+        return Path(self.compose['deck']).parent if self.compose else None
+
+    def save_compose(self):
+        if not self.compose:
+            return
+        info = deck_info(self.deck) if deck_info else {'pages': 0, 'slides': []}
+        self.compose['pages'] = info.get('slides', [])
+        self.compose['pageCount'] = info.get('pages', 0)
+        self.compose['updatedAt'] = time.strftime('%Y-%m-%dT%H:%M:%S%z')
+        target = self.compose_dir() / 'compose.json'
+        target.write_text(json.dumps(self.compose, ensure_ascii=False, indent=2), encoding='utf-8')
+
+    def snapshot(self):
+        if not self.compose:
+            return
+        snaps = self.compose_dir() / 'snapshots'
+        snaps.mkdir(parents=True, exist_ok=True)
+        keep = sorted(snaps.glob('*.pptx'))
+        while len(keep) >= 20:
+            keep.pop(0).unlink(missing_ok=True)
+        shutil.copy2(self.compose['deck'], snaps / ('%s.pptx' % time.strftime('%H%M%S')))
+
+    def ensure_render(self, page):
+        out = Path(self.tmp) / ('p%02d.png' % page)
+        if out.exists():
+            return True
+        with self.render_lock:
+            if out.exists():
+                return True
+            try:
+                proc = subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(self.deck),
+                                       str(self.tmp), str(page), '--force'],
+                                      capture_output=True, timeout=240)
+            except Exception:  # noqa: BLE001
+                return out.exists()
+            return proc.returncode == 0 and out.exists()
+
+    def kick_render(self, page):
+        key = 'p%02d' % page
+        with self.lock:
+            if key in self.rendering:
+                return
+            self.rendering.add(key)
+
+        def work():
+            try:
+                self.ensure_render(page)
+            finally:
+                with self.lock:
+                    self.rendering.discard(key)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def material_item(self, name):
+        for item in self.materials or []:
+            if item.get('name') == name:
+                return item
+        return None
+
+    def material_dir(self, name):
+        item = self.material_item(name)
+        return Path(item['dir']) if item else None
 
     def log_message(self, *args):  # 静音
         pass
@@ -56,7 +151,43 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
         if url.path == '/api/data':
-            self.send_json(scan(self.deck))
+            data = scan(self.deck)
+            if self.compose is not None:
+                data['compose'] = {
+                    'runId': self.compose.get('runId'),
+                    'mode': self.compose.get('mode'),
+                    'pageCount': self.compose.get('pageCount', len(data.get('pages', []))),
+                    'submitted': bool(self.compose.get('submittedAt')),
+                }
+            self.send_json(data)
+            return
+        if url.path == '/api/compose':
+            self.send_json({'ok': True, 'compose': self.compose})
+            return
+        if url.path == '/api/materials':
+            self.send_json({'ok': True, 'materials': self.materials or []})
+            return
+        if url.path == '/api/material-shot':
+            query = parse_qs(url.query)
+            name = query.get('name', [''])[0]
+            shot = query.get('file', [''])[0]
+            item = self.material_item(name)
+            if not item or not shot:
+                self.send_json({'ok': False, 'error': 'bad material'}, 404)
+                return
+            shot_root = Path(item.get('shotDir') or '')
+            if not str(shot_root) or not shot_root.exists():
+                shot_root = Path(item['dir']) / 'preview'
+            target = (shot_root / shot).resolve()
+            if not str(target).startswith(str(shot_root.resolve())) or not target.exists():
+                self.send_json({'ok': False, 'error': 'shot not found'}, 404)
+                return
+            body = target.read_bytes()
+            self.send_response(200)
+            self.send_header('content-type', 'image/jpeg' if target.suffix.lower() in ('.jpg', '.jpeg') else 'image/png')
+            self.send_header('content-length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
             return
         if url.path == '/api/preview':
             query = parse_qs(url.query)
@@ -64,10 +195,17 @@ class Handler(BaseHTTPRequestHandler):
             thumb = query.get('thumb', ['0'])[0] == '1'
             out = Path(self.tmp) / ('p%02d.png' % page)
             if not out.exists():
-                proc = subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(self.deck),
-                                       str(self.tmp), str(page), '--force'], capture_output=True)
-                if proc.returncode != 0:
-                    self.send_json({'ok': False, 'error': proc.stderr.decode('utf-8', 'replace')[-400:]}, 500)
+                if thumb:
+                    self.kick_render(page)
+                    body = placeholder_png()
+                    self.send_response(200)
+                    self.send_header('content-type', 'image/png')
+                    self.send_header('content-length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                if not self.ensure_render(page):
+                    self.send_json({'ok': False, 'error': '这一页渲染失败'}, 500)
                     return
             if thumb:
                 small = Path(self.tmp) / ('t%02d.png' % page)
@@ -95,21 +233,70 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({'ok': False, 'error': 'not found'}, 404)
 
     def do_POST(self):
-        if urlparse(self.path).path != '/api/apply':
+        path = urlparse(self.path).path
+        if path not in ('/api/apply', '/api/page/insert', '/api/page/delete', '/api/page/move',
+                        '/api/page/duplicate', '/api/submit'):
             self.send_json({'ok': False, 'error': 'not found'}, 404)
             return
         length = int(self.headers.get('content-length', '0'))
-        ops = json.loads(self.rfile.read(length).decode('utf-8'))
-        out = Path(self.deck).with_name(Path(self.deck).stem + '.edited.pptx')
+        payload = json.loads(self.rfile.read(length).decode('utf-8') or '{}')
+        if path == '/api/apply':
+            out = Path(self.deck) if self.compose else Path(self.deck).with_name(Path(self.deck).stem + '.edited.pptx')
+            try:
+                with self.lock:
+                    if self.compose:
+                        self.snapshot()
+                    result = apply(str(self.deck), payload, str(out))
+                result['checks'] = self.run_checks(str(out))
+                self.send_json({'ok': True, **result})
+            except SystemExit as error:
+                self.send_json({'ok': False, 'error': str(error)}, 400)
+            except Exception as error:  # noqa: BLE001
+                self.send_json({'ok': False, 'error': str(error)}, 500)
+            return
+        if self.compose is None:
+            self.send_json({'ok': False, 'error': '当前是单文件编辑模式，没有组合状态'}, 400)
+            return
         try:
-            with self.lock:
-                result = apply(str(self.deck), ops, str(out))
-            result['checks'] = self.run_checks(str(out))
-            self.send_json({'ok': True, **result})
-        except SystemExit as error:
-            self.send_json({'ok': False, 'error': str(error)}, 400)
+            self.busy.set()
+            with self.render_lock, self.lock:   # COM 串行：预览与页操作不能同时开 PowerPoint
+                self.snapshot()
+                if path == '/api/page/insert':
+                    material = str(payload.get('material') or '')
+                    folder = self.material_dir(material)
+                    if not folder:
+                        raise ValueError('找不到素材：%s' % material)
+                    source = folder / 'source.pptx'
+                    if not source.exists():
+                        raise ValueError('素材没有 source.pptx：%s' % material)
+                    pages = [int(x) for x in (payload.get('pages') or [])]
+                    index = payload.get('index')
+                    result = deck_insert(self.deck, source, pages,
+                                         int(index) if index not in (None, '') else None)
+                elif path == '/api/page/delete':
+                    result = deck_delete(self.deck, int(payload.get('page')))
+                elif path == '/api/page/move':
+                    result = deck_move(self.deck, int(payload.get('from')), int(payload.get('to')))
+                elif path == '/api/page/duplicate':
+                    result = deck_duplicate(self.deck, int(payload.get('page')),
+                                            payload.get('index'))
+                else:  # submit
+                    self.compose['palette'] = str(payload.get('palette') or '')
+                    self.compose['effect'] = str(payload.get('effect') or '')
+                    self.compose['notes'] = str(payload.get('notes') or '')
+                    self.compose['submittedAt'] = time.strftime('%Y-%m-%dT%H:%M:%S%z')
+                    self.save_compose()
+                    self.send_json({'ok': True, 'compose': self.compose})
+                    return
+                self.save_compose()
+                self.send_json({'ok': True, **result, 'compose': {
+                    'pageCount': self.compose.get('pageCount'),
+                    'pages': self.compose.get('pages'),
+                }})
         except Exception as error:  # noqa: BLE001
             self.send_json({'ok': False, 'error': str(error)}, 500)
+        finally:
+            self.busy.clear()
 
     @staticmethod
     def run_checks(pptx):
@@ -151,13 +338,136 @@ def show_slideshow(path, page):
         return {'ok': False, 'error': '放映失败：%s' % error}
 
 
+def load_materials(workspace):
+    """素材索引：从 free/assets.json 读，补齐 source.pptx 目录与预览图。"""
+    index = Path(workspace) / 'free' / 'assets.json'
+    if not index.exists():
+        return []
+    data = json.loads(index.read_text(encoding='utf-8'))
+    items = []
+    for name, meta in (data.get('materials') or {}).items():
+        preview = Path(meta.get('previewDir') or '')
+        folder = preview.parent if str(preview) else None
+        if not folder or not (folder / 'source.pptx').exists():
+            continue
+        shots = meta.get('shots') or []
+        items.append({
+            'name': name,
+            'category': (name.split('-')[0] if '-' in name else '其他'),
+            'kind': meta.get('kind') or '',
+            'pages': int(meta.get('pages') or len(shots) or 1),
+            'shots': shots,
+            'shotDir': str(meta.get('shotDir') or ''),
+            'dir': str(folder),
+        })
+    order = {'开场': 0, '目录': 1, '内容': 2, '结尾': 3}
+    items.sort(key=lambda row: (order.get(row['category'], 9), row['name']))
+    return items
+
+
+def compose_setup(workspace, run_id, source, mode_name):
+    """准备组合稿目录与空白/副本工作稿。"""
+    compose_dir = Path(workspace) / 'free' / 'compose' / run_id
+    compose_dir.mkdir(parents=True, exist_ok=True)
+    deck = compose_dir / 'deck.pptx'
+    if deck.exists():
+        state = {'runId': run_id, 'mode': mode_name, 'deck': str(deck), 'source': source or '',
+                 'pages': [], 'pageCount': 0, 'palette': '', 'effect': '', 'notes': '',
+                 'updatedAt': time.strftime('%Y-%m-%dT%H:%M:%S%z')}
+        saved = compose_dir / 'compose.json'
+        if saved.exists():
+            try:
+                state.update(json.loads(saved.read_text(encoding='utf-8')))
+            except Exception:  # noqa: BLE001
+                pass
+        if deck_info:
+            info = deck_info(str(deck))
+            state['pageCount'] = info.get('pages', 0)
+            state['pages'] = info.get('slides', [])
+        return state
+    if source:
+        shutil.copy2(source, deck)
+    else:
+        if deck_blank is None:
+            raise RuntimeError('没有 deck_ops，创建不了空白稿')
+        deck_blank(str(deck))
+    return {'runId': run_id, 'mode': mode_name, 'deck': str(deck), 'source': source or '',
+            'pages': [], 'pageCount': 0, 'palette': '', 'effect': '', 'notes': '',
+            'updatedAt': time.strftime('%Y-%m-%dT%H:%M:%S%z')}
+
+
+def prefetch_previews(handler_cls, deck, pages):
+    """后台顺序渲染页面预览（PowerPoint COM 串行，先渲染先看到）。"""
+    for page in range(1, (pages or 0) + 1):
+        target = Path(handler_cls.tmp) / ('p%02d.png' % page)
+        if target.exists():
+            continue
+        while handler_cls.busy.is_set():
+            time.sleep(0.4)
+        with handler_cls.render_lock:
+            if target.exists():
+                continue
+            try:
+                subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(deck),
+                                str(handler_cls.tmp), str(page), '--force'],
+                               capture_output=True, timeout=180)
+            except Exception:  # noqa: BLE001
+                continue
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description='页级编辑台（MVP）')
-    parser.add_argument('--pptx', required=True)
+    parser = argparse.ArgumentParser(description='页级编辑台（单文件 / 组合模式）')
+    parser.add_argument('--pptx', help='单文件模式：要编辑的成品')
+    parser.add_argument('--compose', action='store_true', help='组合模式：新建或继续一份组合稿')
+    parser.add_argument('--run', help='组合模式：runId（组合稿目录名）')
+    parser.add_argument('--source', help='组合模式：原稿路径（修改路径用；不填=空白稿）')
+    parser.add_argument('--mode', default='创制', choices=['修改', '创制'])
+    parser.add_argument('--workspace', help='工作区根目录（默认读本机配置）')
     parser.add_argument('--port', type=int, default=0)
     parser.add_argument('--no-open', action='store_true')
     args = parser.parse_args()
 
+    workspace = Path(args.workspace) if args.workspace else None
+    if workspace is None:
+        try:
+            config = Path.home() / '.dsh' / 'ppt-effects-workbench.json'
+            workspace = Path(json.loads(config.read_text(encoding='utf-8'))['workspaceRoot'])
+        except Exception:  # noqa: BLE001
+            workspace = None
+
+    if args.compose:
+        if not args.run or workspace is None:
+            print('组合模式需要 --run 与 --workspace（或本机配置）', file=sys.stderr)
+            return 2
+        state = compose_setup(workspace, args.run, args.source, args.mode)
+        Handler.compose = state
+        Handler.materials = load_materials(workspace)
+        Handler.workspace = str(workspace)
+        deck = Path(state['deck'])
+        if not deck.exists():
+            print('组合稿创建失败：%s' % deck, file=sys.stderr)
+            return 2
+        Handler.deck = str(deck)
+        Handler.tmp = tempfile.mkdtemp(prefix='page-editor-')
+        server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
+        port = server.server_address[1]
+        url = 'http://127.0.0.1:%d/' % port
+        print('页级编辑台（组合）：%s' % url)
+        print('组合稿：%s（%s，%d 页）' % (deck, state['mode'], state.get('pageCount') or 0))
+        if deck_info:
+            count = deck_info(str(deck)).get('pages', 0)
+            threading.Thread(target=prefetch_previews, args=(Handler, deck, count), daemon=True).start()
+        if not args.no_open:
+            threading.Timer(0.3, lambda: webbrowser.open(url)).start()
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        return 0
+
+    if not args.pptx:
+        print('单文件模式需要 --pptx', file=sys.stderr)
+        return 2
     deck = Path(args.pptx)
     if not deck.exists():
         print('文件不存在：%s' % deck, file=sys.stderr)
@@ -179,6 +489,9 @@ def main() -> int:
     url = 'http://127.0.0.1:%d/' % port
     print('页级编辑台：%s' % url)
     print('文件：%s' % deck)
+    if deck_info:
+        count = deck_info(str(deck)).get('pages', 0)
+        threading.Thread(target=prefetch_previews, args=(Handler, deck, count), daemon=True).start()
     if not args.no_open:
         threading.Timer(0.3, lambda: webbrowser.open(url)).start()
     try:

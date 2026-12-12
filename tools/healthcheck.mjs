@@ -146,6 +146,15 @@ await check('安全导出自测', () => {
   pass('安全导出自测', '版本化 / 备份 / receipt')
 })
 
+await check('页操作自测', () => {
+  const python = cfgPython() || 'python'
+  const script = path.join(pluginDir, 'tools', 'deck_ops.py')
+  if (!fs.existsSync(script)) return warn('页操作自测', '缺少 deck_ops.py')
+  const output = execFileSync(python, [script, 'self-test'], { encoding: 'utf8', windowsHide: true, timeout: 120000 })
+  if (!/PASS/.test(output)) throw new Error(output.slice(-200))
+  pass('页操作自测', 'move / delete 页序正确')
+})
+
 await check('可选 HEIC 支持', () => {
   const python = cfgPython() || 'python'
   const code = 'import importlib.util as u; print(bool(u.find_spec("pillow_heif")))'

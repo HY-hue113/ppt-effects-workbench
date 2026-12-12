@@ -7,13 +7,13 @@
   * { box-sizing: border-box; }
   body { margin: 0; font: 13px/1.5 "Microsoft YaHei", system-ui, sans-serif; color: #1b2430; background: #eef2f7; height: 100vh; display: flex; flex-direction: column; }
   header { display: flex; align-items: center; gap: 10px; padding: 9px 14px; background: #153a69; color: #fff; flex: 0 0 auto; }
-  header b { font-size: 15px; }
-  header .file { opacity: .78; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 38vw; }
+  header b { font-size: 15px; white-space: nowrap; flex: 0 0 auto; }
+  header .file { flex: 1 1 auto; min-width: 0; opacity: .78; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34vw; }
   header .spacer { flex: 1; }
   button { font: inherit; cursor: pointer; border: 1px solid #cfd8e6; background: #fff; color: #1b2430; border-radius: 7px; padding: 6px 11px; }
   button.primary { background: #1d5fa7; border-color: #1d5fa7; color: #fff; font-weight: 600; }
   button:disabled { opacity: .45; cursor: default; }
-  header button { border-color: rgba(255,255,255,.45); background: rgba(255,255,255,.12); color: #fff; }
+  header button { border-color: rgba(255,255,255,.45); background: rgba(255,255,255,.12); color: #fff; white-space: nowrap; }
   header button.primary { background: #fff; color: #153a69; border-color: #fff; }
   main { flex: 1; display: grid; grid-template-columns: 168px minmax(0,1fr) 300px; gap: 10px; padding: 10px; min-height: 0; }
   .pane { background: #fff; border-radius: 10px; border: 1px solid #dfe6f0; min-height: 0; }
@@ -51,15 +51,35 @@
   <span id="pageNo">1 / 1</span>
   <button id="next" title="下一页">›</button>
   <span class="spacer"></span>
+  <span id="composeBar" style="display:none; gap:6px; align-items:center">
+    <button id="addMat">＋ 素材页</button>
+    <button id="dupPage" title="复制当前页">复制</button>
+    <button id="delPage" title="删除当前页">删除</button>
+    <button id="upPage" title="上移一页">上移</button>
+    <button id="downPage" title="下移一页">下移</button>
+    <button class="primary" id="submitCompose">提交组合稿</button>
+  </span>
   <label style="font-size:12px;display:flex;align-items:center;gap:5px"><input type="checkbox" id="showHot" checked>显示热区</label>
   <button class="primary" id="save">保存为新文件</button>
   <button id="undo">撤销修改</button>
   <button id="show">放映本页</button>
 </header>
+<div id="drawer" style="display:none; position:fixed; inset:0; background:rgba(10,20,35,.38); z-index:60">
+  <div style="position:absolute; right:0; top:0; bottom:0; width:min(620px,94vw); background:#fff; padding:14px 16px; overflow:auto; box-shadow:-8px 0 24px rgba(0,0,0,.18)">
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px">
+      <b style="font-size:15px">素材库</b>
+      <span style="font-size:12px;color:#667">点一个素材＝把它的页插到当前页后面</span>
+      <span style="flex:1"></span>
+      <button id="closeDrawer">关闭</button>
+    </div>
+    <div id="drawerTabs" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px"></div>
+    <div id="drawerList" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:10px"></div>
+  </div>
+</div>
 <main>
   <aside class="pane" id="thumbs"></aside>
   <section class="pane" id="stageWrap">
-    <div id="stage"><img id="shot" alt="当前页"></div>
+    <div id="stage"><div id="stageHint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8a94a2;font-size:13px">预览渲染中…</div><img id="shot" alt="当前页"></div>
   </section>
   <aside class="pane" id="inspector"><div class="empty">点画面上的文字或图片开始编辑。</div></aside>
 </main>
@@ -76,7 +96,7 @@
   async function load() {
     const data = await (await fetch('/api/data')).json();
     state.data = data;
-    $('file').textContent = data.file;
+    $('file').textContent = data.file + (data.compose ? ' · 组合稿 ' + data.compose.runId : '');
     const thumbs = $('thumbs');
     thumbs.innerHTML = '';
     data.pages.forEach((page) => {
@@ -87,8 +107,96 @@
       box.onclick = () => showPage(page.page);
       thumbs.appendChild(box);
     });
-    state.page = 1;
-    showPage(1);
+    const compose = $('composeBar');
+    compose.style.display = data.compose ? 'inline-flex' : 'none';
+    if (data.compose && !state.materialsLoaded) {
+      await loadMaterials();
+      state.materialsLoaded = true;
+    }
+    state.page = Math.min(Math.max(1, state.page), Math.max(1, data.pages.length));
+    showPage(state.page);
+    startThumbPoll();
+  }
+
+  let thumbPoll = null;
+  function startThumbPoll() {
+    if (thumbPoll) clearInterval(thumbPoll);
+    let rounds = 0;
+    thumbPoll = setInterval(() => {
+      rounds += 1;
+      const imgs = [...document.querySelectorAll('#thumbs img')];
+      imgs.forEach((img) => {
+        if (img.naturalWidth <= 1) img.src = img.src.replace(/&r=\d+$/, '') + '&r=' + Date.now();
+      });
+      if (rounds > 60 || imgs.every((img) => img.naturalWidth > 1)) clearInterval(thumbPoll);
+    }, 2500);
+  }
+
+  // ---------- 组合模式 ----------
+  async function loadMaterials() {
+    const res = await (await fetch('/api/materials')).json();
+    state.materials = res.materials || [];
+    state.cat = '全部';
+  }
+
+  let opBusy = false;
+  async function pageOp(action, payload, label) {
+    if (opBusy) return null;
+    opBusy = true;
+    $('msg').textContent = (label || '处理中') + '…（要开 PowerPoint，一般 10–30 秒）';
+    try {
+      const res = await fetch('/api/page/' + action, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload || {}),
+      });
+      const out = await res.json();
+      if (!out.ok) { $('msg').textContent = '失败：' + out.error; return null; }
+      $('msg').textContent = '完成';
+      await load();
+      return out;
+    } catch (error) {
+      $('msg').textContent = '失败：' + error.message;
+      return null;
+    } finally {
+      opBusy = false;
+    }
+  }
+
+  async function insertMaterial(material) {
+    $('drawer').style.display = 'none';
+    $('msg').textContent = '正在插入「' + material + '」…（要开 PowerPoint，10–30 秒）';
+    const index = Math.min(state.page + 1, (state.data ? state.data.pages.length : 0) + 1);
+    const out = await pageOp('insert', { material, pages: [], index }, '插入素材页');
+    if (!out) return;
+    const first = out.index || index;
+    showPage(Math.min(first, (state.data ? state.data.pages.length : first)));
+  }
+
+  function renderDrawer() {
+    const cats = ['全部'].concat([...new Set((state.materials || []).map((m) => m.category))]);
+    const tabs = $('drawerTabs');
+    tabs.innerHTML = '';
+    cats.forEach((cat) => {
+      const b = document.createElement('button');
+      b.textContent = cat;
+      b.style.background = state.cat === cat ? '#1d5fa7' : '#fff';
+      b.style.color = state.cat === cat ? '#fff' : '#1b2430';
+      b.onclick = () => { state.cat = cat; renderDrawer(); };
+      tabs.appendChild(b);
+    });
+    const list = $('drawerList');
+    list.innerHTML = '';
+    (state.materials || []).filter((m) => state.cat === '全部' || m.category === state.cat).forEach((m) => {
+      const card = document.createElement('div');
+      card.style.cssText = 'border:1px solid #dfe6f0;border-radius:10px;padding:8px;cursor:pointer;background:#fff';
+      const shot = m.shots && m.shots[0]
+        ? `<img loading="lazy" src="/api/material-shot?name=${encodeURIComponent(m.name)}&file=${encodeURIComponent(m.shots[0])}" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#f6f8fb">`
+        : '<div style="width:100%;aspect-ratio:16/9;background:#f6f8fb;border-radius:6px"></div>';
+      card.innerHTML = shot + `<div style="font-size:13px;font-weight:600;margin-top:6px">${m.name}</div>`
+        + `<div style="font-size:11px;color:#667">${m.pages} 页 · ${m.category}</div>`;
+      card.onclick = () => insertMaterial(m.name);
+      list.appendChild(card);
+    });
   }
 
   function pageData(n) {
@@ -101,6 +209,8 @@
     state.selected = null;
     $('pageNo').textContent = state.page + ' / ' + state.data.pages.length;
     document.querySelectorAll('.thumb').forEach((el) => el.classList.toggle('on', Number(el.dataset.page) === state.page));
+    $('stageHint').style.display = 'flex';
+    $('stageHint').textContent = '预览渲染中…';
     $('shot').src = '/api/preview?page=' + state.page + '&t=' + Date.now();
     drawHotspots();
     inspect(null);
@@ -217,7 +327,31 @@
   };
   $('prev').onclick = () => showPage(state.page - 1);
   $('next').onclick = () => showPage(state.page + 1);
+  $('shot').onload = () => { $('stageHint').style.display = 'none'; };
+  $('shot').onerror = () => { $('stageHint').style.display = 'flex'; $('stageHint').textContent = '这一页渲染失败'; };
   $('showHot').onchange = () => $('stage').classList.toggle('hide-hot', !$('showHot').checked);
+
+  // 组合模式按钮
+  $('addMat').onclick = () => { renderDrawer(); $('drawer').style.display = 'block'; };
+  $('closeDrawer').onclick = () => { $('drawer').style.display = 'none'; };
+  $('dupPage').onclick = () => pageOp('duplicate', { page: state.page });
+  $('delPage').onclick = () => {
+    if (state.data.pages.length <= 1) { $('msg').textContent = '只剩一页，不能删'; return; }
+    pageOp('delete', { page: state.page });
+  };
+  $('upPage').onclick = () => { if (state.page <= 1) return; pageOp('move', { from: state.page, to: state.page - 1 }); };
+  $('downPage').onclick = () => {
+    if (state.page >= state.data.pages.length) return;
+    pageOp('move', { from: state.page, to: state.page + 1 });
+  };
+  $('submitCompose').onclick = async () => {
+    $('msg').textContent = '提交中…';
+    const out = await (await fetch('/api/submit', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}),
+    })).json();
+    if (!out.ok) { $('msg').textContent = '提交失败：' + out.error; return; }
+    $('msg').textContent = '已提交组合稿：' + out.compose.deck + '（回到工作台点「已提交，刷新」即可）';
+  };
   document.addEventListener('keydown', (event) => {
     if (event.ctrlKey && event.key.toLowerCase() === 's') { event.preventDefault(); $('save').click(); }
     if (event.key === 'ArrowLeft') showPage(state.page - 1);
