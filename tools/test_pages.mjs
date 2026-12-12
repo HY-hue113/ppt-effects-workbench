@@ -201,6 +201,11 @@ check(source.includes("key: 'path'") && source.includes("key: 'queue'") && sourc
   '自由创作拆成 路径 / 页序 / 图片文案 三步')
 check(source.includes('className: \'w-new-mark w-k-path\'') && source.includes('className: \'w-new-mark w-k-queue\'')
   && source.includes('className: \'w-new-mark w-k-assets\''), '自由创作三张卡分别标了 path / queue / assets')
+check(!source.includes("'下一步建议'"), '「下一步建议」卡已删除（所有模式）')
+check(source.includes("'高级工具（工作区 / 换图 / 拼字）'") && source.includes('const [freeToolsOpen, setFreeToolsOpen]'),
+  '基础准备 / 修改工具收进「高级工具」折叠')
+check(source.includes('minHeight: 250') && source.includes('height: 120, borderRadius: 6'),
+  '页序预览区加大（250 高、120 缩略图）')
 check(source.includes('<PalettePicker') || source.includes('h(PalettePicker, { value: palette, onChange: setPalette, big: true })'),
   '配色选择器用大色块模式')
 check(source.includes("'data-mode': mode"), '根节点带 data-mode')

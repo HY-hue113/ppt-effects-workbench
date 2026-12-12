@@ -3336,6 +3336,7 @@ async function readJsonResponse(response, label) {
     React.useEffect(() => () => { if (clearArmTimer.current) window.clearTimeout(clearArmTimer.current) }, [])
     const [trayDrag, setTrayDrag] = React.useState(-1)
     const [matPickerOpen, setMatPickerOpen] = React.useState(false)
+    const [freeToolsOpen, setFreeToolsOpen] = React.useState(false)
     const [specOpen, setSpecOpen] = React.useState(false)
     const [refillOpen, setRefillOpen] = React.useState(false)
     const [origPath, setOrigPath] = React.useState(() => String(freeRestore.origPath || ''))
@@ -3579,7 +3580,6 @@ async function readJsonResponse(response, label) {
       }, [freePath, pageQueue, backupTray, origPath, imagePaths, textFile, extra, freePalette, freeColorMode, freeCustomColor])
       const [showPrompt, setShowPrompt] = React.useState(false)
       const [showResultMore, setShowResultMore] = React.useState(false)
-      const [hiddenRecommendation, setHiddenRecommendation] = React.useState('')
       const [galleryView, setGalleryView] = React.useState(null)
       const [feedback, setFeedback] = React.useState('')
       const [tasks, setTasks] = React.useState([])
@@ -6437,41 +6437,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
       }
 
 
-      const nextAction = (() => {
-        if (latestFile) {
-          if (seamScan && seamScan.riskPages && seamScan.riskPages.length > 0) {
-            return {
-              text: '检测到 ' + seamScan.riskPages.length + ' 页接缝风险，建议先检查。',
-              label: '检查接缝',
-              run: () => { setSeamFile(latestFile); setAdvancedOpen(true); jumpStage('stage-post-seams', true) },
-            }
-          }
-          if (typeScan && (typeScan.overflow > 0 || typeScan.changes > 0)) {
-            return {
-              text: '文字有 ' + typeScan.overflow + ' 处溢出 / ' + typeScan.changes + ' 处字号需要调整。',
-              label: '自动排版',
-              run: () => { setTsFile(latestFile); setAdvancedOpen(true); jumpStage('stage-post-typeset', true) },
-            }
-          }
-          if (resultImages.length === 0) {
-            return { text: '成品已生成，先导出一张预览确认效果。', label: '导出预览', run: renderLatestDirect }
-          }
-          return null
-        }
-        if (mode === 'free' && (freePath === '修改') && pageQueue.length === 0) {
-          return {
-            text: '先在页序里加入原稿，或从素材库挑几页放进备选区。', label: '选素材',
-            run: () => setMatPickerOpen(true),
-          }
-        }
-        if (mode === 'academic') {
-          return { text: '已有模板要填内容时，先检查模板占位符。', label: '打开模板工具', run: () => jumpStage('stage-template', true) }
-        }
-        return null
-      })()
-      const recommendationKey = nextAction ? nextAction.label + '|' + nextAction.text : ''
-      const showRecommendation = Boolean(nextAction) && hiddenRecommendation !== recommendationKey
-
       const q = query.trim().toLowerCase()
       const groups = TOOL_GROUPS
         .map((group) => ({
@@ -6935,24 +6900,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           h('button', { type: 'button', style: S.button, disabled: envBusy, onClick: checkEnvironment }, envBusy ? '检查中…' : '重新检查'),
         ),
         ) : null,
-        showRecommendation && stepIndex > 1 && mode !== 'academic' && !(mode === 'free' && stepPlan[stepIndex - 1].key === 'path') ? h('div', {
-          style: { ...S.card, borderColor: 'var(--dsw-alias-label-primary)' },
-        },
-        h('div', { style: S.cardHead },
-          h('span', { style: S.cardTitle, className: 'w-k-recommend' }, '下一步建议'),
-          h('span', { style: S.cardNote }, nextAction.text),
-          h('button', {
-            type: 'button', style: S.button,
-            onClick: () => setHiddenRecommendation(recommendationKey),
-          }, '收起'),
-        ),
-        h('div', { style: S.actionsRow },
-          h('button', {
-            type: 'button', style: S.primary,
-            onClick: () => { setHiddenRecommendation(recommendationKey); nextAction.run() },
-          }, nextAction.label),
-        ),
-        ) : null,
         latestFile ? h('div', { style: { ...S.card, background: 'var(--dsw-alias-bg-l1)' } },
           h('div', { style: S.cardHead },
             h('span', { style: S.cardTitle }, '自动检查'),
@@ -7233,12 +7180,22 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
               ) : null,
               h('div', {
                 style: {
-                  display: 'flex', gap: 8, overflowX: 'auto', padding: '10px 2px',
-                  borderTop: '1px solid #e3e6ea', marginTop: 8, minHeight: 96,
+                  display: 'flex', gap: 12, overflowX: 'auto', padding: '14px 4px',
+                  borderTop: '1px solid #e3e6ea', marginTop: 10, minHeight: 250,
+                  alignItems: 'flex-start', background: '#fbfcfd', borderRadius: 10,
                 },
               },
               pageQueue.length === 0
-                ? h('p', { style: S.hint }, freePath === '修改' ? '先加入原稿，或从备选区插入素材页。' : '还没有页：点「选择素材」挑几页，再插入到预览区。')
+                ? h('div', {
+                  style: {
+                    flex: 1, minHeight: 220, display: 'flex', flexDirection: 'column',
+                    alignItems: 'center', justifyContent: 'center', gap: 8,
+                    color: 'var(--dsw-alias-label-tertiary)', fontSize: 13,
+                  },
+                },
+                h('div', null, freePath === '修改' ? '先加入原稿，或从素材区挑几页插进来' : '还没有页：点「选择素材」挑几页，再插入到预览区'),
+                h('div', { style: { fontSize: 12, opacity: 0.8 } }, '每页一张卡，从左到右就是成品页序'),
+                )
                 : pageQueue.map((row, index) => h('div', {
                   key: row.id,
                   draggable: true,
@@ -7260,9 +7217,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
                     setQueueZoom(index)
                   },
                   style: {
-                    position: 'relative', minWidth: pageQueue.length > 8 ? 84 : 132,
+                    position: 'relative', minWidth: pageQueue.length > 8 ? 132 : 210,
                     border: '1px solid ' + (queueDrag === index ? '#183A6A' : '#d5dae1'),
-                    borderRadius: 8, background: '#fff', padding: 6, cursor: 'grab',
+                    borderRadius: 10, background: '#fff', padding: 8, cursor: 'grab',
                     boxShadow: queueDrag === index ? '0 4px 12px rgba(24,58,106,.25)' : 'none',
                   },
                 },
@@ -7286,7 +7243,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
                 }, '×'),
                 pageQueue.length > 8 ? h('div', { style: { fontSize: 10, color: '#9aa4b2', textAlign: 'center', padding: '2px 0' } }, '右键放大') : h('div', {
                   style: {
-                    height: 56, borderRadius: 4, background: '#f0f2f5', display: 'flex',
+                    height: 120, borderRadius: 6, background: '#f0f2f5', display: 'flex',
                     alignItems: 'center', justifyContent: 'center', color: '#9aa4b2', fontSize: 11,
                     overflow: 'hidden',
                   },
@@ -7301,9 +7258,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
                     onError: (event) => { event.currentTarget.style.display = 'none' },
                   }) : '预览'
                 })()),
-                h('div', { style: { fontSize: 11, marginTop: 4, wordBreak: 'break-all' } }, queueLabel(row)),
+                h('div', { style: { fontSize: 12, marginTop: 6, wordBreak: 'break-all' } }, queueLabel(row)),
                 )),
-              h('div', {
+              pageQueue.length > 0 ? h('div', {
                 onDragOver: (event) => event.preventDefault(),
                 onDrop: (event) => {
                   event.preventDefault()
@@ -7313,17 +7270,25 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
                   }
                 },
                 style: {
-                  flex: '0 0 auto', width: trayDrag >= 0 ? 96 : 36, minHeight: 72,
+                  flex: '0 0 auto', width: trayDrag >= 0 ? 120 : 44, minHeight: 200,
                   border: '1px dashed ' + (trayDrag >= 0 ? '#183A6A' : '#d5dae1'),
                   borderRadius: 8, background: trayDrag >= 0 ? '#eef3fb' : 'transparent',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: 10.5, color: '#8a94a2', padding: 4, textAlign: 'center',
                 },
-              }, trayDrag >= 0 ? '放这里＝追加到末尾' : ''),
+              }, trayDrag >= 0 ? '放这里＝追加到末尾' : '') : null,
               ),
               h('p', { style: S.hint }, pageQueue.length ? '当前页序：' + queueSummary() : ''),
             ),
 
+            h('div', { style: { ...S.actionsRow, marginTop: 10 } },
+              h('button', {
+                type: 'button',
+                style: freeToolsOpen ? { ...S.button, ...S.segActive } : S.button,
+                onClick: () => setFreeToolsOpen((value) => !value),
+              }, freeToolsOpen ? '收起高级工具' : '高级工具（工作区 / 换图 / 拼字）'),
+            ),
+            freeToolsOpen ? h('div', null,
             h('div', { style: S.actionsRow },
               h('span', { style: S.hint }, '基础准备：'),
               h('button', { type: 'button', style: S.button, onClick: () => openFreeKit('new') }, '新建工作区'),
@@ -7348,6 +7313,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
                 h('button', { type: 'button', style: S.button, onClick: () => openFreeKit('render') }, '导出预览'),
               ) : null,
             ),
+            ) : null,
           ),
           specOpen ? h(PageSpecDialog, { pageQueue, latestFile, onClose: () => setSpecOpen(false) }) : null,
         matPickerOpen ? h(MaterialPicker, {
