@@ -63,12 +63,12 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 
 ## 一键安装（测试版）
 
-发布页下载两个 zip：
+发布页下载三个 zip：
 
 ```
 ppt-effects-workbench-<ver>.zip        插件（必需）
 ppt-effects-library-full-<ver>.zip     完整效果库：素材+参考件+工具（必需，约 370 MB）
-ppt-effects-previews-<ver>.zip         预览图/视频（建议，约 72 MB）
+ppt-effects-previews-<ver>.zip         预览图/视频（必需，约 72 MB；不装则点开大图/动效空白）
 
 ```
 
@@ -78,7 +78,7 @@ ppt-effects-previews-<ver>.zip         预览图/视频（建议，约 72 MB）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-安装后跑 `verify.ps1` 验收。仅支持 Windows + DSH + PowerPoint。
+安装后跑 `verify.ps1` 验收。前置：DSH + PowerPoint + Python + **ppt-master 技能**。仅支持 Windows。
 
 ## 安装（从 GitHub）
 
