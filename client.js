@@ -132,12 +132,16 @@ async function readJsonResponse(response, label) {
       ],
       academic: [
         { key: 'mode', title: '选模式', hint: '动效 / 学术 / 自由创作' },
-        { key: 'params', title: '配色与版式', hint: '选配色、版式、校徽与校名' },
+        { key: 'palette', title: '选配色', hint: '4 主推 + 7 学科，也可自定义主色' },
+        { key: 'layout', title: '选版式', hint: '导航 0–6，选一个模板骨架' },
+        { key: 'logo', title: '校徽与校名', hint: '都可以跳过' },
         { key: 'confirm', title: '确认发起', hint: '看一眼摘要，再发起会话' },
       ],
       free: [
         { key: 'mode', title: '选模式', hint: '动效 / 学术 / 自由创作' },
-        { key: 'params', title: '页序与素材', hint: '路径、页序、图片与文案' },
+        { key: 'path', title: '选路径', hint: '修改：加减页 / 换素材；创制：从零搭' },
+        { key: 'queue', title: '排页序', hint: '原稿页、素材页按顺序排好' },
+        { key: 'assets', title: '图片与文案', hint: '整册换图、文案要求' },
         { key: 'confirm', title: '确认发起', hint: '看一眼摘要，再发起会话' },
       ],
     }
@@ -1245,21 +1249,31 @@ async function readJsonResponse(response, label) {
     }
 
     function PalettePicker(props) {
-      return h('div', { style: S.paletteRow, role: 'group', 'aria-label': '配色' },
+      const big = props.big === true
+      return h('div', {
+        style: big
+          ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 10, marginTop: 8 }
+          : S.paletteRow,
+        role: 'group', 'aria-label': '配色',
+      },
         PALETTES.map(([name, primary, secondary, note]) => {
           const active = props.value === name
+          const chip = big
+            ? { ...S.paletteChip, padding: '12px 12px', gap: 8, borderRadius: 10 }
+            : S.paletteChip
+          const swatch = big ? { ...S.swatch, width: 26, height: 26, borderRadius: 6 } : S.swatch
           return h('button', {
             key: name,
             type: 'button',
             title: note,
             'aria-pressed': active,
-            style: active ? { ...S.paletteChip, ...S.paletteChipActive } : S.paletteChip,
+            style: active ? { ...chip, ...S.paletteChipActive } : chip,
             onClick: () => props.onChange(name),
           },
-          h('span', { style: { ...S.swatch, background: '#' + primary } }),
-          h('span', { style: { ...S.swatch, background: '#' + secondary } }),
-          h('span', { style: S.paletteName }, name),
-          h('span', { style: S.paletteNote }, note),
+          h('span', { style: { ...swatch, background: '#' + primary } }),
+          h('span', { style: { ...swatch, background: '#' + secondary } }),
+          h('span', { style: big ? { ...S.paletteName, fontSize: 14.5 } : S.paletteName }, name),
+          h('span', { style: big ? { ...S.paletteNote, fontSize: 12, paddingLeft: 30 } : S.paletteNote }, note),
           )
         }))
     }
@@ -6921,7 +6935,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           h('button', { type: 'button', style: S.button, disabled: envBusy, onClick: checkEnvironment }, envBusy ? '检查中…' : '重新检查'),
         ),
         ) : null,
-        showRecommendation && stepIndex > 1 ? h('div', {
+        showRecommendation && stepIndex > 1 && mode !== 'academic' && !(mode === 'free' && stepPlan[stepIndex - 1].key === 'path') ? h('div', {
           style: { ...S.card, borderColor: 'var(--dsw-alias-label-primary)' },
         },
         h('div', { style: S.cardHead },
@@ -7027,12 +7041,15 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           h('p', { style: S.hint }, '效果 11（经典 / 多图）、12、13、14 会按这里的张数复用图片；其他效果直接点下一步。'),
         ) : null,
         mode === 'academic' ? h('div', { style: S.card },
-          h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark w-k-params' }, '2. 选配色与版式')),
-          h('div', { style: S.fieldLabel }, '配色（4 主推 + 7 学科，均可选）'),
-          h(PalettePicker, { value: palette, onChange: setPalette }),
-          h('div', { style: S.fieldLabel }, '自定义主色（可选，如 #1F4E79）'),
+          h('div', { style: S.cardHead },
+            h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-palette' }, '2. 选配色'),
+            h('span', { style: S.cardNote }, '4 主推 + 7 学科；也可以直接填主色'),
+          ),
+          h(PalettePicker, { value: palette, onChange: setPalette, big: true }),
+          h('div', { style: { ...S.fieldLabel, fontSize: 14, marginTop: 14 } }, '自定义主色（可选，如 #1F4E79）'),
           h('input', {
-            type: 'text', value: customColor, style: S.fieldInput,
+            type: 'text', value: customColor,
+            style: { ...S.fieldInput, height: 44, fontSize: 15 },
             placeholder: '留空则用所选配色；填了就按这个主色生成',
             onChange: (event) => setCustomColor(event.target.value),
           }),
@@ -7041,40 +7058,92 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
               '格式应为 #RRGGBB；当前内容不会写入提示词。')
             : null,
           h('p', { style: S.hint }, '整页配色示例目前只有学术蓝；其余配色见「配色总览」，生成时按所选配色重渲染。'),
-          h('div', { style: S.fieldLabel }, '版式'),
-          h(Segmented, {
-            label: '版式',
-            options: LAYOUTS,
-            value: layout,
-            onChange: setLayout,
-          }),
-          h('p', { style: S.hint }, LAYOUT_HINTS[layout] || ''),
-          h('div', { style: S.fieldLabel }, '校徽（可选，可拖入/插入图片）'),
+        ) : null,
+        mode === 'academic' ? h('div', { style: S.card },
+          h('div', { style: S.cardHead },
+            h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-layout' }, '3. 选版式'),
+            h('span', { style: S.cardNote }, '导航 0–6，决定页面骨架'),
+          ),
+          h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10, marginTop: 8 } },
+            LAYOUTS.map(([id, text]) => h('button', {
+              key: id, type: 'button', 'aria-pressed': layout === id,
+              onClick: () => setLayout(id),
+              style: {
+                textAlign: 'left', padding: '14px 16px', borderRadius: 10, cursor: 'pointer',
+                fontFamily: 'inherit', color: 'inherit',
+                border: layout === id
+                  ? '1px solid var(--dsw-alias-label-primary)'
+                  : '1px solid var(--dsw-alias-border-l2)',
+                background: layout === id ? 'var(--dsw-alias-interactive-bg-hover)' : 'transparent',
+              },
+            },
+            h('div', { style: { fontSize: 15, fontWeight: 700 } }, text),
+            h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)', marginTop: 4, lineHeight: '18px' } }, LAYOUT_HINTS[id] || ''),
+            )),
+          ),
+          h('div', { style: { ...S.actionsRow, marginTop: 10 } },
+            h('button', { type: 'button', style: S.button, 'data-tour': 'academic-preview', onClick: () => setGalleryView('academic') }, '查看版式预览'),
+          ),
+        ) : null,
+        mode === 'academic' ? h('div', { style: S.card },
+          h('div', { style: S.cardHead },
+            h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-logo' }, '4. 校徽与校名'),
+            h('span', { style: S.cardNote }, '都可以跳过，之后也能补'),
+          ),
+          h('div', { style: { ...S.fieldLabel, fontSize: 14 } }, '校徽（可选，可拖入 / 插入图片）'),
           h(PathInput, {
             value: logo,
             onChange: setLogo,
             singleLine: true,
             placeholder: '校徽图片路径',
           }),
-          h('div', { style: S.fieldLabel }, '学校名称（可选）'),
+          h('div', { style: { ...S.fieldLabel, fontSize: 14 } }, '学校名称（可选）'),
           h('input', {
-            type: 'text', value: school, style: S.fieldInput,
+            type: 'text', value: school,
+            style: { ...S.fieldInput, height: 44, fontSize: 15 },
             placeholder: '学校名称', onChange: (event) => setSchool(event.target.value),
           }),
-          h('div', { style: S.actionsRow },
-            h('button', { type: 'button', style: S.button, 'data-tour': 'academic-preview', onClick: () => setGalleryView('academic') }, '查看版式预览'),
+          h('div', { style: { ...S.actionsRow, marginTop: 10 } },
             h('button', { type: 'button', style: S.button, onClick: () => jumpStage('stage-template', true) }, '模板占位符 / 填充'),
             h('span', { style: S.hint }, '已有模板要填内容时用'),
           ),
         ) : null,
         mode === 'free' ? h('div', null,
+          h('div', { style: S.card },
+            h('div', { style: S.cardHead },
+              h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-path' }, '2. 选路径'),
+              h('span', { style: S.cardNote }, '这条决定后面按哪套流程走'),
+            ),
+            h('div', { 'data-tour': 'free-path', style: { display: 'flex', flexDirection: 'column', gap: 10, marginTop: 8 } },
+              FREE_PATHS.map(([id, text]) => h('button', {
+                key: id,
+                type: 'button',
+                'aria-pressed': freePath === id,
+                onClick: () => setFreePath(id),
+                style: {
+                  display: 'flex', alignItems: 'center', gap: 16, width: '100%',
+                  minHeight: 96, boxSizing: 'border-box', padding: '22px 22px',
+                  borderRadius: 12, cursor: 'pointer', textAlign: 'left',
+                  fontFamily: 'inherit', color: 'inherit',
+                  border: freePath === id
+                    ? '1px solid var(--dsw-alias-label-primary)'
+                    : '1px solid var(--dsw-alias-border-l2)',
+                  background: freePath === id ? 'var(--dsw-alias-interactive-bg-hover)' : 'transparent',
+                },
+              },
+              h('span', { style: { fontSize: 17, fontWeight: 700, minWidth: 72, flex: '0 0 auto' } }, text),
+              h('span', { style: { flex: 1, minWidth: 0, fontSize: 13, lineHeight: '20px', color: 'var(--dsw-alias-label-secondary)' } }, FREE_HINTS[id] || ''),
+              h('span', { style: { fontSize: 20, opacity: 0.45, flex: '0 0 auto' } }, '›'),
+              )),
+            ),
+          ),
           h('div', { id: 'stage-free-pages', style: S.card },
-            h('div', { style: S.cardHead, 'data-tour': 'page-queue-head' }, h('span', { style: S.cardTitle, className: 'w-new-mark w-k-params' }, '2. 路径与页序')),
-            h('div', { 'data-tour': 'free-path' }, h(Segmented, { label: '路径', options: FREE_PATHS, value: freePath, onChange: setFreePath })),
-            h('p', { style: S.hint }, FREE_HINTS[freePath] || ''),
-            h('div', { style: { marginTop: 10, paddingTop: 10, borderTop: '1px solid #e3e6ea' } },
-              h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark w-k-params' }, '页序（预览区）')),
-              h('p', { style: S.hint, 'data-tour': 'page-order-hint' }, '卡片从左到右就是成品页序：× 删除，左键长按拖动可调整顺序（进度自动保存，切回会话可继续）。'),
+            h('div', { style: S.cardHead, 'data-tour': 'page-queue-head' },
+              h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-queue' }, '3. 排页序'),
+              h('span', { style: S.cardNote }, '卡片从左到右就是成品页序'),
+            ),
+            h('p', { style: S.hint, 'data-tour': 'page-order-hint' }, '× 删除，左键长按拖动可调整顺序（进度自动保存，切回会话可继续）。'),
+            h('div', { style: { marginTop: 10 } },
               freePath === '修改' ? h('div', null,
                 h('div', { style: S.fieldLabel }, '插入 / 拖入要改的 PPT'),
                 h(PathInput, {
@@ -7327,7 +7396,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           }) : null,
         ) : null,
         mode === 'free' ? h('div', { id: 'stage-free-material', style: S.card },
-          h('div', { style: S.cardHead, 'data-tour': 'material-card-head' }, h('span', { style: S.cardTitle, className: 'w-new-mark w-k-params' }, '3. 素材与要求')),
+          h('div', { style: S.cardHead, 'data-tour': 'material-card-head' },
+            h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-assets' }, '4. 图片与文案'),
+            h('span', { style: S.cardNote }, '整册换图、文案与补充要求'),
+          ),
           h('div', { style: S.fieldLabel }, '配色（预设 / 自定义 / 无）'),
           h('div', { style: S.actionsRow },
             h('button', {
@@ -8532,8 +8604,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         ),
         page && view === 'new' && stepIndex > 1 ? h('div', {
           style: {
-            display: 'flex', alignItems: 'center', gap: 12, marginTop: 6,
-            paddingTop: 14, borderTop: '1px solid var(--dsw-alias-border-l2)',
+            display: 'flex', alignItems: 'center', gap: 12, marginTop: 10,
+            padding: '14px 0 6px',
+            borderTop: '1px solid var(--dsw-alias-border-l2)',
           },
         },
         h('button', {
@@ -8541,15 +8614,15 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           style: { ...S.button, height: 44, padding: '0 22px', fontSize: 14 },
           onClick: () => setStep(Math.max(1, stepIndex - 1)),
         }, '上一步'),
-        h('span', { style: { flex: 1, fontSize: 12.5, color: 'var(--dsw-alias-label-tertiary)' } },
-          stepIndex < stepPlan.length
-            ? '下一步：' + stepPlan[stepIndex].title
-            : '最后一步：确认后点上面的「开始制作（工作台）」'),
         stepIndex < stepPlan.length ? h('button', {
           type: 'button',
           style: { ...S.primary, height: 44, padding: '0 28px', fontSize: 15, fontWeight: 700 },
           onClick: () => setStep(Math.min(stepPlan.length, stepIndex + 1)),
         }, '下一步') : null,
+        h('span', { style: { flex: 1, minWidth: 0, fontSize: 12.5, color: 'var(--dsw-alias-label-tertiary)' } },
+          stepIndex < stepPlan.length
+            ? '下一步：' + stepPlan[stepIndex].title
+            : '最后一步：确认后点上面的「开始制作（工作台）」'),
         ) : null,
         h('p', { style: S.footer }, '插件源码：default-workspace\\ppt-effects-workbench（本地 git）· 生成类未确认时只回「待确认」。'),
         galleryView ? h(PreviewGallery, {

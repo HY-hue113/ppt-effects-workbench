@@ -193,6 +193,16 @@ check(source.includes('const MODE_STEPS = {') && source.includes("key: 'effect'"
 check(source.includes('[data-mode="${modeName}"][data-step="${index + 1}"] div:has(> div > .w-k-'), '按模式 + 步骤生成收口 CSS')
 check(source.includes('className: \'w-new-mark w-k-effect\'') && source.includes('className: \'w-new-mark w-k-material\''),
   '动效两张卡分别标了 w-k-effect / w-k-material')
+check(source.includes("key: 'palette'") && source.includes("key: 'layout'") && source.includes("key: 'logo'"),
+  '学术拆成 配色 / 版式 / 校徽 三步')
+check(source.includes('className: \'w-new-mark w-k-palette\'') && source.includes('className: \'w-new-mark w-k-layout\'')
+  && source.includes('className: \'w-new-mark w-k-logo\''), '学术三张卡分别标了 palette / layout / logo')
+check(source.includes("key: 'path'") && source.includes("key: 'queue'") && source.includes("key: 'assets'"),
+  '自由创作拆成 路径 / 页序 / 图片文案 三步')
+check(source.includes('className: \'w-new-mark w-k-path\'') && source.includes('className: \'w-new-mark w-k-queue\'')
+  && source.includes('className: \'w-new-mark w-k-assets\''), '自由创作三张卡分别标了 path / queue / assets')
+check(source.includes('<PalettePicker') || source.includes('h(PalettePicker, { value: palette, onChange: setPalette, big: true })'),
+  '配色选择器用大色块模式')
 check(source.includes("'data-mode': mode"), '根节点带 data-mode')
 // 导航按钮在下面（内容之后），不在顶部
 check(source.includes('最后一步：确认后点上面的「开始制作（工作台）」'), '页脚有上一步 / 下一步（最后一步给发起提示）')
