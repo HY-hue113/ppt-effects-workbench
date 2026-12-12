@@ -3352,6 +3352,7 @@ async function readJsonResponse(response, label) {
     const [compose, setCompose] = React.useState(null)
     const [composeBusy, setComposeBusy] = React.useState(false)
     const [composeNote, setComposeNote] = React.useState('')
+    const [composeEffect, setComposeEffect] = React.useState('')
     const [specOpen, setSpecOpen] = React.useState(false)
     const [refillOpen, setRefillOpen] = React.useState(false)
     const [origPath, setOrigPath] = React.useState(() => String(freeRestore.origPath || ''))
@@ -4169,7 +4170,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           lines.push('路径：' + (compose.mode || freePath))
           lines.push('组合稿：' + compose.deck + '（用户已在页级编辑器排好：页序、文案、图片、配色都已定）')
           lines.push('硬性约束：不要重排页序、不要改文案、不要换图；只按效果重建动效，并做接缝 / 排版检查；成品先给预览，等我确认再落盘。')
-          if (compose.effect) lines.push('效果编号：' + compose.effect)
+          if (composeEffect.trim()) lines.push('效果编号：' + composeEffect.trim())
+          else if (compose.effect) lines.push('效果编号：' + compose.effect)
           if (compose.palette) lines.push('配色：' + compose.palette + '（已应用，不要再改）')
           if (Array.isArray(compose.pages) && compose.pages.length) lines.push('页数：' + compose.pages.length)
         } else if (freePath === '创制') {
@@ -7561,6 +7563,16 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
               placeholder: '原稿 pptx 的绝对路径（点「插入文件」选，或拖进来）',
             }),
           ) : null,
+          h('div', { style: { marginTop: 10 } },
+            h('div', { style: { ...S.fieldLabel, fontSize: 14 } }, '要套的效果编号（可选）'),
+            h('input', {
+              value: composeEffect,
+              onChange: (event) => setComposeEffect(event.target.value),
+              placeholder: '如 17 / 开场-love字动；留空就等会话里再定',
+              style: { ...S.input, height: 40 },
+            }),
+            h('p', { style: S.hint }, '填了就会写进提示词：会话只按这个效果重建动效，不改页序和文案。'),
+          ),
           h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' } },
             h('button', {
               type: 'button', style: { ...S.primary, height: 44, padding: '0 22px', fontSize: 14 },
@@ -7598,7 +7610,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
                     ? ['自由创作 · ' + (compose.mode || freePath),
                       '组合稿 ' + (compose.pages ? compose.pages.length : 0) + ' 页',
                       compose.palette ? '配色 ' + compose.palette : '配色未定',
-                      compose.effect ? '效果 ' + compose.effect : '效果未定',
+                      (composeEffect.trim() || compose.effect) ? '效果 ' + (composeEffect.trim() || compose.effect) : '效果未定',
                       compose.submittedAt ? '已提交' : '还没提交']
                     : ['自由创作 · ' + freePath, '页序 ' + pageQueue.length + ' 页', '图片 ' + imageLines.length + ' 张'])
               return summary.map((line) => h('span', { key: line, style: S.chip }, line))
