@@ -181,15 +181,24 @@ check(source.includes("view === 'drafts' ? h(DraftsModal, {"), '主区渲染草�
 
 // 第 1 步：三个长条选模式、不再放「我的草稿」按钮；设置 / 固定顺序搬到帮助
 check(source.includes("MODES.map(([value, label]) => h('button'"), '第 1 步用三个长条选模式')
-const modeCardAt = source.indexOf("className: 'w-new-mark w-step1' }, '1. 选择模式'")
+const modeCardAt = source.indexOf("className: 'w-new-mark w-k-mode' }, '1. 选择模式'")
 const modeCard = source.slice(modeCardAt, modeCardAt + 1400)
 check(modeCardAt > 0 && !modeCard.includes('我的草稿'), '模式卡不再有「我的草稿」按钮')
 check(source.includes("className: 'w-help-card'") && source.includes('[data-view="new"] .w-help-card'),
   '工作台设置 / 固定顺序标成帮助卡并在新建视图隐藏')
 
-// 步骤收口不能再写不存在的 .cardHead 类（2026-12-12 实测：选择器匹配不到，第 1 步会漏出「下一步建议」）
+// 分步模型：每个模式自己的步骤 + 按 data-mode/data-step 收口卡片
+check(source.includes('const MODE_STEPS = {') && source.includes("key: 'effect'") && source.includes("key: 'material'"),
+  '动效拆成 选效果 / 填素材 两步')
+check(source.includes('[data-mode="${modeName}"][data-step="${index + 1}"] div:has(> div > .w-k-'), '按模式 + 步骤生成收口 CSS')
+check(source.includes('className: \'w-new-mark w-k-effect\'') && source.includes('className: \'w-new-mark w-k-material\''),
+  '动效两张卡分别标了 w-k-effect / w-k-material')
+check(source.includes("'data-mode': mode"), '根节点带 data-mode')
+// 导航按钮在下面（内容之后），不在顶部
+check(source.includes('最后一步：确认后点上面的「开始制作（工作台）」'), '页脚有上一步 / 下一步（最后一步给发起提示）')
+check(source.includes("'下一步：' + stepPlan[stepIndex].title"), '页脚提示下一步做什么')
 check(!source.includes('> .cardHead >'), 'CSS 不再引用不存在的 .cardHead 类')
-check(source.includes('[data-step="1"] div:has(> div > .w-step2)'), '第 1 步按结构收口（> div > .w-step2）')
+check(!source.includes('data-step="1"] div:has'), '旧的步骤 :has 收口已移除')
 check(!source.includes('我要做什么'), '「我要做什么」四张卡已删除')
 
 // 点选效果后回第 2 步

@@ -121,6 +121,27 @@ async function readJsonResponse(response, label) {
       free: '修改 / 创制；草稿只放 default-workspace\\free\\<日期-主题>\\，库内不存草稿。',
     }
 
+    // 每个模式自己的步骤（第 1 步永远是「选模式」）；key 对应卡片上的 w-k-<key> 收口。
+    // 目前只有动效拆到 4 步（选效果 / 填素材分开），学术与自由创作仍是「参数 + 确认」两步，后续再拆。
+    const MODE_STEPS = {
+      motion: [
+        { key: 'mode', title: '选模式', hint: '动效 / 学术 / 自由创作' },
+        { key: 'effect', title: '选效果', hint: '输入编号，或去效果库按图挑' },
+        { key: 'material', title: '填素材', hint: '图片张数与复用（11–14 必填）' },
+        { key: 'confirm', title: '确认发起', hint: '看一眼摘要，再发起会话' },
+      ],
+      academic: [
+        { key: 'mode', title: '选模式', hint: '动效 / 学术 / 自由创作' },
+        { key: 'params', title: '配色与版式', hint: '选配色、版式、校徽与校名' },
+        { key: 'confirm', title: '确认发起', hint: '看一眼摘要，再发起会话' },
+      ],
+      free: [
+        { key: 'mode', title: '选模式', hint: '动效 / 学术 / 自由创作' },
+        { key: 'params', title: '页序与素材', hint: '路径、页序、图片与文案' },
+        { key: 'confirm', title: '确认发起', hint: '看一眼摘要，再发起会话' },
+      ],
+    }
+
     const PALETTES = [
       ['学术蓝', '183A6A', '8B9CB4', '主推 · 答辩 / 申报书'],
       ['学术红', '911D22', 'DC9090', '主推 · 强调结论'],
@@ -3939,6 +3960,17 @@ async function readJsonResponse(response, label) {
           position: 'relative',
         }
         : S.section
+      // 每个模式的步骤不同：按 data-mode + data-step 隐藏当前步不用的卡片（.w-k-<key>）
+      const stepPlan = MODE_STEPS[mode] || MODE_STEPS.motion
+      const stepIndex = Math.min(Math.max(step, 1), stepPlan.length)
+      const stepGateCss = Object.entries(MODE_STEPS).flatMap(([modeName, plan]) => (
+        plan.map((entry, index) => {
+          const hidden = plan
+            .filter((item, itemIndex) => itemIndex !== index && item.key !== entry.key)
+            .map((item) => `.ppt-workbench[data-mode="${modeName}"][data-step="${index + 1}"] div:has(> div > .w-k-${item.key})`)
+          return hidden.length ? hidden.join(',\n          ') + ' { display: none !important; }' : ''
+        })
+      )).filter(Boolean).join('\n          ')
 
       // 第 4 步：把图片栏 / 文本栏（含校验后的调整）写进提示词
       const pushOrigLines = (lines) => {
@@ -6436,7 +6468,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         }))
         .filter((group) => group.tools.length > 0)
 
-      return h('div', { style: pageStyle, className: 'ppt-workbench', 'data-view': view, 'data-step': step },
+      return h('div', { style: pageStyle, className: 'ppt-workbench', 'data-view': view, 'data-step': stepIndex, 'data-mode': mode },
         showDrafts ? h(DraftsModal, {
           drafts,
           onClose: () => setShowDrafts(false),
@@ -6611,12 +6643,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           .ppt-workbench[data-view="help"] div:has(> div > .w-new-mark) { display: none !important; }
           .ppt-workbench .w-hide { display: none !important; }
           .ppt-workbench[data-view="new"] .w-help-card { display: none !important; }
-          .ppt-workbench[data-step="1"] div:has(> div > .w-step2),
-          .ppt-workbench[data-step="1"] div:has(> div > .w-step3) { display: none !important; }
-          .ppt-workbench[data-step="2"] div:has(> div > .w-step1),
-          .ppt-workbench[data-step="2"] div:has(> div > .w-step3) { display: none !important; }
-          .ppt-workbench[data-step="3"] div:has(> div > .w-step1),
-          .ppt-workbench[data-step="3"] div:has(> div > .w-step2) { display: none !important; }
+          ${stepGateCss}
           .ppt-workbench[data-view="drafts"] .w-content > *:not(.w-page-drafts),
           .ppt-workbench[data-view="results"] .w-content > *:not(.w-page-results),
           .ppt-workbench[data-view="gallery"] .w-content > *:not(.w-page-gallery) { display: none !important; }
@@ -6719,13 +6746,30 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           pageSize: Number(settings.previewPageSize) || 12,
         }) : null,
         page && view === 'new' ? h('div', {
-          style: { display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 10, background: 'var(--dsw-alias-bg-layer-3)', border: '1px solid var(--dsw-alias-border-l2)' },
+          style: {
+            display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px',
+            borderRadius: 10, background: 'var(--dsw-alias-bg-layer-3)',
+            border: '1px solid var(--dsw-alias-border-l2)',
+          },
         },
-        h('span', { style: { fontWeight: 700, fontSize: 13 } }, '第 ' + step + ' / 3 步'),
-        h('span', { style: { flex: 1, fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } },
-          step === 1 ? '先选一个模式' : step === 2 ? '填参数、排页序、选素材' : '确认后发起生成'),
-        h('button', { type: 'button', style: S.button, disabled: step <= 1, onClick: () => setStep(step - 1) }, '上一步'),
-        h('button', { type: 'button', style: S.primary, disabled: step >= 3, onClick: () => setStep(step + 1) }, '下一步'),
+        h('span', { style: { fontWeight: 700, fontSize: 14 } }, '第 ' + stepIndex + ' / ' + stepPlan.length + ' 步'),
+        h('span', { style: { flex: 1, fontSize: 12.5, color: 'var(--dsw-alias-label-secondary)' } },
+          stepPlan[stepIndex - 1].title + ' · ' + stepPlan[stepIndex - 1].hint),
+        h('div', { style: { display: 'flex', gap: 6, alignItems: 'center' } },
+          stepPlan.map((entry, index) => h('span', {
+            key: entry.key,
+            title: entry.title,
+            style: {
+              width: index + 1 === stepIndex ? 18 : 6,
+              height: 6,
+              borderRadius: 3,
+              background: index + 1 <= stepIndex
+                ? 'var(--dsw-alias-label-primary)'
+                : 'var(--dsw-alias-border-l2)',
+              opacity: index + 1 === stepIndex ? 1 : 0.55,
+            },
+          })),
+        ),
         ) : null,
         h('h2', { style: S.title }, 'PPT 效果库工作台'),
         h('p', { style: S.sub }, '三模式启动器：选模式与素材，一键发起会话；写正文前仍会先问你四要素。'),
@@ -6877,11 +6921,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           h('button', { type: 'button', style: S.button, disabled: envBusy, onClick: checkEnvironment }, envBusy ? '检查中…' : '重新检查'),
         ),
         ) : null,
-        showRecommendation ? h('div', {
+        showRecommendation && stepIndex > 1 ? h('div', {
           style: { ...S.card, borderColor: 'var(--dsw-alias-label-primary)' },
         },
         h('div', { style: S.cardHead },
-          h('span', { style: S.cardTitle, className: 'w-step2' }, '下一步建议'),
+          h('span', { style: S.cardTitle, className: 'w-k-recommend' }, '下一步建议'),
           h('span', { style: S.cardNote }, nextAction.text),
           h('button', {
             type: 'button', style: S.button,
@@ -6917,7 +6961,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         ) : null,
         h('div', { style: S.card },
           h('div', { style: S.cardHead },
-            h('span', { style: S.cardTitle, className: 'w-new-mark w-step1' }, '1. 选择模式'),
+            h('span', { style: S.cardTitle, className: 'w-new-mark w-k-mode' }, '1. 选择模式'),
             h('span', { style: S.cardNote }, '选完直接进第 2 步；写正文前仍会先问四要素'),
           ),
           h('div', { style: { display: 'flex', flexDirection: 'column', gap: 10, padding: '6px 0 6px' } },
@@ -6949,26 +6993,41 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           ),
         ),
         mode === 'motion' ? h('div', { style: S.card },
-          h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark w-step2' }, '2. 选效果')),
-          h('div', { style: S.fieldLabel }, '效果编号'),
-          h('div', { style: S.rowInline },
+          h('div', { style: S.cardHead },
+            h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-effect' }, '2. 选效果'),
+            h('span', { style: S.cardNote }, '填编号，或去效果库按图挑'),
+          ),
+          h('div', { style: { ...S.fieldLabel, fontSize: 14 } }, '效果编号'),
+          h('div', { style: { display: 'flex', gap: 10, alignItems: 'stretch', marginTop: 6 } },
             h('input', {
               type: 'text', value: effect,
-              style: { ...S.fieldInput, flex: 1, width: 'auto', marginTop: 0 },
+              style: { ...S.fieldInput, flex: 1, width: 'auto', marginTop: 0, height: 52, fontSize: 20, fontWeight: 600 },
               placeholder: '如 效果12',
               onChange: (event) => setEffect(event.target.value),
             }),
-            h('button', { type: 'button', style: S.button, 'data-tour': 'motion-preview', onClick: () => setGalleryView('motion') }, '效果预览'),
+            h('button', {
+              type: 'button', style: { ...S.button, height: 52, padding: '0 20px', fontSize: 14 },
+              onClick: () => { setNavActive('gallery'); setView('gallery') },
+            }, '效果库'),
           ),
-          h('div', { style: S.fieldLabel }, '图片张数与复用（效果 11–14 必填）'),
+          h('p', { style: S.hint }, '点效果库里的卡片会把编号带回来，选完自动回这一步。'),
+        ) : null,
+        mode === 'motion' ? h('div', { style: S.card },
+          h('div', { style: S.cardHead },
+            h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-material' }, '3. 填素材'),
+            h('span', { style: S.cardNote }, '效果 11–14 必填；其他效果可留空'),
+          ),
+          h('div', { style: { ...S.fieldLabel, fontSize: 14 } }, '图片张数与复用'),
           h('input', {
-            type: 'text', value: count, style: S.fieldInput,
+            type: 'text', value: count,
+            style: { ...S.fieldInput, height: 52, fontSize: 17, marginTop: 6 },
             placeholder: '如 4 张全用 / 2 张只用其中 1 张',
             onChange: (event) => setCount(event.target.value),
           }),
+          h('p', { style: S.hint }, '效果 11（经典 / 多图）、12、13、14 会按这里的张数复用图片；其他效果直接点下一步。'),
         ) : null,
         mode === 'academic' ? h('div', { style: S.card },
-          h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark w-step2' }, '2. 选配色与版式')),
+          h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark w-k-params' }, '2. 选配色与版式')),
           h('div', { style: S.fieldLabel }, '配色（4 主推 + 7 学科，均可选）'),
           h(PalettePicker, { value: palette, onChange: setPalette }),
           h('div', { style: S.fieldLabel }, '自定义主色（可选，如 #1F4E79）'),
@@ -7010,11 +7069,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         ) : null,
         mode === 'free' ? h('div', null,
           h('div', { id: 'stage-free-pages', style: S.card },
-            h('div', { style: S.cardHead, 'data-tour': 'page-queue-head' }, h('span', { style: S.cardTitle, className: 'w-new-mark w-step2' }, '2. 路径与页序')),
+            h('div', { style: S.cardHead, 'data-tour': 'page-queue-head' }, h('span', { style: S.cardTitle, className: 'w-new-mark w-k-params' }, '2. 路径与页序')),
             h('div', { 'data-tour': 'free-path' }, h(Segmented, { label: '路径', options: FREE_PATHS, value: freePath, onChange: setFreePath })),
             h('p', { style: S.hint }, FREE_HINTS[freePath] || ''),
             h('div', { style: { marginTop: 10, paddingTop: 10, borderTop: '1px solid #e3e6ea' } },
-              h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark w-step2' }, '页序（预览区）')),
+              h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark w-k-params' }, '页序（预览区）')),
               h('p', { style: S.hint, 'data-tour': 'page-order-hint' }, '卡片从左到右就是成品页序：× 删除，左键长按拖动可调整顺序（进度自动保存，切回会话可继续）。'),
               freePath === '修改' ? h('div', null,
                 h('div', { style: S.fieldLabel }, '插入 / 拖入要改的 PPT'),
@@ -7268,7 +7327,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           }) : null,
         ) : null,
         mode === 'free' ? h('div', { id: 'stage-free-material', style: S.card },
-          h('div', { style: S.cardHead, 'data-tour': 'material-card-head' }, h('span', { style: S.cardTitle, className: 'w-new-mark w-step2' }, '3. 素材与要求')),
+          h('div', { style: S.cardHead, 'data-tour': 'material-card-head' }, h('span', { style: S.cardTitle, className: 'w-new-mark w-k-params' }, '3. 素材与要求')),
           h('div', { style: S.fieldLabel }, '配色（预设 / 自定义 / 无）'),
           h('div', { style: S.actionsRow },
             h('button', {
@@ -7362,7 +7421,17 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           }),
         ) : null,
         h('div', { id: 'stage-run', style: S.card },
-          h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark w-step3' }, '发起') ),
+          h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark w-k-confirm' }, '确认发起') ),
+          h('div', { style: { ...S.chips, padding: '4px 0 10px' } },
+            (() => {
+              const summary = mode === 'motion'
+                ? ['动效模式', '效果 ' + (effect || '未选'), count ? '图片 ' + count : '图片未填（11–14 才必填）']
+                : mode === 'academic'
+                  ? ['学术模式', '配色 ' + (palette || '未选'), '版式 ' + (layout || '未选'), school ? '校名 ' + school : '校名未填（可选）']
+                  : ['自由创作 · ' + freePath, '页序 ' + pageQueue.length + ' 页', '图片 ' + imageLines.length + ' 张']
+              return summary.map((line) => h('span', { key: line, style: S.chip }, line))
+            })(),
+          ),
           h('div', { style: S.actionsRow },
             lastRun && lastRun.prompt ? h('button', {
               type: 'button', style: S.button,
@@ -8461,6 +8530,27 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           h('p', { style: { ...S.sub, marginTop: 12 } }, '插件配置（profile 层，页面不能直接打开，用编辑器改）：'),
           h(CodeLine, { value: PROFILE_PATCH }),
         ),
+        page && view === 'new' && stepIndex > 1 ? h('div', {
+          style: {
+            display: 'flex', alignItems: 'center', gap: 12, marginTop: 6,
+            paddingTop: 14, borderTop: '1px solid var(--dsw-alias-border-l2)',
+          },
+        },
+        h('button', {
+          type: 'button',
+          style: { ...S.button, height: 44, padding: '0 22px', fontSize: 14 },
+          onClick: () => setStep(Math.max(1, stepIndex - 1)),
+        }, '上一步'),
+        h('span', { style: { flex: 1, fontSize: 12.5, color: 'var(--dsw-alias-label-tertiary)' } },
+          stepIndex < stepPlan.length
+            ? '下一步：' + stepPlan[stepIndex].title
+            : '最后一步：确认后点上面的「开始制作（工作台）」'),
+        stepIndex < stepPlan.length ? h('button', {
+          type: 'button',
+          style: { ...S.primary, height: 44, padding: '0 28px', fontSize: 15, fontWeight: 700 },
+          onClick: () => setStep(Math.min(stepPlan.length, stepIndex + 1)),
+        }, '下一步') : null,
+        ) : null,
         h('p', { style: S.footer }, '插件源码：default-workspace\\ppt-effects-workbench（本地 git）· 生成类未确认时只回「待确认」。'),
         galleryView ? h(PreviewGallery, {
           items: galleryItems,
