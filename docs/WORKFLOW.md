@@ -167,6 +167,19 @@
   保存后自动跑残留/溢出检查并回显「残留 HIGH / 溢出 FAIL」计数；「撤销未保存修改」重新读取原稿。
   动效预览：点「在 PowerPoint 中放映本页」；没有 pywin32 时会打开 PowerPoint，需按 Shift+F5 从当前页放映。
   入口：保存弹窗「预览 PPT」旁的「页级编辑」按钮，带当前成品路径启动（走 `/ppt-workbench/page-editor-open`）。
+- **页级编辑器 · 组合模式（2026-12-13，P1–P3）**：自由创作不再先排队列再让会话拼页，改成**先在编辑器里把整册做出来**。
+  1. 工作台自由创作第 3 步「打开编辑器」→ 走 `/ppt-workbench/compose-open?run=&mode=&source=&effect=`，
+     宿主按 run 起 `page_editor_server.py --compose --run <runId> --mode 修改|创制`（同 run 复用实例）；
+     `runId` 只允许字母数字下划线短横线，`source` 必须在工作区/桌面成品目录。
+  2. 组合稿落在 `free/compose/<runId>/`：`deck.pptx`（修改=原稿副本，创制=16:9 空白稿）+ `compose.json`
+     （页表 / 配色 / 效果编号 / 提交时间）+ `snapshots/`（每次操作前留一份，保留 20 份）。
+  3. 编辑器顶部组合条：素材页（抽屉里按 开场/目录/内容/结尾 分类，点一下把该素材的页插到当前页后面）、
+     复制、删除、上移、下移、配色下拉（整册换色）、提交组合稿；删除/移动用 python-pptx 毫秒级，
+     插入/复制走 PowerPoint COM（15–30 秒，界面有进度提示）；改字/换图原地写回 deck.pptx。
+  4. 第 4 步确认页读 `/ppt-workbench/compose?run=` 显示组合稿摘要；提示词固定成
+     「页序、文案、图片、配色都已定 → 不要重排、不要改文案、不要换图，只按效果重建动效 + 接缝/排版检查」。
+  5. 旧队列流程保留为 `LEGACY_FREE_STEPS`（排页序 → 图片与文案），编辑器起不来时可一键切换，也能切回。
+  技术上：预览渲染与页操作共用一把 COM 锁；页操作期间暂停后台预渲染；缩略图未渲好时返回占位图并轮询刷新。
 - **素材预检（2026-11-21）**：清单里的 `preflight` 段有 `missing_material` 就停止；有 `aspect_crop` / `no_image`
   必须先报用户并说明裁掉多少，确认后再生成。
 - **预览渲染（2026-11-21）**：只走 `tools/render_preview.py` 或 `free_kit.py render`；同一文件未改动会命中缓存（0 秒），
