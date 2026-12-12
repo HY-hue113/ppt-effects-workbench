@@ -2553,6 +2553,32 @@ async function readJsonResponse(response, label) {
       const [verifyBusy, setVerifyBusy] = React.useState(false)
       const [verifyNote, setVerifyNote] = React.useState('')
       const [editorBusy, setEditorBusy] = React.useState(false)
+      const [layoutBusy, setLayoutBusy] = React.useState(false)
+      const [layoutNote, setLayoutNote] = React.useState('')
+      const runLayoutCheck = async () => {
+        if (layoutBusy) return
+        setLayoutBusy(true)
+        setLayoutNote('正在做版面体检（会逐页渲染，稍等）…')
+        try {
+          const response = await fetch('/ppt-workbench/layout-check?path=' + encodeURIComponent(String(props.path || '')))
+          const data = await response.json()
+          if (data && data.ok) {
+            const layout = data.layout || {}
+            const structure = data.structure || {}
+            setLayoutNote(
+              '版面：blocker ' + (layout.blocker || 0) + ' / warn ' + (layout.warn || 0)
+              + ' · 结构：blocker ' + (structure.blocker || 0) + ' / warn ' + (structure.warn || 0)
+              + (data.blocker > 0 ? '　⚠ 有 blocker，建议先修再存' : '')
+            )
+          } else {
+            setLayoutNote('体检失败：' + ((data && data.error) || '未知错误'))
+          }
+        } catch (error) {
+          setLayoutNote('体检失败：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setLayoutBusy(false)
+        }
+      }
       const openPageEditor = async () => {
         if (editorBusy) return
         setEditorBusy(true)
@@ -2635,6 +2661,10 @@ async function readJsonResponse(response, label) {
           type: 'button', style: S.button, disabled: editorBusy,
           onClick: openPageEditor,
         }, editorBusy ? '打开中…' : '页级编辑'),
+        h('button', {
+          type: 'button', style: S.button, disabled: layoutBusy,
+          onClick: runLayoutCheck,
+        }, layoutBusy ? '体检中…' : '版面体检'),
         props.blocking
           ? h('button', {
             type: 'button', style: S.button,
@@ -2666,6 +2696,12 @@ async function readJsonResponse(response, label) {
           disabled: props.busy,
           onClick: props.onRecheck,
         }, '再补一次') : null),
+      layoutNote ? h('div', {
+        style: {
+          fontSize: 12, lineHeight: 1.55, whiteSpace: 'pre-wrap',
+          color: layoutNote.includes('⚠') ? 'var(--dsw-alias-label-danger, #c0392b)' : 'var(--dsw-alias-label-secondary)',
+        },
+      }, layoutNote) : null,
       h('div', { style: { fontSize: 11.5, color: 'var(--dsw-alias-label-tertiary)' } },
         '可存 = 复制到桌面；保存到草稿 = 存进「我的草稿」并保留当前进程；删除并返回 = 不落盘、删掉这次的成品文件。'),
       props.note ? h('div', {
