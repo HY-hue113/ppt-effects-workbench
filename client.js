@@ -6610,6 +6610,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           .ppt-workbench[data-view="new"] div:has(> div > .w-help-mark) { display: none !important; }
           .ppt-workbench[data-view="help"] div:has(> div > .w-new-mark) { display: none !important; }
           .ppt-workbench .w-hide { display: none !important; }
+          .ppt-workbench[data-view="new"] .w-help-card { display: none !important; }
           .ppt-workbench[data-step="1"] div:has(> div > .w-step2),
           .ppt-workbench[data-step="1"] div:has(> div > .w-step3) { display: none !important; }
           .ppt-workbench[data-step="2"] div:has(> div > .w-step1),
@@ -6917,15 +6918,34 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         h('div', { style: S.card },
           h('div', { style: S.cardHead },
             h('span', { style: S.cardTitle, className: 'w-new-mark w-step1' }, '1. 选择模式'),
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
-              h('span', { style: S.cardNote }, MODE_HINTS[mode]),
-              h('button', {
-                type: 'button', style: S.button,
-                onClick: () => { setNavActive('drafts'); setView('drafts') },
-              }, '我的草稿'),
-            ),
+            h('span', { style: S.cardNote }, '选完直接进第 2 步；写正文前仍会先问四要素'),
           ),
-          h(Segmented, { label: '模式', options: MODES, value: mode, onChange: (value) => { setMode(value); setStep(2) } }),
+          h('div', { style: { display: 'flex', flexDirection: 'column', gap: 10, padding: '6px 0 6px' } },
+            MODES.map(([value, label]) => h('button', {
+              key: value,
+              type: 'button',
+              'aria-pressed': mode === value,
+              onClick: () => { setMode(value); setStep(2) },
+              style: {
+                display: 'flex', alignItems: 'center', gap: 18, width: '100%',
+                padding: '30px 24px', borderRadius: 12, cursor: 'pointer',
+                textAlign: 'left', fontFamily: 'inherit', color: 'inherit',
+                border: mode === value
+                  ? '1px solid var(--dsw-alias-label-primary)'
+                  : '1px solid var(--dsw-alias-border-l2)',
+                background: mode === value ? 'var(--dsw-alias-interactive-bg-hover)' : 'transparent',
+              },
+            },
+            h('span', { style: { fontSize: 17, fontWeight: 700, minWidth: 104, flex: '0 0 auto' } }, label),
+            h('span', {
+              style: {
+                flex: 1, minWidth: 0, fontSize: 13, lineHeight: '20px',
+                color: 'var(--dsw-alias-label-secondary)',
+              },
+            }, MODE_HINTS[value]),
+            h('span', { style: { fontSize: 20, opacity: 0.45, flex: '0 0 auto' } }, '›'),
+            )),
+          ),
         ),
         mode === 'motion' ? h('div', { style: S.card },
           h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark w-step2' }, '2. 选效果')),
@@ -8313,7 +8333,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           )),
         ),
         ) : null,
-        h('div', { style: S.card },
+        h('div', { style: S.card, className: 'w-help-card' },
           h('button', {
             type: 'button',
             style: S.groupButton,
@@ -8394,7 +8414,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             ),
           ) : null,
         ),
-        h('div', { style: S.card },
+        h('div', { style: S.card, className: 'w-help-card' },
           h('div', { style: S.cardHead }, h('span', { style: S.cardTitle }, '固定顺序')),
           STEPS.map(([no, name, text]) => h('div', { key: no, style: S.stepRow },
             h('span', { style: S.stepNo }, no),

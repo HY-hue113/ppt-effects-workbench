@@ -179,6 +179,14 @@ check(source.includes("view === 'gallery' ? h(PreviewGallery, {"), '主区渲染
 check(source.includes("view === 'results' ? h(ResultsPage, {"), '主区渲染成品整页')
 check(source.includes("view === 'drafts' ? h(DraftsModal, {"), '主区渲染草稿整页')
 
+// 第 1 步：三个长条选模式、不再放「我的草稿」按钮；设置 / 固定顺序搬到帮助
+check(source.includes("MODES.map(([value, label]) => h('button'"), '第 1 步用三个长条选模式')
+const modeCardAt = source.indexOf("className: 'w-new-mark w-step1' }, '1. 选择模式'")
+const modeCard = source.slice(modeCardAt, modeCardAt + 1400)
+check(modeCardAt > 0 && !modeCard.includes('我的草稿'), '模式卡不再有「我的草稿」按钮')
+check(source.includes("className: 'w-help-card'") && source.includes('[data-view="new"] .w-help-card'),
+  '工作台设置 / 固定顺序标成帮助卡并在新建视图隐藏')
+
 // 步骤收口不能再写不存在的 .cardHead 类（2026-12-12 实测：选择器匹配不到，第 1 步会漏出「下一步建议」）
 check(!source.includes('> .cardHead >'), 'CSS 不再引用不存在的 .cardHead 类')
 check(source.includes('[data-step="1"] div:has(> div > .w-step2)'), '第 1 步按结构收口（> div > .w-step2）')
