@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -161,6 +162,15 @@ def main() -> int:
     if not deck.exists():
         print('文件不存在：%s' % deck, file=sys.stderr)
         return 2
+    # 效果库参考件只读：即便绕过工作台入口，也不允许把编辑副本写进库目录
+    try:
+        config = Path.home() / '.dsh' / 'ppt-effects-workbench.json'
+        library = json.loads(config.read_text(encoding='utf-8')).get('libraryRoot') if config.exists() else ''
+        if library and str(deck.resolve()).lower().startswith(str(Path(library).resolve()).lower() + os.sep):
+            print('效果库参考件只读，不能在这里编辑：%s' % deck, file=sys.stderr)
+            return 2
+    except Exception:  # noqa: BLE001
+        pass
     Handler.deck = str(deck)
     Handler.tmp = tempfile.mkdtemp(prefix='page-editor-')
 
