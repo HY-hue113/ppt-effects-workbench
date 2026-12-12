@@ -83,19 +83,29 @@ def find_shape(slide, name):
 
 
 def set_text_keep_format(shape, text):
-    """替换文字但保留第一个 run 的字体/字号/颜色与段落属性。"""
+    """替换文字，保留段落与首个 run 的格式；支持多行（\\n 分段）。"""
+    from copy import deepcopy
+
     frame = shape.text_frame
     first = frame.paragraphs[0]
-    runs = list(first.runs)
-    if runs:
-        runs[0].text = text
-        for run in runs[1:]:
-            run._r.getparent().remove(run._r)
-    else:
-        first.add_run().text = text
-    # 多余段落删掉（多行按段落在外部拆成多次调用）
-    for paragraph in list(frame.paragraphs)[1:]:
+    p_pr = deepcopy(first._p.pPr) if first._p.pPr is not None else None
+    r_pr = None
+    if first.runs:
+        run_el = first.runs[0]._r
+        if run_el.rPr is not None:
+            r_pr = deepcopy(run_el.rPr)
+
+    for paragraph in list(frame.paragraphs):
         paragraph._p.getparent().remove(paragraph._p)
+
+    for line in str(text).split('\n'):
+        paragraph = frame.add_paragraph()
+        if p_pr is not None:
+            paragraph._p.insert(0, deepcopy(p_pr))
+        run = paragraph.add_run()
+        run.text = line
+        if r_pr is not None:
+            run._r.insert(0, deepcopy(r_pr))
 
 
 def apply(pptx, ops, out):
@@ -116,16 +126,35 @@ def apply(pptx, ops, out):
         page = int(op['page'])
         if not 1 <= page <= len(prs.slides):
             raise SystemExit('页号越界：%s' % page)
-        image = Path(op['path'])
-        if not image.exists():
-            raise SystemExit('图片不存在：%s' % image)
+        image = None
+        if op.get('data'):
+            import base64
+            import tempfile
+            payload = str(op['data'])
+            if ',' in payload:
+                payload = payload.split(',', 1)[1]
+            suffix = '.png'
+            if op.get('name'):
+                suffix = Path(str(op['name'])).suffix or suffix
+            handle = tempfile.NamedTemporaryFile(delete=False, suffix=suffix)
+            handle.write(base64.b64decode(payload))
+            handle.close()
+            image = Path(handle.name)
+        else:
+            image = Path(op['path'])
+        if image is None or not image.exists():
+            raise SystemExit('图片不存在：%s' % op.get('path', '(data)'))
         shape = find_shape(prs.slides[page - 1], op['shape'])
         if shape.shape_type != 13:
             raise SystemExit('第 %d 页 %s 不是图片' % (page, op['shape']))
         # 只换 blip 关系，保留形状 id/几何/动画绑定
         slide = prs.slides[page - 1]
         _, r_id = slide.part.get_or_add_image_part(str(image))
-        shape._element.blipFill.blip.embed = r_id
+        blip = shape._element.blipFill.blip
+        if hasattr(blip, "rEmbed"):
+            blip.rEmbed = r_id
+        else:
+            blip.embed = r_id
         changed += 1
     if changed == 0:
         raise SystemExit('没有要应用的修改')

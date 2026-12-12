@@ -152,7 +152,8 @@
   “明显装不下”的文本框（自动适配的框会跳过）；FAIL 先看是不是该换字号/换版式，不作为硬门禁。
 - **页级编辑台（2026-12-12，MVP）**：`python tools/page_editor_server.py --pptx <成品.pptx>`，浏览器里按页改文字/换图，
   保存为 `<名称>.edited.pptx`（走 safe_export，回执 + 备份），原稿不动。
-  只改内容层，保留动画/版式；改文字会保留第一个 run 的字号/字体，换图只替换 blip 关系、保留形状 id。
+  文字支持多段（保留段落与首个 run 的字号/字体）；图片用文件选择或拖拽（前端转 data URL，服务端落临时文件）。
+  保存后自动跑残留/溢出检查并回显「残留 HIGH / 溢出 FAIL」计数；「撤销未保存修改」重新读取原稿。
   动效预览：点「在 PowerPoint 中放映本页」；没有 pywin32 时会打开 PowerPoint，需按 Shift+F5 从当前页放映。
 - **素材预检（2026-11-21）**：清单里的 `preflight` 段有 `missing_material` 就停止；有 `aspect_crop` / `no_image`
   必须先报用户并说明裁掉多少，确认后再生成。

@@ -41,6 +41,9 @@ section{overflow:auto;background:#fff;border-radius:10px;padding:16px}
 .row{margin:10px 0;padding:10px;border:1px solid #e3e8f0;border-radius:8px}
 .row label{display:block;font-size:12px;color:#667;margin-bottom:4px}
 .row input[type=text]{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid #cfd8e6;border-radius:6px}
+.row textarea{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid #cfd8e6;border-radius:6px;font:inherit;min-height:56px;resize:vertical}
+.row .thumb{max-height:72px;border-radius:6px;border:1px solid #dbe3ee;margin-top:6px;display:none}
+.row.drag{outline:2px dashed #1d5fa7;background:#f2f7ff}
 .row .meta{font-size:11px;color:#889;margin-top:3px}
 .pic{display:flex;gap:8px;align-items:center}
 .pic input{flex:1}
@@ -56,6 +59,7 @@ button.ghost{background:#fff;border:1px solid #cfd8e6;border-radius:7px;padding:
 <section>
   <div class="bar">
     <button class="primary" id="save">保存为新文件</button>
+    <button class="ghost" id="undo">撤销未保存修改</button>
     <button class="ghost" id="show">在 PowerPoint 中放映本页</button>
     <span id="msg"></span>
   </div>
@@ -91,14 +95,25 @@ function showPage(n) {
     label.textContent = (s.kind === 'text' ? '文字' : '图片') + ' · ' + s.shape + (s.fontPt ? ` · ${s.fontPt}pt` : '');
     row.appendChild(label);
     if (s.kind === 'text') {
-      const input = document.createElement('input'); input.type = 'text'; input.value = s.text.replace(/\n/g, ' ');
+      const input = document.createElement('textarea'); input.value = s.text;
       input.dataset.page = n; input.dataset.shape = s.shape; input.dataset.kind = 'text';
       row.appendChild(input);
     } else {
       const wrap = document.createElement('div'); wrap.className = 'pic';
-      const input = document.createElement('input'); input.type = 'text'; input.placeholder = '新图片的绝对路径（留空不改）';
-      input.dataset.page = n; input.dataset.shape = s.shape; input.dataset.kind = 'image';
-      wrap.appendChild(input); row.appendChild(wrap);
+      const file = document.createElement('input'); file.type = 'file'; file.accept = 'image/*';
+      file.dataset.page = n; file.dataset.shape = s.shape; file.dataset.kind = 'image';
+      const thumb = document.createElement('img'); thumb.className = 'thumb';
+      const accept = (f) => {
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => { file.dataset.data = reader.result; file.dataset.name = f.name; thumb.src = reader.result; thumb.style.display = 'block'; };
+        reader.readAsDataURL(f);
+      };
+      file.onchange = () => accept(file.files[0]);
+      row.ondragover = (event) => { event.preventDefault(); row.classList.add('drag'); };
+      row.ondragleave = () => row.classList.remove('drag');
+      row.ondrop = (event) => { event.preventDefault(); row.classList.remove('drag'); accept(event.dataTransfer.files[0]); };
+      wrap.appendChild(file); row.appendChild(wrap); row.appendChild(thumb);
     }
     const meta = document.createElement('div'); meta.className = 'meta';
     meta.textContent = `框位置 ${s.boxPt.slice(0,2).join(',')} · 尺寸 ${s.boxPt.slice(2).join('×')}pt`;
@@ -108,20 +123,30 @@ function showPage(n) {
 }
 $('save').onclick = async () => {
   const text = [], images = [];
-  document.querySelectorAll('#editor input[data-kind=text]').forEach((el) => {
+  document.querySelectorAll('#editor textarea[data-kind=text]').forEach((el) => {
     const p = data.pages.find((x) => x.page === Number(el.dataset.page));
-    const origin = p.shapes.find((s) => s.name === el.dataset.shape) || p.shapes.find((s) => s.shape === el.dataset.shape);
-    if (origin && el.value !== origin.text.replace(/\n/g, ' ')) text.push({page: Number(el.dataset.page), shape: el.dataset.shape, text: el.value});
+    const origin = p.shapes.find((s) => s.shape === el.dataset.shape);
+    if (origin && el.value !== origin.text) text.push({page: Number(el.dataset.page), shape: el.dataset.shape, text: el.value});
   });
   document.querySelectorAll('#editor input[data-kind=image]').forEach((el) => {
-    if (el.value.trim()) images.push({page: Number(el.dataset.page), shape: el.dataset.shape, path: el.value.trim()});
+    if (el.dataset.data) images.push({page: Number(el.dataset.page), shape: el.dataset.shape, data: el.dataset.data, name: el.dataset.name});
   });
   $('msg').textContent = '保存中…';
   const res = await fetch('/api/apply', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({text, images})});
   const out = await res.json();
-  $('msg').textContent = out.ok ? ('已保存：' + out.file) : ('失败：' + out.error);
-  if (out.ok) { await load(); showPage(page); }
+  if (out.ok) {
+    const c = out.checks || {};
+    const notes = [
+      c.residue ? `残留 HIGH ${c.residue.high || 0}` : '',
+      c.fit ? `溢出 FAIL ${c.fit.fail || 0}` : '',
+    ].filter(Boolean).join(' / ');
+    $('msg').textContent = '已保存：' + out.file + (notes ? `（${notes}）` : '');
+    await load(); showPage(page);
+  } else {
+    $('msg').textContent = '失败：' + out.error;
+  }
 };
+$('undo').onclick = async () => { await load(); showPage(page); $('msg').textContent = '已撤销未保存修改'; };
 $('show').onclick = async () => {
   $('msg').textContent = '正在打开 PowerPoint…';
   const res = await fetch('/api/show?page=' + page);
@@ -193,11 +218,29 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with self.lock:
                 result = apply(str(self.deck), ops, str(out))
+            result['checks'] = self.run_checks(str(out))
             self.send_json({'ok': True, **result})
         except SystemExit as error:
             self.send_json({'ok': False, 'error': str(error)}, 400)
         except Exception as error:  # noqa: BLE001
             self.send_json({'ok': False, 'error': str(error)}, 500)
+
+    @staticmethod
+    def run_checks(pptx):
+        checks = {}
+        for name, script in (('residue', 'check_copy_residue.py'), ('fit', 'check_text_fit.py')):
+            try:
+                proc = subprocess.run([sys.executable, str(HERE / script), pptx, '--json'],
+                                      capture_output=True, timeout=120)
+                payload = json.loads(proc.stdout.decode('utf-8', 'replace') or '{}')
+            except Exception as error:  # noqa: BLE001
+                checks[name] = {'error': str(error)}
+                continue
+            if name == 'residue':
+                checks[name] = {'high': len(payload.get('high', [])), 'medium': len(payload.get('medium', []))}
+            else:
+                checks[name] = {'fail': len(payload.get('fail', [])), 'warn': len(payload.get('warn', []))}
+        return checks
 
 
 def show_slideshow(path, page):
