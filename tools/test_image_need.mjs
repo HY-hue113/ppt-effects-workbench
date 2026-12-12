@@ -21,13 +21,13 @@ const find = (name) => {
 }
 
 // 直接抽 client.js 里的真实现
-const allLines = text.split('\r\n')
+const allLines = text.split(/\r?\n/)
 const fnStartLine = allLines.findIndex((line) => line.includes('const pageImages = (row) => {'))
 if (fnStartLine < 0) throw new Error('找不到 pageImages')
 let fnEndLine = fnStartLine
 while (fnEndLine < allLines.length && allLines[fnEndLine] !== '    }') fnEndLine += 1
-const fnSrc = allLines.slice(fnStartLine, fnEndLine + 1).join('\r\n')
-const pageImages = new Function(fnSrc + '\r\nreturn pageImages')()
+const fnSrc = allLines.slice(fnStartLine, fnEndLine + 1).join('\n')
+const pageImages = new Function(fnSrc + '\nreturn pageImages')()
 const need = (queue) => queue.reduce((sum, row) => sum + pageImages(row), 0)
 
 const wheel = find('内容-图片轮播')

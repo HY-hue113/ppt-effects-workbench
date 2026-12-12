@@ -209,6 +209,20 @@ check(source.includes('minHeight: 250') && source.includes('height: 120, borderR
 check(source.includes('<PalettePicker') || source.includes('h(PalettePicker, { value: palette, onChange: setPalette, big: true })'),
   '配色选择器用大色块模式')
 check(source.includes("'data-mode': mode"), '根节点带 data-mode')
+
+// P3：自由创作第 3 步改成「打开编辑器」，旧队列留一份 legacy 回退
+check(source.includes("key: 'editor'") && source.includes("'3. 打开编辑器'"), '自由创作第 3 步是打开编辑器')
+check(source.includes('const LEGACY_FREE_STEPS') && source.includes("freeLegacy ? h('div', { id: 'stage-free-pages'"),
+  '旧队列 / 素材卡收进 legacy 回退')
+check(source.includes("className: 'w-new-mark w-k-editor'"), '编辑器卡标了 w-k-editor')
+check(source.includes("'/ppt-workbench/compose-open?run='"), '客户端调 compose-open 起编辑器')
+check(source.includes("'/ppt-workbench/compose?run='"), '客户端读 compose 状态')
+check(source.includes('组合稿：') && source.includes('只按效果重建动效'),
+  '提示词带「组合稿 + 只补动效」约束')
+const hostSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'lib', 'index.js'), 'utf8')
+check(hostSrc.includes("path: '/ppt-workbench/compose-open'") && hostSrc.includes("path: '/ppt-workbench/compose'"),
+  '宿主有 compose-open / compose 路由')
+check(hostSrc.includes('--compose') && hostSrc.includes('composeServers'), '宿主按 run 复用编辑器实例')
 // 导航按钮在下面（内容之后），不在顶部
 check(source.includes('最后一步：确认后点上面的「开始制作（工作台）」'), '页脚有上一步 / 下一步（最后一步给发起提示）')
 check(source.includes("'下一步：' + stepPlan[stepIndex].title"), '页脚提示下一步做什么')

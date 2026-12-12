@@ -140,11 +140,19 @@ async function readJsonResponse(response, label) {
       free: [
         { key: 'mode', title: '选模式', hint: '动效 / 学术 / 自由创作' },
         { key: 'path', title: '选路径', hint: '修改：加减页 / 换素材；创制：从零搭' },
-        { key: 'queue', title: '排页序', hint: '原稿页、素材页按顺序排好' },
-        { key: 'assets', title: '图片与文案', hint: '整册换图、文案要求' },
+        { key: 'editor', title: '打开编辑器', hint: '排页序、改文案、换图、换色' },
         { key: 'confirm', title: '确认发起', hint: '看一眼摘要，再发起会话' },
       ],
     }
+
+    // 回退：编辑器起不来时用旧版队列流程（排页序 → 图片与文案 → 确认）
+    const LEGACY_FREE_STEPS = [
+      { key: 'mode', title: '选模式', hint: '动效 / 学术 / 自由创作' },
+      { key: 'path', title: '选路径', hint: '修改：加减页 / 换素材；创制：从零搭' },
+      { key: 'queue', title: '排页序', hint: '原稿页、素材页按顺序排好' },
+      { key: 'assets', title: '图片与文案', hint: '整册换图、文案要求' },
+      { key: 'confirm', title: '确认发起', hint: '看一眼摘要，再发起会话' },
+    ]
 
     const PALETTES = [
       ['学术蓝', '183A6A', '8B9CB4', '主推 · 答辩 / 申报书'],
@@ -3337,6 +3345,13 @@ async function readJsonResponse(response, label) {
     const [trayDrag, setTrayDrag] = React.useState(-1)
     const [matPickerOpen, setMatPickerOpen] = React.useState(false)
     const [freeToolsOpen, setFreeToolsOpen] = React.useState(false)
+    const [freeLegacy, setFreeLegacy] = React.useState(false)
+    const [composeRun, setComposeRun] = React.useState(() => {
+      try { return window.localStorage.getItem('ppt-workbench-compose-run') || '' } catch (_error) { return '' }
+    })
+    const [compose, setCompose] = React.useState(null)
+    const [composeBusy, setComposeBusy] = React.useState(false)
+    const [composeNote, setComposeNote] = React.useState('')
     const [specOpen, setSpecOpen] = React.useState(false)
     const [refillOpen, setRefillOpen] = React.useState(false)
     const [origPath, setOrigPath] = React.useState(() => String(freeRestore.origPath || ''))
@@ -3975,16 +3990,19 @@ async function readJsonResponse(response, label) {
         }
         : S.section
       // 每个模式的步骤不同：按 data-mode + data-step 隐藏当前步不用的卡片（.w-k-<key>）
-      const stepPlan = MODE_STEPS[mode] || MODE_STEPS.motion
+      const stepPlan = mode === 'free' && freeLegacy
+        ? LEGACY_FREE_STEPS
+        : (MODE_STEPS[mode] || MODE_STEPS.motion)
       const stepIndex = Math.min(Math.max(step, 1), stepPlan.length)
-      const stepGateCss = Object.entries(MODE_STEPS).flatMap(([modeName, plan]) => (
-        plan.map((entry, index) => {
+      const stepGateCss = Object.entries(MODE_STEPS).flatMap(([modeName, basePlan]) => {
+        const plan = modeName === 'free' && freeLegacy ? LEGACY_FREE_STEPS : basePlan
+        return plan.map((entry, index) => {
           const hidden = plan
             .filter((item, itemIndex) => itemIndex !== index && item.key !== entry.key)
             .map((item) => `.ppt-workbench[data-mode="${modeName}"][data-step="${index + 1}"] div:has(> div > .w-k-${item.key})`)
           return hidden.length ? hidden.join(',\n          ') + ' { display: none !important; }' : ''
         })
-      )).filter(Boolean).join('\n          ')
+      }).filter(Boolean).join('\n          ')
 
       // 第 4 步：把图片栏 / 文本栏（含校验后的调整）写进提示词
       const pushOrigLines = (lines) => {
@@ -4067,6 +4085,58 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         if (text) lines.push('文本文件：' + text + '（docx/txt/md 先按页拆分并把每页字数和开头给我确认；pdf 先读要点再确认，不要整份塞进一页）')
       }
 
+      const refreshCompose = async (runArg) => {
+        const run = runArg || composeRun
+        if (!run) { setCompose(null); return null }
+        try {
+          const response = await fetch('/ppt-workbench/compose?run=' + encodeURIComponent(run))
+          const data = await response.json()
+          if (data && data.ok && data.compose) { setCompose(data.compose); return data.compose }
+          setCompose(null)
+          return null
+        } catch (error) {
+          setComposeNote('读不到组合稿：' + (error && error.message ? error.message : String(error)))
+          return null
+        }
+      }
+      const openComposeEditor = async () => {
+        if (composeBusy) return
+        setComposeBusy(true)
+        setComposeNote('正在启动编辑器…')
+        try {
+          let run = composeRun
+          if (!run) {
+            const now = new Date()
+            const pad = (n) => String(n).padStart(2, '0')
+            run = 'c' + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '-'
+              + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds())
+              + '-' + Math.random().toString(16).slice(2, 6)
+            setComposeRun(run)
+            try { window.localStorage.setItem('ppt-workbench-compose-run', run) } catch (_error) { /* ignore */ }
+          }
+          const source = String(origPath || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean)[0] || ''
+          const query = '/ppt-workbench/compose-open?run=' + encodeURIComponent(run)
+            + '&mode=' + encodeURIComponent(freePath)
+            + (source ? '&source=' + encodeURIComponent(source) : '')
+          const response = await fetch(query)
+          const data = await response.json()
+          if (data && data.ok && data.url) {
+            window.open(data.url, '_blank', 'noopener')
+            setComposeNote('编辑器已打开；排好后点「提交组合稿」，再回来点「刷新状态」。')
+            setTimeout(() => { refreshCompose(run) }, 5000)
+          } else {
+            setComposeNote('打不开编辑器：' + ((data && data.error) || '未知错误'))
+          }
+        } catch (error) {
+          setComposeNote('打不开编辑器：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setComposeBusy(false)
+        }
+      }
+      React.useEffect(() => {
+        if (view === 'new' && mode === 'free' && !freeLegacy) refreshCompose()
+      }, [view, mode, freeLegacy])
+
       const prompt = (() => {
         const lines = ['ppt启动', '']
         if (mode === 'motion') {
@@ -4083,6 +4153,14 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           lines.push('校徽：' + (logo.trim() || '（未提供，按占位处理并告诉我）'))
           lines.push('学校名称：' + (school.trim() || '（未提供，按占位处理）'))
           if (layout === '学术导航0') lines.push('跨分区提示：动效模式有同骨架的「效果17」，请一并提示。')
+        } else if (mode === 'free' && compose && compose.deck) {
+          lines.push('模式：自由创作模式')
+          lines.push('路径：' + (compose.mode || freePath))
+          lines.push('组合稿：' + compose.deck + '（用户已在页级编辑器排好：页序、文案、图片、配色都已定）')
+          lines.push('硬性约束：不要重排页序、不要改文案、不要换图；只按效果重建动效，并做接缝 / 排版检查；成品先给预览，等我确认再落盘。')
+          if (compose.effect) lines.push('效果编号：' + compose.effect)
+          if (compose.palette) lines.push('配色：' + compose.palette + '（已应用，不要再改）')
+          if (Array.isArray(compose.pages) && compose.pages.length) lines.push('页数：' + compose.pages.length)
         } else if (freePath === '创制') {
           lines.push('模式：自由创作模式')
           lines.push('路径：创制')
@@ -7084,7 +7162,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
               )),
             ),
           ),
-          h('div', { id: 'stage-free-pages', style: S.card },
+          freeLegacy ? h('div', { id: 'stage-free-pages', style: S.card },
             h('div', { style: S.cardHead, 'data-tour': 'page-queue-head' },
               h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-queue' }, '3. 排页序'),
               h('span', { style: S.cardNote }, '卡片从左到右就是成品页序'),
@@ -7314,7 +7392,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
               ) : null,
             ),
             ) : null,
-          ),
+          ) : null,
           specOpen ? h(PageSpecDialog, { pageQueue, latestFile, onClose: () => setSpecOpen(false) }) : null,
         matPickerOpen ? h(MaterialPicker, {
             index: FREE_ASSET_INDEX,
@@ -7361,7 +7439,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             onCancel: () => setTextGate(null),
           }) : null,
         ) : null,
-        mode === 'free' ? h('div', { id: 'stage-free-material', style: S.card },
+        mode === 'free' && freeLegacy ? h('div', { id: 'stage-free-material', style: S.card },
           h('div', { style: S.cardHead, 'data-tour': 'material-card-head' },
             h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-assets' }, '4. 图片与文案'),
             h('span', { style: S.cardNote }, '整册换图、文案与补充要求'),
@@ -7458,6 +7536,45 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             onChange: (event) => setExtra(event.target.value),
           }),
         ) : null,
+        mode === 'free' && !freeLegacy ? h('div', { style: S.card },
+          h('div', { style: S.cardHead },
+            h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-editor' }, '3. 打开编辑器'),
+            h('span', { style: S.cardNote }, '排页序、改文案、换图、换色都在编辑器里做'),
+          ),
+          freePath === '修改' ? h('div', null,
+            h('div', { style: { ...S.fieldLabel, fontSize: 14 } }, '要修改的原稿'),
+            h(PathInput, {
+              value: origPath,
+              onChange: setOrigPath,
+              accept: '.pptx',
+              placeholder: '原稿 pptx 的绝对路径（点「插入文件」选，或拖进来）',
+            }),
+          ) : null,
+          h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' } },
+            h('button', {
+              type: 'button', style: { ...S.primary, height: 44, padding: '0 22px', fontSize: 14 },
+              disabled: composeBusy,
+              onClick: openComposeEditor,
+            }, composeBusy ? '启动中…' : '打开编辑器'),
+            h('button', {
+              type: 'button', style: { ...S.button, height: 44 },
+              onClick: () => refreshCompose(),
+            }, '刷新状态'),
+            h('button', {
+              type: 'button', style: { ...S.button, height: 44, fontSize: 12 },
+              onClick: () => { setFreeLegacy(true); setComposeNote('已切回旧版队列流程') },
+            }, '打不开？用旧版队列'),
+          ),
+          composeNote ? h('p', { style: S.hint }, composeNote) : null,
+          compose ? h('div', { style: { ...S.chips, marginTop: 8 } },
+            h('span', { style: S.chip }, '组合稿 ' + (compose.pages ? compose.pages.length : 0) + ' 页'),
+            h('span', { style: S.chip }, compose.mode || freePath),
+            compose.palette ? h('span', { style: S.chip }, '配色 ' + compose.palette) : null,
+            compose.effect ? h('span', { style: S.chip }, '效果 ' + compose.effect) : null,
+            h('span', { style: S.chip }, compose.submittedAt ? '已提交' : '还没提交'),
+          ) : h('p', { style: S.hint }, '还没建组合稿：点「打开编辑器」，排好后点编辑器里的「提交组合稿」。'),
+          composeRun ? h('p', { style: S.hint }, '组合稿编号：' + composeRun) : null,
+        ) : null,
         h('div', { id: 'stage-run', style: S.card },
           h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark w-k-confirm' }, '确认发起') ),
           h('div', { style: { ...S.chips, padding: '4px 0 10px' } },
@@ -7466,7 +7583,13 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
                 ? ['动效模式', '效果 ' + (effect || '未选'), count ? '图片 ' + count : '图片未填（11–14 才必填）']
                 : mode === 'academic'
                   ? ['学术模式', '配色 ' + (palette || '未选'), '版式 ' + (layout || '未选'), school ? '校名 ' + school : '校名未填（可选）']
-                  : ['自由创作 · ' + freePath, '页序 ' + pageQueue.length + ' 页', '图片 ' + imageLines.length + ' 张']
+                  : (compose && compose.deck
+                    ? ['自由创作 · ' + (compose.mode || freePath),
+                      '组合稿 ' + (compose.pages ? compose.pages.length : 0) + ' 页',
+                      compose.palette ? '配色 ' + compose.palette : '配色未定',
+                      compose.effect ? '效果 ' + compose.effect : '效果未定',
+                      compose.submittedAt ? '已提交' : '还没提交']
+                    : ['自由创作 · ' + freePath, '页序 ' + pageQueue.length + ' 页', '图片 ' + imageLines.length + ' 张'])
               return summary.map((line) => h('span', { key: line, style: S.chip }, line))
             })(),
           ),
