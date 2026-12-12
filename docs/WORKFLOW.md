@@ -150,6 +150,9 @@
   这条只查文案，不替代上面两条结构检查。
 - **文本溢出估算（2026-12-12，advisory）**：`python tools/check_text_fit.py <成品.pptx>` 按框宽高与字号估算
   “明显装不下”的文本框（自动适配的框会跳过）；FAIL 先看是不是该换字号/换版式，不作为硬门禁。
+- **排版/图层透视（2026-12-12，只读）**：`python tools/layout_inspect.py <成品.pptx> --out <目录> [--pages 1,3]`
+  输出每页 `pNN.inspect.png`（包围盒 + 图层序号 + 类型图例）与 `layout-report.json`
+  （形状列表、重叠对、文字被更高层形状覆盖的告警）；用于排查“图压字 / 装饰盖内容 / 图层顺序”。
 - **页级编辑台（2026-12-12，MVP）**：`python tools/page_editor_server.py --pptx <成品.pptx>`，浏览器里按页改文字/换图，
   保存为 `<名称>.edited.pptx`（走 safe_export，回执 + 备份），原稿不动。
   文字支持多段（保留段落与首个 run 的字号/字体）；图片用文件选择或拖拽（前端转 data URL，服务端落临时文件）。
