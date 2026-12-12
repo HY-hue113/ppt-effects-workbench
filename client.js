@@ -4118,8 +4118,15 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           const query = '/ppt-workbench/compose-open?run=' + encodeURIComponent(run)
             + '&mode=' + encodeURIComponent(freePath)
             + (source ? '&source=' + encodeURIComponent(source) : '')
-          const response = await fetch(query)
-          const data = await response.json()
+          const controller = new AbortController()
+          const timer = setTimeout(() => controller.abort(), 20000)
+          let data = null
+          try {
+            const response = await fetch(query, { signal: controller.signal })
+            data = await response.json()
+          } finally {
+            clearTimeout(timer)
+          }
           if (data && data.ok && data.url) {
             window.open(data.url, '_blank', 'noopener')
             setComposeNote('编辑器已打开；排好后点「提交组合稿」，再回来点「刷新状态」。')
