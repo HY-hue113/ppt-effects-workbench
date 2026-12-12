@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 
 <#
 
@@ -26,6 +26,8 @@ param(
 
   [string]$LibraryZip = "",
   [string]$PreviewsZip = "",
+  [switch]$SkipPreviews,
+  [switch]$AllowMissingSkill,
 
   [string]$Workspace = "$env:USERPROFILE\Documents\deepseek-harness\default-workspace",
 
@@ -77,9 +79,8 @@ if (-not $PreviewsZip) {
 
 }
 
-if (-not $PreviewsZip) {
-  Write-Host "[WARN] 没找到预览包 ppt-effects-previews-*.zip：效果卡片能看，但点开大图 / 播放动效会空白。" -ForegroundColor Yellow
-  Write-Host "       装完可补跑：Expand-Archive <previews.zip> -DestinationPath `"$Workspace`" -Force" -ForegroundColor Yellow
+if (-not $PreviewsZip -and -not $SkipPreviews) {
+  throw "找不到预览包 ppt-effects-previews-*.zip。没有它：效果卡能看，但点开大图 / 播放动效会空白。确实不装请加 -SkipPreviews。"
 }
 
 if (-not (Test-Path $PluginZip)) { throw "找不到插件包：$PluginZip" }
@@ -91,6 +92,12 @@ if (-not (Test-Path $LibraryZip)) { throw "找不到效果库包：$LibraryZip" 
 Step "检查前置条件"
 
 if (-not (Test-Path "$env:USERPROFILE\.dsh")) { throw "没有找到 DSH（$env:USERPROFILE\.dsh），请先安装 DeepSeek Harness" }
+
+$skillDir = Join-Path $env:USERPROFILE ".dsh\skills\ppt-master"
+if (-not (Test-Path (Join-Path $skillDir "SKILL.md"))) {
+  if (-not $AllowMissingSkill) { throw "没有找到 ppt-master 技能（$skillDir）。工作台 13 个 pm_* 工具与生成路线都依赖它；请先安装 ppt-master，或确认只做浏览后加 -AllowMissingSkill。" }
+  Write-Host "[WARN] 未安装 ppt-master：只能浏览，不能出稿。" -ForegroundColor Yellow
+}
 
 $powerpnt = Get-ChildItem "C:\Program Files\Microsoft Office" -Recurse -Filter POWERPNT.EXE -ErrorAction SilentlyContinue | Select-Object -First 1
 

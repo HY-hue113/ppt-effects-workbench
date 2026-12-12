@@ -1,6 +1,6 @@
 {
   "name": "@local/ppt-effects-workbench",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
   "description": "PPT 效果库工作台：把 ppt-master 脚本层与 ppt-effects 库封装成工具",

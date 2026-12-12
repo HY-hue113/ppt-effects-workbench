@@ -112,7 +112,7 @@ await check('无重复 insert', () => {
 })
 
 await check('ppt-master 脚本', () => {
-  if (!fs.existsSync(path.join(skillDir, 'SKILL.md'))) return warn('ppt-master 脚本', '未安装 ppt-master（core 版可忽略）')
+  if (!fs.existsSync(path.join(skillDir, 'SKILL.md'))) return warn('ppt-master 脚本', '未安装 ppt-master：只能浏览/改版，13 个 pm_* 工具与生成路线不可用（core 版才可忽略）')
   const scriptsDir = path.join(skillDir, 'scripts')
   const missing = EXPECTED_SCRIPTS.filter((file) => !fs.existsSync(path.join(scriptsDir, file)))
   if (missing.length > 0) throw new Error(`缺少脚本 ${missing.join(', ')}`)

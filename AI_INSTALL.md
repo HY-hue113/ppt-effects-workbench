@@ -8,13 +8,14 @@
 - 已安装 **DeepSeek Harness（DSH）桌面版**
 - 已安装 **Microsoft PowerPoint 桌面版**（WPS 不行）
 - 有可用的 Python 3.10+（能 `python -c "import sys; print(sys.version)"`）
+- 已安装 **ppt-master 技能**（`%USERPROFILE%\.dsh\skills\ppt-master`；13 个 `pm_*` 工具与生成路线都依赖它，缺了只能浏览）
 - 用户同意插件执行本机 Python / PowerShell / PowerPoint COM
 
 任何一项不满足：**停止安装**，告诉用户缺什么，不要"先装上再说"。
 
 ## 1. 下载 Release 资产
 
-从 Releases 下载同一版本的两个文件：
+从 Releases 下载同一版本的三个文件：
 
 ```
 ppt-effects-workbench-<ver>.zip         必需（插件）
@@ -25,7 +26,7 @@ ppt-effects-previews-<ver>.zip          必需（预览图 + 动效视频；不�
 
 > 预览包只影响“点开卡片之后”的大图与动效视频；效果卡上的缩略图是内嵌在插件里的，不装预览包也能看到卡片。
 
-校验（可选但推荐）：Release 里有 `release.json`，包含两个文件的 sha256。
+校验（可选但推荐）：Release 里有 `release.json`，包含各资产的 sha256。
 
 ## 2. 运行安装脚本
 
@@ -34,9 +35,11 @@ ppt-effects-previews-<ver>.zip          必需（预览图 + 动效视频；不�
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
   -PluginZip .\ppt-effects-workbench-<ver>.zip `
-  -LibraryZip .\ppt-effects-library-full-<ver>.zip
+  -LibraryZip .\ppt-effects-library-full-<ver>.zip `
   -PreviewsZip .\ppt-effects-previews-<ver>.zip
 ```
+
+只做浏览、不出稿：加 `-AllowMissingSkill`；确实不要预览包：加 `-SkipPreviews`（不推荐）。
 
 脚本会：
 

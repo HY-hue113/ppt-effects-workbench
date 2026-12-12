@@ -3,7 +3,7 @@
   release/ppt-effects-workbench-<ver>.zip   插件源码包（6MB 级）
   release/ppt-effects-library-core-<ver>.zip 效果库 core 包（materials + 元数据 + 工具，不含 references/备份）
 
-用法：python tools/make_release.py [--out release] [--version 0.1.0]
+用法：python tools/make_release.py [--out release] [--version 0.1.1]
 """
 import argparse
 import hashlib
@@ -95,7 +95,7 @@ def sha256(path: Path) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument('--out', default='release')
-    parser.add_argument('--version', default='0.1.0')
+    parser.add_argument('--version', default=json.loads((Path(__file__).resolve().parent.parent / 'package.json').read_text(encoding='utf-8'))['version'])
     parser.add_argument('--library', default=str(LIB))
     parser.add_argument('--workspace', default=r'C:/Users/Administrator/Documents/deepseek-harness/default-workspace')
     parser.add_argument('--with-full', action='store_true')
