@@ -6382,7 +6382,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             }
           }
         `),
-        page ? h('nav', {
+        page ? h('div', {
+          style: { position: 'sticky', top: 0, height: 0, zIndex: 20, alignSelf: 'flex-start' },
+        }, h('nav', {
           className: 'w-rail',
           'aria-label': '工作台导航',
           style: {
@@ -6400,7 +6402,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           },
         }, 'P'),
         [
-          ['new', '新建', '＋', () => { setNavActive('new'); window.scrollTo({ top: 0, behavior: 'smooth' }) }],
+          ['new', '新建', '＋', () => { setNavActive('new'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' }) }],
           ['gallery', '效果库', '▦', () => { setNavActive('gallery'); setGalleryView('motion') }],
           ['drafts', '我的草稿', '▤', () => { setNavActive('drafts'); setShowDrafts(true) }],
           ['result', '最近成品', '◷', () => { setNavActive('result'); if (latestFile) openFile(latestFile, true); else setOpenNote('还没有成品，先生成一册') }],
@@ -6415,7 +6417,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             color: navActive === key ? '#fff' : '#cfe0f6',
           },
         }, h('span', { style: { width: 18, textAlign: 'center', opacity: 0.95 } }, icon), h('span', null, label))),
-        ) : null,
+        )) : null,
         page ? h('div', {
           style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)', marginBottom: 4 },
         }, '工作台 › ' + (mode === 'motion' ? '动效' : mode === 'academic' ? '学术' : '自由创作')) : null,
