@@ -164,6 +164,7 @@ def main() -> int:
     parser.add_argument('--out', required=True)
     parser.add_argument('--pages', default='')
     parser.add_argument('--warn-only', action='store_true')
+    parser.add_argument('--no-render', action='store_true', help='复用 out 里已有的 pNN.png')
     args = parser.parse_args()
 
     path = Path(args.pptx)
