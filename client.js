@@ -2967,6 +2967,7 @@ async function readJsonResponse(response, label) {
       const page = props.page === true
       const [settings, setSettings] = React.useState(loadSettings)
       const [showSettings, setShowSettings] = React.useState(false)
+      const [navActive, setNavActive] = React.useState('new')
       const [settingsAdvanced, setSettingsAdvanced] = React.useState(false)
       const [advancedOpen, setAdvancedOpen] = React.useState(() => {
         try { return localStorage.getItem('ppt-workbench-advanced-open') === '1' } catch (_error) { return false }
@@ -3700,6 +3701,8 @@ async function readJsonResponse(response, label) {
           maxWidth: Number(settings.pageWidth) || 1200,
           fontSize: Number(settings.fontSize) || 14.5,
           lineHeight: Math.round((Number(settings.fontSize) || 14.5) * 1.6) + 'px',
+          position: 'relative',
+          paddingLeft: 176,
         }
         : S.section
 
@@ -6370,7 +6373,52 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
               grid-template-areas: "canvas" "left" "right" !important;
             }
           }
+          @media (max-width: 900px) {
+            .ppt-workbench .w-rail {
+              display: none !important;
+            }
+            .ppt-workbench {
+              padding-left: 0 !important;
+            }
+          }
         `),
+        page ? h('nav', {
+          className: 'w-rail',
+          'aria-label': '工作台导航',
+          style: {
+            position: 'absolute', left: 0, top: 0, width: 148,
+            height: 'calc(100vh - 96px)', minHeight: 360,
+            background: '#102c52', borderRadius: 14, padding: '12px 8px',
+            display: 'flex', flexDirection: 'column', gap: 4,
+            color: '#cfe0f6', fontSize: 13,
+          },
+        },
+        h('div', {
+          style: {
+            width: 34, height: 34, borderRadius: 9, background: '#1d5fa7', color: '#fff',
+            display: 'grid', placeItems: 'center', fontWeight: 700, margin: '0 0 10px 6px',
+          },
+        }, 'P'),
+        [
+          ['new', '新建', '＋', () => { setNavActive('new'); window.scrollTo({ top: 0, behavior: 'smooth' }) }],
+          ['gallery', '效果库', '▦', () => { setNavActive('gallery'); setGalleryView('motion') }],
+          ['drafts', '我的草稿', '▤', () => { setNavActive('drafts'); setShowDrafts(true) }],
+          ['result', '最近成品', '◷', () => { setNavActive('result'); if (latestFile) openFile(latestFile, true); else setOpenNote('还没有成品，先生成一册') }],
+          ['help', '帮助', '?', () => { setNavActive('help'); setTourStep(0); setTourOpen(true) }],
+        ].map(([key, label, icon, action]) => h('button', {
+          key, type: 'button', onClick: action,
+          style: {
+            display: 'flex', alignItems: 'center', gap: 9, width: '100%',
+            padding: '9px 10px', borderRadius: 9, border: 0, cursor: 'pointer',
+            fontFamily: 'inherit', fontSize: 13, textAlign: 'left',
+            background: navActive === key ? '#1d5fa7' : 'transparent',
+            color: navActive === key ? '#fff' : '#cfe0f6',
+          },
+        }, h('span', { style: { width: 18, textAlign: 'center', opacity: 0.95 } }, icon), h('span', null, label))),
+        ) : null,
+        page ? h('div', {
+          style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)', marginBottom: 4 },
+        }, '工作台 › ' + (mode === 'motion' ? '动效' : mode === 'academic' ? '学术' : '自由创作')) : null,
         h('h2', { style: S.title }, 'PPT 效果库工作台'),
         h('p', { style: S.sub }, '三模式启动器：选模式与素材，一键发起会话；写正文前仍会先问你四要素。'),
         h('div', { style: S.chips },
