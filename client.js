@@ -2565,9 +2565,11 @@ async function readJsonResponse(response, label) {
           if (data && data.ok) {
             const layout = data.layout || {}
             const structure = data.structure || {}
+            const visual = data.visual || {}
             setLayoutNote(
               '版面：blocker ' + (layout.blocker || 0) + ' / warn ' + (layout.warn || 0)
               + ' · 结构：blocker ' + (structure.blocker || 0) + ' / warn ' + (structure.warn || 0)
+              + ' · 视觉：blocker ' + (visual.blocker || 0) + ' / warn ' + (visual.warn || 0)
               + (data.blocker > 0 ? '　⚠ 有 blocker，建议先修再存' : '')
             )
           } else {
