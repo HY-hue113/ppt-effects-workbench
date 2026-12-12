@@ -438,6 +438,25 @@ def compose_setup(workspace, run_id, source, mode_name, effect=''):
                 state.update(json.loads(saved.read_text(encoding='utf-8')))
             except Exception:  # noqa: BLE001
                 pass
+        # 用户换了原稿：先把旧稿存快照，再按新原稿重建（否则会一直看到上一份）
+        wants = str(Path(source).resolve()) if source else ''
+        have = str(Path(state.get('source')).resolve()) if state.get('source') else ''
+        if wants and wants != have:
+            snaps = compose_dir / 'snapshots'
+            snaps.mkdir(exist_ok=True)
+            try:
+                shutil.copy2(deck, snaps / ('replaced-%s.pptx' % time.strftime('%H%M%S')))
+            except Exception:  # noqa: BLE001
+                pass
+            shutil.copy2(source, deck)
+            state = {'runId': run_id, 'mode': '修改', 'deck': str(deck), 'source': wants,
+                     'pages': [], 'pageCount': 0, 'palette': '', 'effect': effect or '',
+                     'notes': '按新原稿重建', 'updatedAt': time.strftime('%Y-%m-%dT%H:%M:%S%z')}
+            info = deck_info(str(deck)) if deck_info else {}
+            state['pageCount'] = info.get('pages', 0)
+            state['pages'] = info.get('slides', [])
+            (compose_dir / 'compose.json').write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding='utf-8')
+            return state
         if deck_info:
             info = deck_info(str(deck))
             state['pageCount'] = info.get('pages', 0)
@@ -455,27 +474,51 @@ def compose_setup(workspace, run_id, source, mode_name, effect=''):
     state = {'runId': run_id, 'mode': mode_name, 'deck': str(deck), 'source': source or '',
              'pages': [], 'pageCount': 0, 'palette': '', 'effect': (effect or ''), 'notes': '',
              'updatedAt': time.strftime('%Y-%m-%dT%H:%M:%S%z')}
+    if deck_info:
+        info = deck_info(str(deck))
+        state['pageCount'] = info.get('pages', 0)
+        state['pages'] = info.get('slides', [])
     (compose_dir / 'compose.json').write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding='utf-8')
     return state
 
 
-def prefetch_previews(handler_cls, deck, pages):
-    """后台顺序渲染页面预览（PowerPoint COM 串行，先渲染先看到）。"""
-    for page in range(1, (pages or 0) + 1):
-        target = Path(handler_cls.tmp) / ('p%02d.png' % page)
-        if target.exists():
+def prefetch_previews(handler_cls, deck, pages, chunk=8):
+    """后台批量渲染预览：一次 PowerPoint 会话导一批页（每页单开一次会慢十倍）。"""
+    total = pages or 0
+    # 先单独渲第 1 页：点开编辑器 4–5 秒就能看到封面，不用等第一批
+    first = Path(handler_cls.tmp) / 'p01.png'
+    if total and not first.exists():
+        while handler_cls.busy.is_set():
+            time.sleep(0.4)
+        with handler_cls.render_lock:
+            if not first.exists():
+                try:
+                    subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(deck),
+                                    str(handler_cls.tmp), '1', '--force', '--no-compare'],
+                                   capture_output=True, timeout=300)
+                except Exception:  # noqa: BLE001
+                    pass
+    page = 1
+    while page <= total:
+        end = min(total, page + chunk - 1)
+        missing = [n for n in range(page, end + 1)
+                   if not (Path(handler_cls.tmp) / ('p%02d.png' % n)).exists()]
+        if not missing:
+            page = end + 1
             continue
         while handler_cls.busy.is_set():
             time.sleep(0.4)
         with handler_cls.render_lock:
-            if target.exists():
-                continue
-            try:
-                subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(deck),
-                                str(handler_cls.tmp), str(page), '--force'],
-                               capture_output=True, timeout=180)
-            except Exception:  # noqa: BLE001
-                continue
+            missing = [n for n in missing if not (Path(handler_cls.tmp) / ('p%02d.png' % n)).exists()]
+            if missing:
+                span = '%d-%d' % (missing[0], missing[-1]) if len(missing) > 1 else str(missing[0])
+                try:
+                    subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(deck),
+                                    str(handler_cls.tmp), span, '--force', '--no-compare'],
+                                   capture_output=True, timeout=900)
+                except Exception:  # noqa: BLE001
+                    pass
+        page = end + 1
     handler_cls.prefetch_active = False
 
 

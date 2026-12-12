@@ -7591,12 +7591,22 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             }, '刷新状态'),
             h('button', {
               type: 'button', style: { ...S.button, height: 44, fontSize: 12 },
+              onClick: () => {
+                setComposeRun('')
+                setCompose(null)
+                setComposeNote('已清空，下次点「打开编辑器」会新建一份组合稿。')
+                try { window.localStorage.removeItem('ppt-workbench-compose-run') } catch (_error) { /* ignore */ }
+              },
+            }, '换一份新的'),
+            h('button', {
+              type: 'button', style: { ...S.button, height: 44, fontSize: 12 },
               onClick: () => { setFreeLegacy(true); setComposeNote('已切回旧版队列流程') },
             }, '打不开？用旧版队列'),
           ),
           composeNote ? h('p', { style: S.hint }, composeNote) : null,
           compose ? h('div', { style: { ...S.chips, marginTop: 8 } },
             h('span', { style: S.chip }, '组合稿 ' + (compose.pages ? compose.pages.length : 0) + ' 页'),
+            compose.source ? h('span', { style: S.chip }, '原稿 ' + String(compose.source).split(/[\\/]/).pop()) : null,
             h('span', { style: S.chip }, compose.mode || freePath),
             compose.palette ? h('span', { style: S.chip }, '配色 ' + compose.palette) : null,
             compose.effect ? h('span', { style: S.chip }, '效果 ' + compose.effect) : null,
