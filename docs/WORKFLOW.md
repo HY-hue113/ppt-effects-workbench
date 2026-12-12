@@ -157,6 +157,7 @@
   右侧只显示选中对象的检查器；改动先留在内存，点保存一次写入全部页。
   保存后自动跑残留/溢出检查并回显「残留 HIGH / 溢出 FAIL」计数；「撤销未保存修改」重新读取原稿。
   动效预览：点「在 PowerPoint 中放映本页」；没有 pywin32 时会打开 PowerPoint，需按 Shift+F5 从当前页放映。
+  入口：保存弹窗「预览 PPT」旁的「页级编辑」按钮，带当前成品路径启动（走 `/ppt-workbench/page-editor-open`）。
 - **素材预检（2026-11-21）**：清单里的 `preflight` 段有 `missing_material` 就停止；有 `aspect_crop` / `no_image`
   必须先报用户并说明裁掉多少，确认后再生成。
 - **预览渲染（2026-11-21）**：只走 `tools/render_preview.py` 或 `free_kit.py render`；同一文件未改动会命中缓存（0 秒），

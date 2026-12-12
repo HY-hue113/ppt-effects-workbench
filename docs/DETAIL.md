@@ -227,6 +227,7 @@ bundle 带客户端半 `client.js`：
   `可存` 走 `/ppt-workbench/file?action=save` 复制到桌面成品目录；`保存到草稿` 走 `action=draft` 写入 `drafts\`
   并直接进「我的草稿」，**保留当前进程**；`删除并返回` 走 `action=delete` 删掉本次成品、**保留生成前状态**。
   三条都直接走 Host 路由，并把结果发回会话继续，用户不需要进入会话。
+  「预览 PPT」旁新增 **「页级编辑」**：走 `/ppt-workbench/page-editor-open` 带当前成品路径启动本机编辑台（随机端口，同一文件复用实例），新标签页打开。
 - **我的草稿**：「选择模式」右侧入口，列出保留在工作区的草稿；打开弹窗时通过
   `/ppt-workbench/drafts` 自动扫描 `default-workspace\drafts\*.pptx` 并与本地记录合并。
   可「查看」内嵌预览、「继续编辑」选择 动效 / 学术 / 自由创作 后直接发起编辑会话、

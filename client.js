@@ -2552,6 +2552,26 @@ async function readJsonResponse(response, label) {
       const safeName = String(props.path || '').split(/[\\/]/).pop() || ''
       const [verifyBusy, setVerifyBusy] = React.useState(false)
       const [verifyNote, setVerifyNote] = React.useState('')
+      const [editorBusy, setEditorBusy] = React.useState(false)
+      const openPageEditor = async () => {
+        if (editorBusy) return
+        setEditorBusy(true)
+        setVerifyNote('正在启动页级编辑台…')
+        try {
+          const response = await fetch('/ppt-workbench/page-editor-open?path=' + encodeURIComponent(String(props.path || '')))
+          const data = await response.json()
+          if (data && data.ok && data.url) {
+            window.open(data.url, '_blank', 'noopener')
+            setVerifyNote('页级编辑台已打开：' + data.url)
+          } else {
+            setVerifyNote('打不开页级编辑台：' + ((data && data.error) || '未知错误'))
+          }
+        } catch (error) {
+          setVerifyNote('打不开页级编辑台：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setEditorBusy(false)
+        }
+      }
       const verifyAndSave = async (force) => {
         if (verifyBusy) return
         setVerifyBusy(true)
@@ -2611,6 +2631,10 @@ async function readJsonResponse(response, label) {
           type: 'button', style: S.button,
           onClick: props.onPreview,
         }, '预览 PPT'),
+        h('button', {
+          type: 'button', style: S.button, disabled: editorBusy,
+          onClick: openPageEditor,
+        }, editorBusy ? '打开中…' : '页级编辑'),
         props.blocking
           ? h('button', {
             type: 'button', style: S.button,
