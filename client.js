@@ -3740,7 +3740,9 @@ async function readJsonResponse(response, label) {
           fontSize: Number(settings.fontSize) || 14.5,
           lineHeight: Math.round((Number(settings.fontSize) || 14.5) * 1.6) + 'px',
           position: 'relative',
-          paddingLeft: 176,
+          flexDirection: 'row',
+          alignItems: 'flex-start',
+          paddingLeft: 20,
         }
         : S.section
 
@@ -6420,13 +6422,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             }
           }
         `),
-        page ? h('div', {
-          style: { position: 'sticky', top: 0, height: 0, zIndex: 20, alignSelf: 'flex-start' },
-        }, h('nav', {
+        page ? h('nav', {
           className: 'w-rail',
           'aria-label': '工作台导航',
           style: {
-            position: 'absolute', left: 0, top: 0, width: 148,
+            width: 148, flex: '0 0 148px', position: 'sticky', top: 0, zIndex: 20,
             height: 'calc(100vh - 96px)', minHeight: 360,
             background: '#102c52', borderRadius: 14, padding: '12px 8px',
             display: 'flex', flexDirection: 'column', gap: 4,
@@ -6455,7 +6455,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             color: navActive === key ? '#fff' : '#cfe0f6',
           },
         }, h('span', { style: { width: 18, textAlign: 'center', opacity: 0.95 } }, icon), h('span', null, label))),
-        )) : null,
+        ) : null,
+        h('div', {
+          style: { flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 },
+        },
         page ? h('div', {
           style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)', marginBottom: 4 },
         }, '工作台 › ' + (mode === 'motion' ? '动效' : mode === 'academic' ? '学术' : '自由创作')) : null,
@@ -8204,6 +8207,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           onPick: pickFromGallery,
           pageSize: Number(settings.previewPageSize) || 12,
         }) : null,
+        )
       )
     }
 
