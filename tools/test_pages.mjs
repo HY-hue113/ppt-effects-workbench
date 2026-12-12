@@ -222,6 +222,10 @@ check(source.includes('组合稿：') && source.includes('只按效果重建动�
 const hostSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'lib', 'index.js'), 'utf8')
 check(hostSrc.includes("path: '/ppt-workbench/compose-open'") && hostSrc.includes("path: '/ppt-workbench/compose'"),
   '宿主有 compose-open / compose 路由')
+check(source.includes("'&effect=' + encodeURIComponent(composeEffect.trim())"), '效果编号传给 compose-open')
+check(source.includes('改用页级编辑器'), '旧版队列能切回新版编辑器')
+const serverSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'page_editor_server.py'), 'utf8')
+check(serverSrc.includes("--effect") && serverSrc.includes("'effect': (effect or '')"), '组合稿服务接收 --effect 并写进 compose.json')
 check(source.includes('要套的效果编号（可选）') && source.includes('composeEffect.trim()'), '自由创作可填效果编号并写进提示词')
 check(source.includes('修改模式要先填原稿 pptx 路径'), '修改模式没原稿时拦住并提示')
 check(hostSrc.includes('--compose') && hostSrc.includes('composeServers'), '宿主按 run 复用编辑器实例')

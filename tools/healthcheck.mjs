@@ -328,7 +328,7 @@ await check('界面与自由创作自检', () => {
       throw new Error(file + ' 失败：' + output)
     }
   }
-  pass('界面与自由创作自检', '冒烟 15 项 / 整页视图 69 项 / 持久化 10 项 / 图片累计 11 场景 / 路由契约 4 项')
+  pass('界面与自由创作自检', '冒烟 15 项 / 整页视图 72 项 / 持久化 10 项 / 图片累计 11 场景 / 路由契约 4 项')
 })
 
 const fails = results.filter((result) => result.level === 'FAIL')

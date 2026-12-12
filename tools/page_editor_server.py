@@ -421,7 +421,7 @@ def load_materials(workspace):
     return items
 
 
-def compose_setup(workspace, run_id, source, mode_name):
+def compose_setup(workspace, run_id, source, mode_name, effect=''):
     """准备组合稿目录与空白/副本工作稿。"""
     compose_dir = Path(workspace) / 'free' / 'compose' / run_id
     compose_dir.mkdir(parents=True, exist_ok=True)
@@ -430,6 +430,8 @@ def compose_setup(workspace, run_id, source, mode_name):
         state = {'runId': run_id, 'mode': mode_name, 'deck': str(deck), 'source': source or '',
                  'pages': [], 'pageCount': 0, 'palette': '', 'effect': '', 'notes': '',
                  'updatedAt': time.strftime('%Y-%m-%dT%H:%M:%S%z')}
+        if effect:
+            state['effect'] = effect
         saved = compose_dir / 'compose.json'
         if saved.exists():
             try:
@@ -451,7 +453,7 @@ def compose_setup(workspace, run_id, source, mode_name):
             raise RuntimeError('没有 deck_ops，创建不了空白稿')
         deck_blank(str(deck))
     state = {'runId': run_id, 'mode': mode_name, 'deck': str(deck), 'source': source or '',
-             'pages': [], 'pageCount': 0, 'palette': '', 'effect': '', 'notes': '',
+             'pages': [], 'pageCount': 0, 'palette': '', 'effect': (effect or ''), 'notes': '',
              'updatedAt': time.strftime('%Y-%m-%dT%H:%M:%S%z')}
     (compose_dir / 'compose.json').write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding='utf-8')
     return state
@@ -484,6 +486,7 @@ def main() -> int:
     parser.add_argument('--run', help='组合模式：runId（组合稿目录名）')
     parser.add_argument('--source', help='组合模式：原稿路径（修改路径用；不填=空白稿）')
     parser.add_argument('--mode', default='创制', choices=['修改', '创制'])
+    parser.add_argument('--effect', default='', help='组合模式：要套的效果编号（写进 compose.json）')
     parser.add_argument('--workspace', help='工作区根目录（默认读本机配置）')
     parser.add_argument('--port', type=int, default=0)
     parser.add_argument('--no-open', action='store_true')
@@ -501,7 +504,7 @@ def main() -> int:
         if not args.run or workspace is None:
             print('组合模式需要 --run 与 --workspace（或本机配置）', file=sys.stderr)
             return 2
-        state = compose_setup(workspace, args.run, args.source, args.mode)
+        state = compose_setup(workspace, args.run, args.source, args.mode, args.effect)
         Handler.compose = state
         Handler.materials = load_materials(workspace)
         Handler.workspace = str(workspace)

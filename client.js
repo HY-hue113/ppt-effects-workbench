@@ -4123,6 +4123,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           const query = '/ppt-workbench/compose-open?run=' + encodeURIComponent(run)
             + '&mode=' + encodeURIComponent(freePath)
             + (source ? '&source=' + encodeURIComponent(source) : '')
+            + (composeEffect.trim() ? '&effect=' + encodeURIComponent(composeEffect.trim()) : '')
           const controller = new AbortController()
           const timer = setTimeout(() => controller.abort(), 20000)
           let data = null
@@ -7179,6 +7180,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             h('div', { style: S.cardHead, 'data-tour': 'page-queue-head' },
               h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-queue' }, '3. 排页序'),
               h('span', { style: S.cardNote }, '卡片从左到右就是成品页序'),
+              h('button', {
+                type: 'button',
+                style: { ...S.button, marginLeft: 'auto', fontSize: 12, height: 30 },
+                onClick: () => { setFreeLegacy(false); setComposeNote('已切回新版：用页级编辑器排页') },
+              }, '改用页级编辑器'),
             ),
             h('p', { style: S.hint, 'data-tour': 'page-order-hint' }, '× 删除，左键长按拖动可调整顺序（进度自动保存，切回会话可继续）。'),
             h('div', { style: { marginTop: 10 } },
