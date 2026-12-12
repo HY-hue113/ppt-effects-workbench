@@ -103,6 +103,13 @@ bundle 带客户端半 `client.js`：
   点侧边栏图标直接打开独立页面（可搜索工具、复制指令、打开文档，可折叠分组）。
 - **左侧导航栏（2026-12-12）**：整页左侧 148px 深色栏，五个目的地「新建 / 效果库 / 我的草稿 / 最近成品 / 帮助」；
   侧栏与主区用 flex 并排（不再用 padding 让位），主区独立滚动，窄屏（≤900px）自动隐藏。底部仍是单条工作进度卡。
+- **三个整页视图（2026-12-12）**：侧栏五个目的地都是整页，`view` 取 `new / gallery / drafts / results / help`；
+  主区加 `.w-content` 标记，用 `[data-view="…"] .w-content > *:not(.w-page-…)` 只留当前页，不再弹窗：
+  - **效果库**：`PreviewGallery` 的 `page` 模式，分类（全部 / 动效 / 学术）+ 关键词搜索；点选后写回效果编号或版式，
+    并回到「新建」第 2 步；
+  - **我的草稿**：`DraftsModal` 的 `page` 模式，保留导入、查看、继续编辑 / 继续修改、可存？、移除、删除文件、全选删除；
+  - **最近成品**：`ResultsPage` 读 `/ppt-workbench/recent`（桌面成品目录 + 工作区 `out/`，按 mtime 倒序，带同名预览图），
+    每行给 预览图 / 页级编辑 / 打开 PPT / 复制路径 / 在文件夹中显示。
 - 页面顶部是**三模式启动器**：
   - 动效：效果编号 + 图片张数/复用
   - 学术：配色（11 套色块，另可填自定义主色 hex）+ 版式（导航0、导航栏1–6）+ 校徽/学校名称
@@ -231,8 +238,10 @@ bundle 带客户端半 `client.js`：
   三条都直接走 Host 路由，并把结果发回会话继续，用户不需要进入会话。
   「预览 PPT」旁新增 **「页级编辑」**：走 `/ppt-workbench/page-editor-open` 带当前成品路径启动本机编辑台（随机端口，同一文件复用实例），新标签页打开；只允许工作区/桌面成品目录，效果库参考件只读、不开放编辑。
   「版面体检」：调 `/ppt-workbench/layout-check` 跑学术版面 + 结构 + 视觉检查，回显 blocker/warn；有 blocker 只提示，硬门禁仍由交付自检负责。
-- **我的草稿**：「选择模式」右侧入口，列出保留在工作区的草稿；打开弹窗时通过
+- **我的草稿（整页）**：侧栏「我的草稿」进入整页，列出保留在工作区的草稿；进入页面时通过
   `/ppt-workbench/drafts` 自动扫描 `default-workspace\drafts\*.pptx` 并与本地记录合并。
+  合并后**以 drafts 目录为准**：目录里已经删掉的文件，本地记录也一起清掉
+  （响应里的 `dir` 缺失时按路径里的 `\drafts\` 段判断）。
   可「查看」内嵌预览、「继续编辑」选择 动效 / 学术 / 自由创作 后直接发起编辑会话、
   「继续修改」直接进自由创作并**先选 修改 / 创制**再继续原进程（v3 第七节）、
   「可存？」→ 存（Host 直接复制到桌面成品目录）/ 不存、
@@ -243,6 +252,7 @@ bundle 带客户端半 `client.js`：
   不要求用户进入会话；上方有 live 提问时优先用问题卡片。
 - **Host 本地路由**（需重启 DSH 生效）：`/ppt-workbench/open`（启动 PowerPoint）、
   `/ppt-workbench/preview`（返回图片字节）、`/ppt-workbench/drafts`（扫描草稿）、
+  `/ppt-workbench/recent`（最近成品：桌面成品目录 + 工作区 `out/`，按 mtime 倒序）、
   `/ppt-workbench/file`（save/delete/draft）、`/ppt-workbench/claim`（登记工作台会话）、
   `/ppt-workbench/question`（领取 Host 暂存的待答问题）、`/ppt-workbench/answer`（回答）。
   只接受工作区、桌面成品目录和 drafts 下的绝对路径。

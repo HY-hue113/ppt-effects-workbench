@@ -1,0 +1,194 @@
+// 整页视图冒烟：把草稿 / 最近成品 / 效果库三个页面组件抽出来，用假 React 渲染，
+// 1) 确认 page 模式不再套弹窗（没有 overlay）；2) 确认关键按钮与空状态文字存在；
+// 3) 确认侧栏与视图接线（view=drafts/results/gallery）与 CSS 收口规则没丢。
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const source = fs.readFileSync(path.join(PLUGIN_ROOT, 'client.js'), 'utf8')
+
+let failures = 0
+const check = (ok, label, detail) => {
+  console.log((ok ? 'PASS ' : 'FAIL ') + label + (ok || !detail ? '' : '：' + detail))
+  if (!ok) failures += 1
+}
+
+// ---- S 字面量 ----
+const sStart = source.indexOf('const S = {')
+let i = source.indexOf('{', sStart)
+let depth = 0
+let end = -1
+for (let p = i; p < source.length; p += 1) {
+  const ch = source[p]
+  if (ch === '{') depth += 1
+  else if (ch === '}') {
+    depth -= 1
+    if (depth === 0) { end = p; break }
+  }
+}
+const S = new Function('MONO', 'return (' + source.slice(i, end + 1) + ')')()
+
+// ---- 抽三个组件的源码块 ----
+const between = (startMark, endMark) => {
+  const start = source.indexOf(startMark)
+  const stop = source.indexOf(endMark, start + startMark.length)
+  if (start < 0 || stop < 0) throw new Error('抽取失败：' + startMark)
+  return source.slice(start, stop)
+}
+const galleryBlock = between('    function PreviewGallery(props) {', '    // ---- 素材弹窗')
+const draftsBlock = between('    function DraftsModal(props) {', '    // 最近成品整页')
+const resultsBlock = between('    // 最近成品整页', '    function WorkbenchSection(props) {')
+
+// ---- 假 React ----
+const React = {
+  createElement: (type, props, ...children) => ({
+    type,
+    props: props || {},
+    children: children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false),
+  }),
+  useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}],
+  useEffect: () => {},
+  useCallback: (fn) => fn,
+  useMemo: (fn) => fn(),
+  useRef: (value) => ({ current: value }),
+}
+const h = React.createElement
+const text = (node) => {
+  if (node === null || node === undefined) return ''
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(text).join(' ')
+  return text(node.children)
+}
+const classes = (node, found = []) => {
+  if (!node || typeof node !== 'object') return found
+  if (Array.isArray(node)) { node.forEach((child) => classes(child, found)); return found }
+  if (node.props && typeof node.props.className === 'string') found.push(node.props.className)
+  classes(node.children, found)
+  return found
+}
+const findByProp = (node, key, value) => {
+  if (!node || typeof node !== 'object') return null
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const hit = findByProp(child, key, value)
+      if (hit) return hit
+    }
+    return null
+  }
+  if (node.props && node.props[key] === value) return node
+  return findByProp(node.children, key, value)
+}
+
+const stubs = {
+  React,
+  h,
+  S,
+  MONO: 'mono',
+  PathInput: (props) => h('input', { value: props.value || '' }),
+  Lightbox: (props) => h('div', null, 'lightbox'),
+  shotFileUrl: (dir, file) => '/free-shot?rel=' + dir + '/' + file,
+  window: { confirm: () => true, open: () => {}, localStorage: { getItem: () => null, setItem: () => {} } },
+  document: { addEventListener: () => {}, removeEventListener: () => {} },
+  navigator: { clipboard: { writeText: () => Promise.resolve() } },
+  fetch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }),
+}
+const exported = new Function(...Object.keys(stubs),
+  galleryBlock + '\n' + draftsBlock + '\n' + resultsBlock
+  + '\nreturn { PreviewGallery, DraftsModal, ResultsPage }')(...Object.values(stubs))
+
+// ---- 草稿整页 ----
+const drafts = [
+  { path: 'D:\\work\\drafts\\20261212-a.pptx', name: 'a.pptx', preview: 'D:\\work\\drafts\\a.png' },
+  { path: 'D:\\work\\drafts\\20261212-b.pptx', name: 'b.pptx', preview: '' },
+]
+const draftsPage = exported.DraftsModal({
+  page: true, drafts,
+  onClose: () => {}, onOpenNew: () => {}, onView: () => {}, onRemove: () => {}, onAdd: () => true, onStart: () => {},
+})
+const draftsText = text(draftsPage).replace(/\s+/g, ' ')
+const draftsClasses = classes(draftsPage)
+check(draftsClasses.includes('w-page w-page-drafts'), '草稿页带整页容器类名')
+check(!draftsClasses.includes('w-page '), '草稿页不再复用弹窗 overlay', draftsClasses.join('|'))
+check(draftsText.includes('我的草稿') && draftsText.includes('＋ 新建一册'), '草稿页标题与新建入口')
+check(draftsText.includes('a.pptx') && draftsText.includes('继续编辑') && draftsText.includes('可存？') && draftsText.includes('删除文件'), '草稿卡片操作齐全')
+check(!draftsText.includes('关闭'), '草稿整页没有「关闭」按钮')
+
+const draftsEmpty = text(exported.DraftsModal({
+  page: true, drafts: [], onClose: () => {}, onOpenNew: () => {}, onView: () => {}, onRemove: () => {}, onAdd: () => true, onStart: () => {},
+})).replace(/\s+/g, ' ')
+check(draftsEmpty.includes('还没有草稿'), '草稿空状态有提示')
+
+// ---- 最近成品整页 ----
+const items = [
+  { path: 'D:\\Desktop\\Deepseek的ppt\\效果19.pptx', name: '效果19.pptx', mtime: Date.now() - 5 * 60000, size: 2.4 * 1024 * 1024, preview: 'D:\\x\\效果19.png' },
+  { path: 'D:\\work\\free\\20261212\\成品.pptx', name: '成品.pptx', mtime: Date.now() - 26 * 3600000, size: 900 * 1024, preview: '' },
+]
+const resultsPage = exported.ResultsPage({
+  items, desktop: 'D:\\Desktop\\Deepseek的ppt', busy: false, error: '',
+  onRefresh: () => {}, onOpen: () => {}, onReveal: () => {}, onOpenNew: () => {},
+})
+const resultsText = text(resultsPage).replace(/\s+/g, ' ')
+const resultsClasses = classes(resultsPage)
+check(resultsClasses.includes('w-page w-page-results'), '成品页带整页容器类名')
+for (const label of ['最近成品', '预览图', '页级编辑', '打开 PPT', '复制路径', '在文件夹中显示', '刷新']) {
+  check(resultsText.includes(label), '成品页有「' + label + '」')
+}
+check(resultsText.includes('5 分钟前') && resultsText.includes('2.4 MB'), '成品页显示相对时间与体积')
+check(!resultsText.includes('预览图 预览图'), '成品页不重复渲染')
+
+const resultsEmpty = text(exported.ResultsPage({
+  items: [], desktop: '', busy: false, error: '', onRefresh: () => {}, onOpen: () => {}, onReveal: () => {}, onOpenNew: () => {},
+})).replace(/\s+/g, ' ')
+check(resultsEmpty.includes('还没有成品'), '成品空状态有提示')
+
+const resultsError = text(exported.ResultsPage({
+  items: [], desktop: '', busy: false, error: '读取最近成品失败：x', onRefresh: () => {}, onOpen: () => {}, onReveal: () => {}, onOpenNew: () => {},
+})).replace(/\s+/g, ' ')
+check(resultsError.includes('读取最近成品失败'), '成品读取失败有提示')
+
+// ---- 效果库整页 ----
+const galleryItems = [
+  { id: '效果12', group: 'motion', kind: 'page', name: '目录-滑动显示', summary: '两段式目录', thumb: 'data:,', frames: 3, shotDir: 'previews/12' },
+]
+const galleryPage = exported.PreviewGallery({
+  page: true, items: galleryItems, title: '效果库',
+  families: [{ family: '动效', count: 23 }, { family: '学术', count: 12 }],
+  activeFamily: '全部', totalCount: 35, onFamily: () => {},
+  search: '', onSearch: () => {}, onPick: () => {}, onClose: () => {}, pageSize: 12,
+})
+const galleryText = text(galleryPage).replace(/\s+/g, ' ')
+const galleryClasses = classes(galleryPage)
+check(galleryClasses.includes('w-page w-page-gallery'), '效果库页带整页容器类名')
+for (const label of ['效果库', '动效 (23)', '学术 (12)', '全部 (35)', '目录-滑动显示']) {
+  check(galleryText.includes(label), '效果库页有「' + label + '」')
+}
+check(Boolean(findByProp(galleryPage, 'placeholder', '搜索效果名 / 说明')), '效果库页有搜索框')
+check(!galleryText.includes('单击选中 · 角标/双击放大'), '整页模式不再显示弹窗操作提示')
+check(galleryText.includes('回到第 2 步'), '整页模式提示点选后回第 2 步')
+
+// ---- 接线：侧栏 / CSS / 视图 ----
+check(/setNavActive\('gallery'\); setView\('gallery'\)/.test(source), '侧栏「效果库」切到整页视图')
+check(/setNavActive\('drafts'\); setView\('drafts'\)/.test(source), '侧栏「我的草稿」切到整页视图')
+check(/setNavActive\('result'\); setView\('results'\)/.test(source), '侧栏「最近成品」切到整页视图')
+check(source.includes('className: \'w-content\''), '内容列有 w-content 标记')
+check(source.includes('[data-view="drafts"] .w-content > *:not(.w-page-drafts)'), 'CSS 收口：草稿整页')
+check(source.includes('[data-view="results"] .w-content > *:not(.w-page-results)'), 'CSS 收口：成品整页')
+check(source.includes('[data-view="gallery"] .w-content > *:not(.w-page-gallery)'), 'CSS 收口：效果库整页')
+check(source.includes("view === 'gallery' ? h(PreviewGallery, {"), '主区渲染效果库整页')
+check(source.includes("view === 'results' ? h(ResultsPage, {"), '主区渲染成品整页')
+check(source.includes("view === 'drafts' ? h(DraftsModal, {"), '主区渲染草稿整页')
+
+// 步骤收口不能再写不存在的 .cardHead 类（2026-12-12 实测：选择器匹配不到，第 1 步会漏出「下一步建议」）
+check(!source.includes('> .cardHead >'), 'CSS 不再引用不存在的 .cardHead 类')
+check(source.includes('[data-step="1"] div:has(> div > .w-step2)'), '第 1 步按结构收口（> div > .w-step2）')
+check(!source.includes('我要做什么'), '「我要做什么」四张卡已删除')
+
+// 点选效果后回第 2 步
+const pickAt = source.indexOf('const pickFromGalleryPage = (item) => {')
+const pickBody = source.slice(pickAt, pickAt + 520)
+check(pickAt > 0 && pickBody.includes('setStep(2)') && pickBody.includes("setView('new')"), '点选效果回第 2 步')
+check(pickAt > 0 && pickBody.includes("setMode('motion')") && pickBody.includes("setMode('academic')"), '点选效果同时切到对应模式')
+
+console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
+if (failures > 0) process.exitCode = 1

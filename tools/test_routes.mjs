@@ -99,6 +99,27 @@ const fileRoute = routes.find((item) => item.path === '/ppt-workbench/file')
 const draft = await fileRoute.resource({ url: 'http://127.0.0.1/ppt-workbench/file?action=draft&path=' + encodeURIComponent(target), method: 'GET' })
 const draftPayload = await draft.json()
 check('file draft', draft.status === 200 && draftPayload.ok === true, draftPayload.ok ? path.basename(draftPayload.path) : String(draftPayload.error))
+// 清掉这次测试写进 drafts\ 的副本，别让「我的草稿」积一堆 fixture
+if (draftPayload.ok && draftPayload.path) {
+  await fileRoute.resource({ url: 'http://127.0.0.1/ppt-workbench/file?action=delete&path=' + encodeURIComponent(draftPayload.path), method: 'GET' })
+}
+
+// 最近成品：桌面成品目录 / 工作区 out 按 mtime 倒序列出，并带上同名预览图
+// 注意：配置里的 desktopDir 会覆盖测试参数，这里把 fixture 放进工作区 out/，不碰用户桌面
+const recentDir = path.join(WORKSPACE, 'out')
+fs.mkdirSync(recentDir, { recursive: true })
+const recentDeck = path.join(recentDir, 'route-recent.pptx')
+fs.copyFileSync(fixture.deck, recentDeck)
+fs.copyFileSync(fixture.image, path.join(recentDir, 'route-recent.png'))
+const recentRoute = routes.find((item) => item.path === '/ppt-workbench/recent')
+const recent = await recentRoute.resource({ url: 'http://127.0.0.1/ppt-workbench/recent?limit=5', method: 'GET' })
+const recentPayload = await recent.json()
+const recentHit = (recentPayload.files || []).find((item) => item.name === 'route-recent.pptx')
+check('recent 成品列表', recent.status === 200 && recentPayload.ok === true && Boolean(recentHit),
+  recentPayload.ok ? (recentPayload.files || []).length + ' 个' : String(recentPayload.error))
+check('recent 带预览图', Boolean(recentHit && recentHit.preview && recentHit.preview.endsWith('route-recent.png')),
+  recentHit ? String(recentHit.preview) : 'missing')
+try { fs.rmSync(recentDeck, { force: true }); fs.rmSync(path.join(recentDir, 'route-recent.png'), { force: true }) } catch (_error) { /* ignore */ }
 
 // 内容稿台账：保存 / 读取 / 导出
 const callHandler = async (routePath, url, body) => {

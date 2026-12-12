@@ -1770,13 +1770,21 @@ async function readJsonResponse(response, label) {
         if (index === null || items.length === 0) return index
         return (index + step + items.length) % items.length
       })
-      return h('div', {
-        style: S.overlay, role: 'dialog', 'aria-modal': 'true', 'aria-label': props.title || '预览',
-        onMouseDown: (event) => { if (event.target === event.currentTarget) props.onClose() },
-      },
-      h('div', { style: S.modal },
-        h('div', { style: S.modalHead },
-          h('span', { style: S.modalTitle }, props.title || '预览'),
+      const pageMode = props.page === true
+      const wrap = (kids) => (pageMode
+        ? h('div', {
+          className: 'w-page w-page-gallery',
+          style: { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 },
+        }, kids)
+        : h('div', {
+          style: S.overlay, role: 'dialog', 'aria-modal': 'true', 'aria-label': props.title || '预览',
+          onMouseDown: (event) => { if (event.target === event.currentTarget) props.onClose() },
+        }, h('div', { style: S.modal }, kids)))
+      return wrap([
+        h('div', { style: pageMode
+          ? { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', padding: '0 0 2px' }
+          : S.modalHead },
+          h('span', { style: pageMode ? { fontSize: 20, fontWeight: 600 } : S.modalTitle }, props.title || '预览'),
           props.onNewLayout ? h('button', {
             type: 'button', style: S.primary, onClick: props.onNewLayout,
           }, '新建版式') : null,
@@ -1790,8 +1798,15 @@ async function readJsonResponse(response, label) {
             'aria-pressed': multi,
             onClick: () => { setMulti((value) => !value); setSelected([]) },
           }, multi ? '多选：开' : '多选') : null,
-          h('span', { style: S.sub }, '单击选中 · 角标/双击放大 · ←/→ 切换'),
-          h('button', { type: 'button', style: S.button, onClick: props.onClose }, '关闭'),
+          pageMode ? (typeof props.onSearch === 'function' ? h('input', {
+            type: 'search', value: props.search || '', style: { ...S.input, maxWidth: 260 },
+            placeholder: '搜索效果名 / 说明', 'aria-label': '搜索效果',
+            onChange: (event) => props.onSearch(event.target.value),
+          }) : null) : null,
+          h('span', { style: S.sub }, pageMode
+            ? '单击选中后回到第 2 步；没有编号的直接按素材描述告诉我'
+            : '单击选中 · 角标/双击放大 · ←/→ 切换'),
+          pageMode ? null : h('button', { type: 'button', style: S.button, onClick: props.onClose }, '关闭'),
         ),
         props.families && props.families.length ? h('div', {
           style: {
@@ -1811,7 +1826,9 @@ async function readJsonResponse(response, label) {
           onClick: () => props.onFamily(row.family),
         }, row.family + ' (' + row.count + ')')),
         ) : null,
-        h('div', { style: S.modalBody, tabIndex: 0 },
+        h('div', { style: pageMode
+          ? { ...S.modalBody, maxHeight: 'none', overflow: 'visible', padding: 0 }
+          : S.modalBody, tabIndex: 0 },
           showDrafts && props.drafts && props.drafts.length ? h('div', {
             style: { gridColumn: '1 / -1', display: 'flex', gap: 8, flexWrap: 'wrap', padding: '4px 0 10px', borderBottom: '1px solid var(--dsw-alias-border-l2)' },
           }, props.drafts.map((draft) => h('div', {
@@ -1877,7 +1894,7 @@ async function readJsonResponse(response, label) {
             )
             })
         ),
-        h('div', { style: S.modalFooter },
+        h('div', { style: pageMode ? { ...S.modalFooter, padding: '8px 0' } : S.modalFooter },
           pageCount > 1 ? h('div', { style: { display: 'flex', gap: 6, alignItems: 'center' } },
             h('button', {
               type: 'button', style: S.button, disabled: pageIndex === 0,
@@ -1909,7 +1926,6 @@ async function readJsonResponse(response, label) {
             },
           }, '加入所选') : null,
         ),
-      ),
       zoomIndex !== null ? h(Lightbox, {
         items,
         index: Math.min(zoomIndex, items.length - 1),
@@ -1917,7 +1933,7 @@ async function readJsonResponse(response, label) {
         onPrev: () => move(-1),
         onNext: () => move(1),
       }) : null,
-      )
+      ])
     }
 
 
@@ -2802,19 +2818,35 @@ async function readJsonResponse(response, label) {
         setBusy(false)
       }
       const nameOf = (path) => String(path || '').split(/[\\/]/).pop() || path
-      return h('div', {
-        style: S.overlay, role: 'dialog', 'aria-modal': 'true', 'aria-label': '我的草稿',
-        onClick: props.onClose,
-      },
-      h('div', {
-        style: S.modal, onClick: (event) => event.stopPropagation(),
-      },
-      h('div', { style: S.modalHead },
-        h('span', { style: S.modalTitle }, '我的草稿'),
-        h('span', { style: S.cardNote }, '保留在工作区的未存盘 PPT'),
-        h('button', { type: 'button', style: S.button, onClick: props.onClose }, '关闭'),
+      const pageMode = props.page === true
+      const shell = (head, body) => (pageMode
+        ? h('div', {
+          className: 'w-page w-page-drafts',
+          style: { display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 },
+        }, head, body)
+        : h('div', {
+          style: S.overlay, role: 'dialog', 'aria-modal': 'true', 'aria-label': '我的草稿',
+          onClick: props.onClose,
+        }, h('div', { style: S.modal, onClick: (event) => event.stopPropagation() }, head, body)))
+      return shell(
+      h('div', { style: pageMode
+        ? { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', padding: '0 0 2px' }
+        : S.modalHead },
+        h('span', { style: pageMode ? { fontSize: 20, fontWeight: 600 } : S.modalTitle }, '我的草稿'),
+        h('span', { style: S.cardNote }, pageMode
+          ? '保留在工作区的未存盘 PPT：可以接着编辑、存到成品目录，或直接删掉文件'
+          : '保留在工作区的未存盘 PPT'),
+        pageMode && typeof props.onOpenNew === 'function' ? h('button', {
+          type: 'button', style: S.primary, onClick: props.onOpenNew,
+        }, '＋ 新建一册') : null,
+        pageMode ? null : h('button', { type: 'button', style: S.button, onClick: props.onClose }, '关闭'),
       ),
-      h('div', { style: { ...S.modalBody, padding: 16 } },
+      h('div', { style: pageMode
+        ? {
+          display: 'flex', flexDirection: 'column', gap: 12,
+          padding: 0, maxHeight: 'none', overflow: 'visible', minWidth: 0,
+        }
+        : { ...S.modalBody, padding: 16 } },
         h('div', { style: { marginBottom: 10 } },
           h('p', { style: S.hint }, '导入一份已在工作区的草稿（可拖入或插入文件）：'),
           h(PathInput, {
@@ -2997,7 +3029,106 @@ async function readJsonResponse(response, label) {
         ),
         ) : null,
       ),
-      ))
+      )
+    }
+
+    // 最近成品整页：按时间列出桌面成品目录 / 工作区输出，点开就能预览、页级编辑、打开、复制路径
+    function ResultsPage(props) {
+      const items = Array.isArray(props.items) ? props.items : []
+      const [busyKey, setBusyKey] = React.useState('')
+      const [note, setNote] = React.useState('')
+      const nameOf = (path) => String(path || '').split(/[\\/]/).pop() || path
+      const when = (ms) => {
+        if (!ms) return ''
+        const diff = Date.now() - ms
+        if (diff >= 0 && diff < 60 * 1000) return '刚刚'
+        if (diff >= 0 && diff < 3600 * 1000) return Math.max(1, Math.round(diff / 60000)) + ' 分钟前'
+        if (diff >= 0 && diff < 86400 * 1000) return Math.max(1, Math.round(diff / 3600000)) + ' 小时前'
+        const date = new Date(ms)
+        return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-'
+          + String(date.getDate()).padStart(2, '0')
+      }
+      const sizeOf = (bytes) => {
+        const value = Number(bytes) || 0
+        if (!value) return ''
+        if (value < 1024 * 1024) return Math.max(1, Math.round(value / 1024)) + ' KB'
+        return (value / 1024 / 1024).toFixed(1) + ' MB'
+      }
+      const openEditor = async (item) => {
+        if (busyKey) return
+        setBusyKey(item.path)
+        setNote('正在启动页级编辑台…')
+        try {
+          const response = await fetch('/ppt-workbench/page-editor-open?path=' + encodeURIComponent(item.path))
+          const data = await response.json()
+          if (data && data.ok && data.url) {
+            window.open(data.url, '_blank', 'noopener')
+            setNote('页级编辑台已打开：' + data.url)
+          } else {
+            setNote('打不开页级编辑台：' + ((data && data.error) || '未知错误'))
+          }
+        } catch (error) {
+          setNote('打不开页级编辑台：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setBusyKey('')
+        }
+      }
+      const copyPath = (path) => {
+        navigator.clipboard.writeText(path).then(
+          () => setNote('已复制路径：' + path),
+          () => setNote('复制失败（浏览器不给剪贴板权限）'),
+        )
+      }
+      const rowButtons = (item) => h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 } },
+        item.preview ? h('button', {
+          type: 'button', style: S.button,
+          onClick: () => window.open('/ppt-workbench/preview?path=' + encodeURIComponent(item.preview), '_blank', 'noopener'),
+        }, '预览图') : null,
+        h('button', {
+          type: 'button', style: S.primary, disabled: busyKey === item.path,
+          onClick: () => openEditor(item),
+        }, busyKey === item.path ? '打开中…' : '页级编辑'),
+        h('button', { type: 'button', style: S.button, onClick: () => props.onOpen(item) }, '打开 PPT'),
+        h('button', { type: 'button', style: S.button, onClick: () => copyPath(item.path) }, '复制路径'),
+        h('button', { type: 'button', style: S.button, onClick: () => props.onReveal(item) }, '在文件夹中显示'),
+      )
+      return h('div', {
+        className: 'w-page w-page-results',
+        style: { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 },
+      },
+      h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', padding: '0 0 2px' } },
+        h('span', { style: { fontSize: 20, fontWeight: 600 } }, '最近成品'),
+        h('span', { style: S.cardNote }, items.length + ' 个 · 按修改时间倒序'),
+        h('button', {
+          type: 'button', style: S.button, disabled: props.busy,
+          onClick: () => { setNote(''); props.onRefresh() },
+        }, props.busy ? '刷新中…' : '刷新'),
+        typeof props.onOpenNew === 'function' ? h('button', {
+          type: 'button', style: S.button, onClick: props.onOpenNew,
+        }, '＋ 新建一册') : null,
+      ),
+      props.desktop ? h('p', { style: S.hint }, '成品目录：' + props.desktop) : null,
+      note || props.note ? h('p', { style: S.hint }, note || props.note) : null,
+      props.error ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', fontWeight: 600 } }, props.error) : null,
+      items.length === 0
+        ? h('div', { style: S.empty }, props.busy ? '正在读取…' : '还没有成品。生成完一册后，这里会按时间列出最近的文件。')
+        : h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
+          items.map((item) => h('div', {
+            key: item.path,
+            style: {
+              border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 10,
+              padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 2,
+            },
+          },
+          h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' } },
+            h('span', { style: { fontWeight: 600, fontSize: 13.5 } }, item.name || nameOf(item.path)),
+            h('span', { style: S.hint }, [when(item.mtime), sizeOf(item.size)].filter(Boolean).join(' · ')),
+          ),
+          h('span', { style: { ...S.hint, fontFamily: MONO, wordBreak: 'break-all' } }, item.path),
+          rowButtons(item),
+          )),
+        ),
+      )
     }
 
     function WorkbenchSection(props) {
@@ -3122,6 +3253,9 @@ async function readJsonResponse(response, label) {
       const [mode, setMode] = React.useState(() => loadSettings().defaultMode)
       const [drafts, setDrafts] = React.useState(loadDrafts)
       const [showDrafts, setShowDrafts] = React.useState(false)
+      const [galleryCat, setGalleryCat] = React.useState('全部')
+      const [galleryQuery, setGalleryQuery] = React.useState('')
+      const [recent, setRecent] = React.useState({ files: [], desktop: '', busy: false, error: '', note: '' })
       const [saveGateBusy, setSaveGateBusy] = React.useState(false)
       const [saveGateNote, setSaveGateNote] = React.useState('')
       const [openNote, setOpenNote] = React.useState('')
@@ -3606,6 +3740,31 @@ async function readJsonResponse(response, label) {
         if (galleryView === 'academic') return '学术预览：配色与版式'
         return '预览'
       })()
+      // 效果库整页：分类（全部 / 动效 / 学术）+ 关键词过滤
+      const galleryPageItems = (() => {
+        const needle = galleryQuery.trim().toLowerCase()
+        const group = galleryCat === '动效' ? 'motion' : (galleryCat === '学术' ? 'academic' : '')
+        return EFFECT_PREVIEWS.filter((item) => (
+          (!group || item.group === group)
+          && (needle === ''
+            || ((item.name || '') + ' ' + (item.summary || '') + ' ' + (item.id || ''))
+              .toLowerCase().includes(needle))
+        ))
+      })()
+      const galleryFamilies = (() => {
+        const countOf = (group) => EFFECT_PREVIEWS.filter((item) => item.group === group).length
+        return [
+          { family: '动效', count: countOf('motion') },
+          { family: '学术', count: countOf('academic') },
+        ]
+      })()
+      const pickFromGalleryPage = (item) => {
+        if (item.group === 'motion') { setMode('motion'); setEffect(item.id) }
+        else if (item.group === 'academic') { setMode('academic'); if (item.layout) setLayout(item.layout) }
+        setNavActive('new')
+        setStep(2)
+        setView('new')
+      }
 
       React.useEffect(() => {
         const found = []
@@ -3653,12 +3812,14 @@ async function readJsonResponse(response, label) {
       }
 
       React.useEffect(() => {
-        if (!showDrafts) return undefined
+        if (!showDrafts && view !== 'drafts') return undefined
         let cancelled = false
-        fetch('/ppt-workbench/drafts').then((response) => (
+        fetch('/ppt-workbench/drafts', { cache: 'no-store' }).then((response) => (
           response.ok ? response.json() : null
         )).then((payload) => {
           if (cancelled || !payload || !Array.isArray(payload.drafts)) return
+          const draftDir = String(payload.dir || '').replace(/[\\/]+$/, '').toLowerCase()
+          const seen = new Set(payload.drafts.map((item) => String(item.path).toLowerCase()))
           setDrafts((previous) => {
             const map = new Map(previous.map((draft) => [draft.path, draft]))
             for (const item of payload.drafts) {
@@ -3669,7 +3830,16 @@ async function readJsonResponse(response, label) {
                 addedAt: item.mtime || Date.now(),
               })
             }
-            const next = [...map.values()]
+            // 以 drafts 目录为准：目录里已经没有的文件，本地记录也一并清掉（删文件/换机后不再残留）
+            // Host 还没重启时响应里没有 dir，退化为按路径里的 \drafts\ 段判断
+            const inDraftDir = (path) => (draftDir !== ''
+              ? (path === draftDir || path.startsWith(draftDir + '\\') || path.startsWith(draftDir + '/'))
+              : /[\\/]drafts[\\/]/i.test(path))
+            const next = [...map.values()].filter((draft) => {
+              const path = String(draft.path || '').toLowerCase()
+              if (!inDraftDir(path)) return true
+              return seen.has(path)
+            })
             try {
               window.localStorage.setItem(DRAFT_KEY, JSON.stringify(next))
             } catch (_error) {
@@ -3679,7 +3849,32 @@ async function readJsonResponse(response, label) {
           })
         }).catch(() => {})
         return () => { cancelled = true }
-      }, [showDrafts])
+      }, [showDrafts, view])
+
+      const refreshRecent = () => {
+        setRecent((previous) => ({ ...previous, busy: true, error: '' }))
+        fetch('/ppt-workbench/recent?limit=24', { cache: 'no-store' })
+          .then((response) => (response.ok ? response.json() : null))
+          .then((payload) => {
+            if (payload && payload.ok && Array.isArray(payload.files)) {
+              setRecent({ files: payload.files, desktop: payload.desktop || '', busy: false, error: '', note: '' })
+            } else {
+              setRecent((previous) => ({
+                ...previous, busy: false,
+                error: '读取最近成品失败：' + ((payload && payload.error) || '未知错误'),
+              }))
+            }
+          })
+          .catch((error) => setRecent((previous) => ({
+            ...previous, busy: false,
+            error: '读取最近成品失败：' + (error && error.message ? error.message : String(error)),
+          })))
+      }
+      React.useEffect(() => {
+        if (view !== 'results') return undefined
+        refreshRecent()
+        return undefined
+      }, [view])
 
       const startDraft = (draft, action) => {
         const path = draft.path
@@ -6412,15 +6607,18 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
               grid-template-areas: "canvas" "left" "right" !important;
             }
           }
-          .ppt-workbench[data-view="new"] div:has(> .cardHead > .w-help-mark) { display: none !important; }
-          .ppt-workbench[data-view="help"] div:has(> .cardHead > .w-new-mark) { display: none !important; }
+          .ppt-workbench[data-view="new"] div:has(> div > .w-help-mark) { display: none !important; }
+          .ppt-workbench[data-view="help"] div:has(> div > .w-new-mark) { display: none !important; }
           .ppt-workbench .w-hide { display: none !important; }
-          .ppt-workbench[data-step="1"] div:has(> .cardHead > .w-step2),
-          .ppt-workbench[data-step="1"] div:has(> .cardHead > .w-step3) { display: none !important; }
-          .ppt-workbench[data-step="2"] div:has(> .cardHead > .w-step1),
-          .ppt-workbench[data-step="2"] div:has(> .cardHead > .w-step3) { display: none !important; }
-          .ppt-workbench[data-step="3"] div:has(> .cardHead > .w-step1),
-          .ppt-workbench[data-step="3"] div:has(> .cardHead > .w-step2) { display: none !important; }
+          .ppt-workbench[data-step="1"] div:has(> div > .w-step2),
+          .ppt-workbench[data-step="1"] div:has(> div > .w-step3) { display: none !important; }
+          .ppt-workbench[data-step="2"] div:has(> div > .w-step1),
+          .ppt-workbench[data-step="2"] div:has(> div > .w-step3) { display: none !important; }
+          .ppt-workbench[data-step="3"] div:has(> div > .w-step1),
+          .ppt-workbench[data-step="3"] div:has(> div > .w-step2) { display: none !important; }
+          .ppt-workbench[data-view="drafts"] .w-content > *:not(.w-page-drafts),
+          .ppt-workbench[data-view="results"] .w-content > *:not(.w-page-results),
+          .ppt-workbench[data-view="gallery"] .w-content > *:not(.w-page-gallery) { display: none !important; }
           @media (max-width: 900px) {
             .ppt-workbench .w-rail {
               display: none !important;
@@ -6452,9 +6650,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         }, 'P'),
         [
           ['new', '新建', '＋', () => { setNavActive('new'); setView('new'); setStep(1); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' }) }],
-          ['gallery', '效果库', '▦', () => { setGalleryView('motion') }],
-          ['drafts', '我的草稿', '▤', () => { setNavActive('drafts'); setShowDrafts(true) }],
-          ['result', '最近成品', '◷', () => { setNavActive('result'); if (latestFile) openFile(latestFile, true); else setOpenNote('还没有成品，先生成一册') }],
+          ['gallery', '效果库', '▦', () => { setNavActive('gallery'); setView('gallery'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0 }) }],
+          ['drafts', '我的草稿', '▤', () => { setNavActive('drafts'); setView('drafts'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0 }) }],
+          ['result', '最近成品', '◷', () => { setNavActive('result'); setView('results'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0 }) }],
           ['help', '帮助', '?', () => { setNavActive('help'); setView('help'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' }) }],
         ].map(([key, label, icon, action]) => h('button', {
           key, type: 'button', onClick: action,
@@ -6468,8 +6666,57 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         }, h('span', { style: { width: 18, textAlign: 'center', opacity: 0.95 } }, icon), h('span', null, label))),
         ) : null,
         h('div', {
+          className: 'w-content',
           style: { flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 },
         },
+        view === 'drafts' ? h(DraftsModal, {
+          page: true,
+          drafts,
+          onClose: () => { setView('new'); setNavActive('new') },
+          onOpenNew: () => { setStep(1); setView('new'); setNavActive('new') },
+          onView: (draft) => (draft.preview ? openPreview(draft.preview) : openFile(draft.path, true)),
+          onRemove: (draft) => updateDrafts((previous) => previous.filter((item) => item.path !== draft.path)),
+          onAdd: (path) => {
+            if (!/\.pptx$/i.test(path)) return false
+            updateDrafts((previous) => (
+              previous.some((item) => item.path === path)
+                ? previous
+                : [...previous, {
+                  path,
+                  preview: '',
+                  name: path.split(/[\\/]/).pop() || path,
+                  addedAt: Date.now(),
+                }]
+            ))
+            return true
+          },
+          onStart: startDraft,
+        }) : null,
+        view === 'results' ? h(ResultsPage, {
+          items: recent.files,
+          desktop: recent.desktop,
+          busy: recent.busy,
+          error: recent.error,
+          onRefresh: refreshRecent,
+          onOpen: (item) => openFile(item.path, true),
+          onReveal: (item) => openPath(item.path, true),
+          onOpenNew: () => { setStep(1); setView('new'); setNavActive('new') },
+        }) : null,
+        view === 'gallery' ? h(PreviewGallery, {
+          page: true,
+          items: galleryPageItems,
+          title: '效果库',
+          empty: '没有匹配的效果：换个关键词，或切回「全部」。',
+          families: galleryFamilies,
+          activeFamily: galleryCat,
+          totalCount: EFFECT_PREVIEWS.length,
+          onFamily: (family) => setGalleryCat(family),
+          search: galleryQuery,
+          onSearch: (value) => setGalleryQuery(value),
+          onPick: pickFromGalleryPage,
+          onClose: () => { setView('new'); setNavActive('new') },
+          pageSize: Number(settings.previewPageSize) || 12,
+        }) : null,
         page && view === 'new' ? h('div', {
           style: { display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 10, background: 'var(--dsw-alias-bg-layer-3)', border: '1px solid var(--dsw-alias-border-l2)' },
         },
@@ -6492,31 +6739,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             onClick: () => { setTourStep(0); setTourOpen(true) },
           }, '新手导引'),
           h('span', { style: { ...S.cardNote, display: 'none' } }, '第一次用先看这个：模式 → 页序/素材 → 发起 → 预览 → 保存'),
-        ),
-        h('div', { style: S.card, display: 'none' },
-          h('div', { style: S.cardHead },
-            h('span', { style: S.cardTitle, className: 'w-new-mark w-step1' }, '我要做什么'),
-            h('span', { style: S.cardNote }, '选一个目标，直接落到对应模式与下一步'),
-          ),
-          h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8, marginTop: 6 } },
-            [
-              ['做一册动效', '选效果/素材，按动效流程生成', () => { setMode('motion'); setGalleryView('motion') }],
-              ['套学术模板', '配色 + 版式 + 校徽，按模板填', () => { setMode('academic'); setGalleryView('academic') }],
-              ['改我的稿', '加入原稿，加减页/换素材', () => { setMode('free'); setFreePath('修改') }],
-              ['从零搭一册', '用素材从空开始搭', () => { setMode('free'); setFreePath('创制') }],
-            ].map(([title, note, action]) => h('button', {
-              key: title,
-              type: 'button',
-              style: {
-                textAlign: 'left', padding: '10px 12px', borderRadius: 10,
-                border: '1px solid var(--dsw-alias-border-l2)', background: 'var(--dsw-alias-bg-layer-3)',
-                cursor: 'pointer', fontFamily: 'inherit',
-              },
-              onClick: action,
-            },
-            h('div', { style: { fontSize: 13, fontWeight: 700, marginBottom: 3 } }, title),
-            h('div', { style: { fontSize: 11, opacity: 0.7, lineHeight: 1.5 } }, note))),
-          ),
         ),
         h('div', {
           className: (generating || lastStep) ? '' : 'w-hide',
@@ -6699,7 +6921,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
               h('span', { style: S.cardNote }, MODE_HINTS[mode]),
               h('button', {
                 type: 'button', style: S.button,
-                onClick: () => setShowDrafts(true),
+                onClick: () => { setNavActive('drafts'); setView('drafts') },
               }, '我的草稿'),
             ),
           ),
