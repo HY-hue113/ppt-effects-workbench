@@ -6411,8 +6411,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
               grid-template-areas: "canvas" "left" "right" !important;
             }
           }
-          .ppt-workbench[data-view="new"] div:has(> div > .w-help-mark) { display: none !important; }
-          .ppt-workbench[data-view="help"] div:has(> div > .w-new-mark) { display: none !important; }
+          .ppt-workbench[data-view="new"] div:has(> .cardHead > .w-help-mark) { display: none !important; }
+          .ppt-workbench[data-view="help"] div:has(> .cardHead > .w-new-mark) { display: none !important; }
           @media (max-width: 900px) {
             .ppt-workbench .w-rail {
               display: none !important;
@@ -8165,10 +8165,12 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             h('span', { style: S.stepText }, text),
           )),
         ),
-        h('div', { style: S.cardHead },
-          h('span', { style: S.cardTitle, className: 'w-help-mark' }, '高级：底层工具与自检'),
-          h('button', { type: 'button', style: S.button, onClick: () => setToolsOpen((value) => !value) },
-            toolsOpen ? '收起' : '展开'),
+        h('div', { style: S.card },
+          h('div', { style: S.cardHead },
+            h('span', { style: S.cardTitle, className: 'w-help-mark' }, '高级：底层工具与自检'),
+            h('button', { type: 'button', style: S.button, onClick: () => setToolsOpen((value) => !value) },
+              toolsOpen ? '收起' : '展开'),
+          ),
         ),
         toolsOpen ? h('div', { style: S.searchRow },
           h('input', {
