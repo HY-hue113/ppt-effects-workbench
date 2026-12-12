@@ -68,7 +68,14 @@ def scan(path):
     for index, slide in enumerate(prs.slides, 1):
         shapes = list(walk(slide.shapes, index))
         pages.append({'page': index, 'shapes': shapes})
-    return {'file': str(path), 'pages': pages}
+    return {
+        'file': str(path),
+        'size': {
+            'wPt': round(prs.slide_width / EMU_PER_PT, 1),
+            'hPt': round(prs.slide_height / EMU_PER_PT, 1),
+        },
+        'pages': pages,
+    }
 
 
 def find_shape(slide, name):

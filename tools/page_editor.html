@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>页级编辑台</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.5 "Microsoft YaHei", system-ui, sans-serif; color: #1b2430; background: #eef2f7; height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 10px; padding: 9px 14px; background: #153a69; color: #fff; flex: 0 0 auto; }
+  header b { font-size: 15px; }
+  header .file { opacity: .78; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 38vw; }
+  header .spacer { flex: 1; }
+  button { font: inherit; cursor: pointer; border: 1px solid #cfd8e6; background: #fff; color: #1b2430; border-radius: 7px; padding: 6px 11px; }
+  button.primary { background: #1d5fa7; border-color: #1d5fa7; color: #fff; font-weight: 600; }
+  button:disabled { opacity: .45; cursor: default; }
+  header button { border-color: rgba(255,255,255,.45); background: rgba(255,255,255,.12); color: #fff; }
+  header button.primary { background: #fff; color: #153a69; border-color: #fff; }
+  main { flex: 1; display: grid; grid-template-columns: 168px minmax(0,1fr) 300px; gap: 10px; padding: 10px; min-height: 0; }
+  .pane { background: #fff; border-radius: 10px; border: 1px solid #dfe6f0; min-height: 0; }
+  #thumbs { overflow: auto; padding: 8px; }
+  .thumb { margin: 0 0 8px; border: 2px solid transparent; border-radius: 7px; cursor: pointer; padding: 2px; }
+  .thumb.on { border-color: #1d5fa7; background: #eff5fd; }
+  .thumb img { width: 100%; display: block; border-radius: 4px; background: #f6f8fb; aspect-ratio: 16/9; object-fit: contain; }
+  .thumb span { display: block; text-align: center; font-size: 11px; color: #556; }
+  #stageWrap { overflow: auto; padding: 12px; display: flex; align-items: flex-start; justify-content: center; }
+  #stage { position: relative; max-width: 100%; line-height: 0; }
+  #stage img { width: 100%; display: block; border-radius: 6px; border: 1px solid #dbe3ee; }
+  .hot { position: absolute; border: 1px dashed transparent; border-radius: 3px; cursor: pointer; }
+  .hot:hover { border-color: rgba(29,95,167,.55); background: rgba(29,95,167,.06); }
+  .hot.on { border: 2px solid #1d5fa7; background: rgba(29,95,167,.10); box-shadow: 0 0 0 2px rgba(29,95,167,.15); }
+  #inspector { overflow: auto; padding: 12px; }
+  #inspector h3 { margin: 0 0 8px; font-size: 13px; color: #153a69; }
+  .field { margin: 10px 0; }
+  .field label { display: block; font-size: 11px; color: #667; margin-bottom: 4px; }
+  .field textarea { width: 100%; min-height: 96px; resize: vertical; font: inherit; padding: 7px 9px; border: 1px solid #cfd8e6; border-radius: 7px; }
+  .field input[type=file] { width: 100%; font-size: 12px; }
+  .field .meta { font-size: 11px; color: #889; margin-top: 4px; }
+  .empty { color: #889; font-size: 12px; margin-top: 8px; }
+  #imgPrev { max-width: 100%; max-height: 120px; border-radius: 6px; border: 1px solid #dbe3ee; margin-top: 6px; display: none; }
+  footer { flex: 0 0 auto; display: flex; gap: 14px; align-items: center; padding: 6px 14px; background: #fff; border-top: 1px solid #dfe6f0; font-size: 12px; color: #556; }
+  footer .ok { color: #1d7a45; }
+  footer .bad { color: #a12f2f; }
+  #msg { margin-left: auto; color: #245; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <b>页级编辑台</b>
+  <span class="file" id="file"></span>
+  <button id="prev" title="上一页">‹</button>
+  <span id="pageNo">1 / 1</span>
+  <button id="next" title="下一页">›</button>
+  <span class="spacer"></span>
+  <button class="primary" id="save">保存为新文件</button>
+  <button id="undo">撤销修改</button>
+  <button id="show">放映本页</button>
+</header>
+<main>
+  <aside class="pane" id="thumbs"></aside>
+  <section class="pane" id="stageWrap">
+    <div id="stage"><img id="shot" alt="当前页"></div>
+  </section>
+  <aside class="pane" id="inspector"><div class="empty">点画面上的文字或图片开始编辑。</div></aside>
+</main>
+<footer>
+  <span id="counts"></span>
+  <span id="checks"></span>
+  <span id="msg"></span>
+</footer>
+<script>
+  const state = { data: null, page: 1, selected: null, pendingText: new Map(), pendingImage: new Map() };
+  const $ = (id) => document.getElementById(id);
+  const key = (page, shape) => page + '::' + shape;
+
+  async function load() {
+    const data = await (await fetch('/api/data')).json();
+    state.data = data;
+    $('file').textContent = data.file;
+    const thumbs = $('thumbs');
+    thumbs.innerHTML = '';
+    data.pages.forEach((page) => {
+      const box = document.createElement('div');
+      box.className = 'thumb';
+      box.dataset.page = page.page;
+      box.innerHTML = `<img loading="lazy" src="/api/preview?page=${page.page}&thumb=1" alt="第 ${page.page} 页"><span>第 ${page.page} 页</span>`;
+      box.onclick = () => showPage(page.page);
+      thumbs.appendChild(box);
+    });
+    state.page = 1;
+    showPage(1);
+  }
+
+  function pageData(n) {
+    return state.data.pages.find((page) => page.page === n);
+  }
+
+  function showPage(n) {
+    if (!state.data) return;
+    state.page = Math.max(1, Math.min(state.data.pages.length, n));
+    state.selected = null;
+    $('pageNo').textContent = state.page + ' / ' + state.data.pages.length;
+    document.querySelectorAll('.thumb').forEach((el) => el.classList.toggle('on', Number(el.dataset.page) === state.page));
+    $('shot').src = '/api/preview?page=' + state.page + '&t=' + Date.now();
+    drawHotspots();
+    inspect(null);
+    updateCounts();
+  }
+
+  function drawHotspots() {
+    const stage = $('stage');
+    stage.querySelectorAll('.hot').forEach((el) => el.remove());
+    const page = pageData(state.page);
+    const { wPt, hPt } = state.data.size;
+    page.shapes.forEach((shape) => {
+      const [x, y, w, h] = shape.boxPt;
+      const el = document.createElement('div');
+      el.className = 'hot';
+      el.style.left = (x / wPt * 100) + '%';
+      el.style.top = (y / hPt * 100) + '%';
+      el.style.width = Math.max(0.4, w / wPt * 100) + '%';
+      el.style.height = Math.max(0.4, h / hPt * 100) + '%';
+      el.title = (shape.kind === 'text' ? '文字' : '图片') + '：' + shape.shape;
+      el.onclick = (event) => { event.stopPropagation(); select(shape); };
+      stage.appendChild(el);
+    });
+  }
+
+  function select(shape) {
+    state.selected = shape;
+    document.querySelectorAll('.hot').forEach((el) => el.classList.remove('on'));
+    const page = pageData(state.page);
+    const index = page.shapes.indexOf(shape);
+    const el = $('stage').querySelectorAll('.hot')[index];
+    if (el) el.classList.add('on');
+    inspect(shape);
+  }
+
+  function inspect(shape) {
+    const box = $('inspector');
+    if (!shape) {
+      box.innerHTML = '<div class="empty">点画面上的文字或图片开始编辑。</div>';
+      return;
+    }
+    const k = key(state.page, shape.shape);
+    box.innerHTML = '';
+    const h = document.createElement('h3');
+    h.textContent = (shape.kind === 'text' ? '文字框' : '图片') + ' · ' + shape.shape;
+    box.appendChild(h);
+    if (shape.kind === 'text') {
+      const field = document.createElement('div'); field.className = 'field';
+      const label = document.createElement('label'); label.textContent = '文字内容（支持多段）';
+      const area = document.createElement('textarea');
+      area.value = state.pendingText.has(k) ? state.pendingText.get(k) : shape.text;
+      area.oninput = () => { state.pendingText.set(k, area.value); updateMeta(); updateCounts(); };
+      const meta = document.createElement('div'); meta.className = 'meta';
+      const updateMeta = () => {
+        const count = area.value.replace(/\n/g, '').length;
+        meta.textContent = `${count} 字 · ${shape.fontPt || '?'}pt · 框 ${shape.boxPt[2]}×${shape.boxPt[3]}pt`;
+      };
+      updateMeta();
+      field.append(label, area, meta); box.appendChild(field);
+    } else {
+      const field = document.createElement('div'); field.className = 'field';
+      const label = document.createElement('label'); label.textContent = '更换图片（选择或拖入）';
+      const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*';
+      const prev = document.createElement('img'); prev.id = 'imgPrev';
+      input.onchange = () => {
+        const f = input.files[0]; if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => { state.pendingImage.set(k, { data: reader.result, name: f.name }); prev.src = reader.result; prev.style.display = 'block'; updateCounts(); };
+        reader.readAsDataURL(f);
+      };
+      field.ondragover = (event) => { event.preventDefault(); };
+      field.ondrop = (event) => { event.preventDefault(); const f = event.dataTransfer.files[0]; if (!f) return; input.files = event.dataTransfer.files; input.dispatchEvent(new Event('change')); };
+      field.append(label, input, prev); box.appendChild(field);
+      const meta = document.createElement('div'); meta.className = 'meta';
+      meta.textContent = `框 ${shape.boxPt[2]}×${shape.boxPt[3]}pt · 只换图片，形状 id 与动画不变`;
+      box.appendChild(meta);
+    }
+    const reset = document.createElement('button');
+    reset.textContent = '恢复此框';
+    reset.onclick = () => {
+      state.pendingText.delete(k); state.pendingImage.delete(k); inspect(shape);
+    };
+    box.appendChild(reset);
+  }
+
+  function updateCounts() {
+    const page = pageData(state.page);
+    const text = page.shapes.filter((s) => s.kind === 'text').length;
+    const image = page.shapes.filter((s) => s.kind === 'image').length;
+    $('counts').textContent = `本页：文字 ${text} / 图片 ${image} · 待保存 ${state.pendingText.size + state.pendingImage.size} 处`;
+  }
+
+  $('save').onclick = async () => {
+    const text = [], images = [];
+    state.pendingText.forEach((value, k) => { const [page, shape] = k.split('::'); text.push({ page: Number(page), shape, text: value }); });
+    state.pendingImage.forEach((value, k) => { const [page, shape] = k.split('::'); images.push({ page: Number(page), shape, data: value.data, name: value.name }); });
+    if (!text.length && !images.length) { $('msg').textContent = '没有修改'; return; }
+    $('msg').textContent = '保存中…';
+    const res = await fetch('/api/apply', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, images }) });
+    const out = await res.json();
+    if (!out.ok) { $('msg').textContent = '失败：' + out.error; return; }
+    const c = out.checks || {};
+    $('checks').innerHTML = `残留 HIGH <b class="${c.residue && c.residue.high ? 'bad' : 'ok'}">${c.residue ? c.residue.high : '?'}</b> · 溢出 FAIL <b class="${c.fit && c.fit.fail ? 'bad' : 'ok'}">${c.fit ? c.fit.fail : '?'}</b>`;
+    $('msg').textContent = '已保存：' + out.file;
+    state.pendingText.clear(); state.pendingImage.clear();
+    await load();
+  };
+
+  $('undo').onclick = async () => { state.pendingText.clear(); state.pendingImage.clear(); $('msg').textContent = '已撤销未保存修改'; await load(); };
+  $('show').onclick = async () => {
+    $('msg').textContent = '正在打开 PowerPoint…';
+    const out = await (await fetch('/api/show?page=' + state.page)).json();
+    $('msg').textContent = out.ok ? out.message : ('失败：' + out.error);
+  };
+  $('prev').onclick = () => showPage(state.page - 1);
+  $('next').onclick = () => showPage(state.page + 1);
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey && event.key.toLowerCase() === 's') { event.preventDefault(); $('save').click(); }
+    if (event.key === 'ArrowLeft') showPage(state.page - 1);
+    if (event.key === 'ArrowRight') showPage(state.page + 1);
+  });
+  load();
+</script>
+</body>
+</html>

@@ -153,6 +153,8 @@
 - **页级编辑台（2026-12-12，MVP）**：`python tools/page_editor_server.py --pptx <成品.pptx>`，浏览器里按页改文字/换图，
   保存为 `<名称>.edited.pptx`（走 safe_export，回执 + 备份），原稿不动。
   文字支持多段（保留段落与首个 run 的字号/字体）；图片用文件选择或拖拽（前端转 data URL，服务端落临时文件）。
+  界面按 PPT 三栏布局：左侧页缩略图（按需渲染）、中间当前页大图 + 形状热区（点画面上的文字/图片选中）、
+  右侧只显示选中对象的检查器；改动先留在内存，点保存一次写入全部页。
   保存后自动跑残留/溢出检查并回显「残留 HIGH / 溢出 FAIL」计数；「撤销未保存修改」重新读取原稿。
   动效预览：点「在 PowerPoint 中放映本页」；没有 pywin32 时会打开 PowerPoint，需按 Shift+F5 从当前页放映。
 - **素材预检（2026-11-21）**：清单里的 `preflight` 段有 `missing_material` 就停止；有 `aspect_crop` / `no_image`
