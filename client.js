@@ -3741,9 +3741,6 @@ async function readJsonResponse(response, label) {
           fontSize: Number(settings.fontSize) || 14.5,
           lineHeight: Math.round((Number(settings.fontSize) || 14.5) * 1.6) + 'px',
           position: 'relative',
-          flexDirection: 'row',
-          alignItems: 'flex-start',
-          paddingLeft: 20,
         }
         : S.section
 
@@ -6425,6 +6422,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             }
           }
         `),
+        h('div', {
+          style: { display: 'flex', gap: 16, alignItems: 'flex-start', width: '100%' },
+        },
         page ? h('nav', {
           className: 'w-rail',
           'aria-label': '工作台导航',
@@ -8210,6 +8210,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           onPick: pickFromGallery,
           pageSize: Number(settings.previewPageSize) || 12,
         }) : null,
+        )
         )
       )
     }
