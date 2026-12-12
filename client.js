@@ -2567,10 +2567,10 @@ async function readJsonResponse(response, label) {
             const structure = data.structure || {}
             const visual = data.visual || {}
             setLayoutNote(
-              '版面：blocker ' + (layout.blocker || 0) + ' / warn ' + (layout.warn || 0)
-              + ' · 结构：blocker ' + (structure.blocker || 0) + ' / warn ' + (structure.warn || 0)
-              + ' · 视觉：blocker ' + (visual.blocker || 0) + ' / warn ' + (visual.warn || 0)
-              + (data.blocker > 0 ? '　⚠ 有 blocker，建议先修再存' : '')
+              '版面：必须修 ' + (layout.blocker || 0) + ' / 建议看 ' + (layout.warn || 0)
+              + ' · 结构：必须修 ' + (structure.blocker || 0) + ' / 建议看 ' + (structure.warn || 0)
+              + ' · 视觉：必须修 ' + (visual.blocker || 0) + ' / 建议看 ' + (visual.warn || 0)
+              + (data.blocker > 0 ? '　⚠ 有必须修的项，建议先修再存' : '')
             )
           } else {
             setLayoutNote('体检失败：' + ((data && data.error) || '未知错误'))
