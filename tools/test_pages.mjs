@@ -395,5 +395,13 @@ check(serverSrc.includes('while time.time() < deadline and (Handler.prefetch_act
 check(editorHtmlSrc.includes('期间下拉先锁住') && editorHtmlSrc.includes("note.textContent = '整册换色中："),
   '换色提示写清耗时 + 下拉锁住 + 顶部进度')
 
+// 撤销要把配色字段也退回去 + 撤销后下一次操作必须重新留快照
+check(serverSrc.includes("self.compose['palette'] = result.get('palette') or ''"),
+  '撤销会把 compose.palette 一起退回（否则下拉还显示换后的颜色）')
+check(serverSrc.includes("(snaps / 'last-token.txt').unlink()"),
+  '撤销后清掉快照 token（否则下一次操作"内容没变"就不留快照，第二次撤销报没有可撤销）')
+check(serverSrc.includes("'palette': (self.compose or {}).get('palette') or ''"),
+  '快照旁注记下当时的配色，撤销才能还原')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

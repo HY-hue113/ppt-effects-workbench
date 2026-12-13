@@ -489,7 +489,8 @@ class Handler(BaseHTTPRequestHandler):
                 temp = target.with_suffix('.tmp')
                 shutil.copy2(deck, temp)
                 os.replace(temp, target)
-                sidecar.write_text(json.dumps({'label': label or '操作', 'at': time.strftime('%H:%M:%S')},
+                sidecar.write_text(json.dumps({'label': label or '操作', 'at': time.strftime('%H:%M:%S'),
+                                                'palette': (self.compose or {}).get('palette') or ''},
                                               ensure_ascii=False), encoding='utf-8')
             except Exception:  # noqa: BLE001
                 pass
@@ -559,7 +560,14 @@ class Handler(BaseHTTPRequestHandler):
                 os.replace(sidecar, used / sidecar.name)
         except Exception:  # noqa: BLE001
             pass
+        try:
+            # 撤销会把文件 mtime 一起还原成快照那一刻 → 「内容没变就跳过」的 token 会撞上，
+            # 导致下一次操作不留快照（撤销第二次就提示"没有可撤销的操作"）。清掉它。
+            (snaps / 'last-token.txt').unlink()
+        except Exception:  # noqa: BLE001
+            pass
         return {'label': meta.get('label') or '上一次操作',
+                'palette': meta.get('palette') or '',
                 'remaining': max(0, len(files) - 1),
                 'file': newest.name}
 
@@ -799,6 +807,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not result:
                     self.send_json({'ok': False, 'error': '没有可撤销的操作（快照用完了）'}, 400)
                     return
+                # 配色字段也要跟着退回（否则撤销了换色，下拉还显示换后的颜色）
+                self.compose['palette'] = result.get('palette') or ''
                 self.save_compose()                     # 按 deck_info 重算页数/页表
                 Handler.total_pages = int(self.compose.get('pageCount') or Handler.total_pages or 0)
                 self.stale_pages.clear()
