@@ -542,5 +542,9 @@ check(editorHtmlSrc.includes('function riskyOpText') && editorHtmlSrc.includes('
 check(editorHtmlSrc.includes('id="traitBar"') && editorHtmlSrc.includes('改效果/改结构请回工作台重新发起会话'),
   '编辑器顶部提示这册的体质与安全边界')
 
+// 单文件模式：写 compose 之前必须判空（换图 500 的回归）
+check(serverSrc.includes("if self.compose:      # 单文件模式没有组合状态") ,
+  '单文件模式换图不再往 None 上写 compose.imageFill')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

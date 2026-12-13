@@ -1276,8 +1276,9 @@ class Handler(BaseHTTPRequestHandler):
                     result = apply_images(self.deck, files, only, assign)
                     self.refresh_pages(result['pages'], reason='images')
                     self.mark_manual(result['pages'], 'image')
-                    self.compose['imageFill'] = {'count': len(files), 'pages': result['pages'],
-                                                 'at': time.strftime('%Y-%m-%dT%H:%M:%S')}
+                    if self.compose:      # 单文件模式没有组合状态，别往 None 上写
+                        self.compose['imageFill'] = {'count': len(files), 'pages': result['pages'],
+                                                     'at': time.strftime('%Y-%m-%dT%H:%M:%S')}
                     self.save_compose()
                     self.send_json({'ok': True, 'replaced': result['replaced'],
                                     'slots': result['slots'], 'images': len(files),
