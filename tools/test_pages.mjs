@@ -227,6 +227,7 @@ check(source.includes('组合稿还没提交：先回编辑器点'), '确认页�
 check(source.includes('改用页级编辑器'), '旧版队列能切回新版编辑器')
 const serverSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'page_editor_server.py'), 'utf8')
 const editorHtmlSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'page_editor.html'), 'utf8')
+const freeKitSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'free_kit.py'), 'utf8')
 check(serverSrc.includes("'/api/render-status'") && serverSrc.includes('total_pages'), '编辑器有渲染进度接口')
 check(editorHtmlSrc.includes('预览渲染中 ') && editorHtmlSrc.includes('renderNote'), '编辑器显示渲染进度（N / 总页数）')
 check(serverSrc.includes('def image_refs') && serverSrc.includes('def apply_images'), '图片槽覆盖背景/填充/图片形状')
@@ -392,8 +393,8 @@ check(serverSrc.includes('force_full') && serverSrc.includes('handler_cls.force_
   '整册换色后下一轮预渲染强制全删重渲（否则"已存在就跳过"会把新配色挡在门外）')
 check(serverSrc.includes('while time.time() < deadline and (Handler.prefetch_active or Handler.prefetch_again)'),
   '换色接口等重渲出完再返回（前端立刻取图不会拿到旧色）')
-check(editorHtmlSrc.includes('期间下拉先锁住') && editorHtmlSrc.includes("note.textContent = '整册换色中："),
-  '换色提示写清耗时 + 下拉锁住 + 顶部进度')
+check(editorHtmlSrc.includes('期间下拉先锁住') && editorHtmlSrc.includes("note.textContent = '换色中："),
+  '换色提示写清范围/耗时 + 下拉锁住 + 顶部进度')
 
 // 撤销要把配色字段也退回去 + 撤销后下一次操作必须重新留快照
 check(serverSrc.includes("self.compose['palette'] = result.get('palette') or ''"),
@@ -426,6 +427,20 @@ check(serverSrc.includes("WRITE_SINGLE = ('/api/fill', '/api/box', '/api/images'
   '单文件模式放行 fill/box/images/调页序/删页')
 check(serverSrc.includes("Handler.deck_origin") && !serverSrc.includes('self.deck).stem + \'.edited'),
   '编辑副本名按原件派生（不会出现 .edited.edited.pptx）')
+
+// 换色范围：Ctrl 点缩略图多选，只改选中的页
+check(editorHtmlSrc.includes("if (event.ctrlKey || event.metaKey)") && editorHtmlSrc.includes('togglePick'),
+  'Ctrl/⌘ 点缩略图切换「换色范围」')
+check(editorHtmlSrc.includes('pickRange') && editorHtmlSrc.includes('event.shiftKey'), 'Shift 点连选一片页')
+check(editorHtmlSrc.includes('.thumb.picked') && editorHtmlSrc.includes("'已选 ' + n + ' 页 ✕'"),
+  '选中的页有标记 + 头部有「已选 N 页」可点清空')
+check(editorHtmlSrc.includes("body: JSON.stringify({ name, pages })"), '换色请求带上选中页')
+check(freeKitSrc.includes("'--pages'") && freeKitSrc.includes('parse_pages_arg'),
+  'free_kit 支持 --pages 1,3,5-7')
+check(freeKitSrc.includes('if only:') && freeKitSrc.includes('按页改色不动主题'),
+  '按页改色不动主题/母版（否则等于整册换）')
+check(serverSrc.includes('partial') && serverSrc.includes("'changed': changed"),
+  '换完回报哪些页真的变了、哪些没变')
 
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

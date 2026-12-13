@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 import threading
 import time
 import webbrowser
@@ -1123,22 +1124,54 @@ class Handler(BaseHTTPRequestHandler):
                     name = str(payload.get('name') or '')
                     if not name:
                         raise ValueError('缺少配色名')
-                    self.invalidate_previews()
-                    proc = subprocess.run([sys.executable, str(HERE / 'free_kit.py'), 'recolor',
-                                           str(self.workspace), self.deck, name, '--in-place'],
-                                          capture_output=True, timeout=300)
+                    # pages=[] 或整册 → 整册换色（连主题一起改）；只给部分页 → 只改这些页（主题是全局的，不动）
+                    total_pages = int(Handler.total_pages or 0)
+                    picked = sorted({int(p) for p in (payload.get('pages') or [])
+                                     if str(p).strip().isdigit() and int(p) > 0})
+                    picked = [p for p in picked if not total_pages or p <= total_pages]
+                    partial = bool(picked) and (not total_pages or len(picked) < total_pages)
+                    args = [sys.executable, str(HERE / 'free_kit.py'), 'recolor',
+                            str(self.workspace), self.deck, name, '--in-place']
+                    before_xml = slide_part_bytes(self.deck, picked) if partial else {}
+                    if partial:
+                        args += ['--pages', ','.join(str(p) for p in picked)]
+                    # 不要把"先清图"放在改色前：那会启动后台重渲，正好和改色的写文件撞车（实测偶发 zip 写入失败）
+                    for attempt in (1, 2):
+                        proc = subprocess.run(args, capture_output=True, timeout=300)
+                        if proc.returncode == 0:
+                            break
+                        if attempt == 1:
+                            time.sleep(0.6)
                     if proc.returncode != 0:
                         raise RuntimeError((proc.stderr or proc.stdout).decode('utf-8', 'replace')[-400:])
                     self.compose['palette'] = name
-                    self.invalidate_previews()
-                    # 等这轮重渲染真的出完再回：不然前端立刻取图会拿到换色前的旧图
-                    deadline = time.time() + 90
-                    while time.time() < deadline and (Handler.prefetch_active or Handler.prefetch_again):
-                        time.sleep(0.3)
-                    waited = round(90 - max(0.0, deadline - time.time()), 1)
+                    self.compose['palettePages'] = picked if partial else []
+                    waited = 0.0
+                    changed = []
+                    unchanged = []
+                    if partial:
+                        self.refresh_pages(picked, reason='palette')
+                        # 用 slideN.xml 的字节比对判断"真的改了没有"（重渲是异步的，靠 png 会算不准）
+                        after_xml = slide_part_bytes(self.deck, picked)
+                        for page in picked:
+                            if before_xml.get(page) and after_xml.get(page) and after_xml[page] != before_xml[page]:
+                                changed.append(page)
+                            else:
+                                unchanged.append(page)
+                    else:
+                        self.invalidate_previews()
+                        # 等这轮重渲染真的出完再回：不然前端立刻取图会拿到换色前的旧图
+                        deadline = time.time() + 90
+                        while time.time() < deadline and (Handler.prefetch_active or Handler.prefetch_again):
+                            time.sleep(0.3)
+                        waited = round(90 - max(0.0, deadline - time.time()), 1)
                     self.save_compose()
-                    print('[palette]', name, '重渲等 %.1fs' % waited, flush=True)
-                    self.send_json({'ok': True, 'palette': name, 'waited': waited,
+                    print('[palette]', name, ('页 ' + ','.join(str(p) for p in picked)) if partial else '整册',
+                          '改动 %d 页 / 未变 %d 页' % (len(changed), len(unchanged)) if partial else '',
+                          '重渲等 %.1fs' % waited, flush=True)
+                    self.send_json({'ok': True, 'palette': name, 'pages': picked if partial else [],
+                                    'scope': 'partial' if partial else 'all', 'waited': waited,
+                                    'changed': changed, 'unchanged': unchanged,
                                     'raw': proc.stdout.decode('utf-8', 'replace')[-160:]})
                     return
                 else:  # submit
@@ -1260,6 +1293,32 @@ def load_materials(workspace):
     order = {'开场': 0, '目录': 1, '内容': 2, '结尾': 3}
     items.sort(key=lambda row: (order.get(row['category'], 9), row['name']))
     return items
+
+
+def slide_part_bytes(deck, pages):
+    """按页号取 slideN.xml 的原始字节（页号以 python-pptx 的顺序为准，不是文件名里的 N）。"""
+    out = {}
+    if not pages:
+        return out
+    try:
+        from pptx import Presentation
+        prs = Presentation(str(deck))
+        names = []
+        for slide in prs.slides:
+            try:
+                names.append(str(slide.part.partname).lstrip('/'))
+            except Exception:  # noqa: BLE001
+                names.append('')
+        with zipfile.ZipFile(deck) as z:
+            for page in pages:
+                if 1 <= page <= len(names) and names[page - 1]:
+                    try:
+                        out[page] = z.read(names[page - 1])
+                    except Exception:  # noqa: BLE001
+                        out[page] = b''
+    except Exception:  # noqa: BLE001
+        return out
+    return out
 
 
 def _pdf_stamp(deck):

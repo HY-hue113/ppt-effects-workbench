@@ -263,14 +263,36 @@ def cmd_list():
 
 # ---------- 改色 ----------
 
-def dominant_colors(pptx, top=6):
+def dominant_colors(pptx, top=6, only=None):
     z = zipfile.ZipFile(pptx)
     c = Counter()
     for n in z.namelist():
         if re.match(r'ppt/slides/slide\d+\.xml$', n):
+            if only:
+                m = re.match(r'ppt/slides/slide(\d+)\.xml$', n)
+                if not m or int(m.group(1)) not in only:
+                    continue
             c.update(re.findall(r'srgbClr val="([0-9A-Fa-f]{6})"', z.read(n).decode('utf-8', 'ignore')))
     return [k for k, _ in c.most_common(40)
             if k.upper() not in ('FFFFFF', '000000', 'F2F2F2', 'FAFAFA')][:top]
+
+
+def parse_pages_arg(raw):
+    """--pages 1,3,5-7 → {1,3,5,6,7}；给不出有效页码就返回空集（＝整册）。"""
+    only = set()
+    for chunk in str(raw or '').replace(' ', '').split(','):
+        if not chunk:
+            continue
+        try:
+            if '-' in chunk:
+                a, b = chunk.split('-', 1)
+                lo, hi = int(a), int(b)
+                only.update(range(min(lo, hi), max(lo, hi) + 1))
+            else:
+                only.add(int(chunk))
+        except ValueError:
+            continue
+    return {p for p in only if p > 0}
 
 
 def tint(hexc, amount):
@@ -329,7 +351,17 @@ def cmd_recolor(ws, name, palette):
         mx, mn = max(r, g, b), min(r, g, b)
         return (0 if mx == 0 else (mx - mn) / mx), mx
 
+    in_place = '--in-place' in sys.argv
+    # --pages 1,3,5-7：只改这几页。母版 / 版式 / 主题是**全局**的，动它们等于整册换色，所以按页改时跳过
+    only = set()
+    if '--pages' in sys.argv:
+        idx = sys.argv.index('--pages')
+        if len(sys.argv) > idx + 1:
+            only = parse_pages_arg(sys.argv[idx + 1])
+
     mapping = {}
+    # 映射始终按**整册**的主导色算（按页算的话，一页偏亮的稿会算出一堆近白色 → 看着没换色），
+    # 只是落笔范围由 --pages 限定
     for c in dominant_colors(src):
         s, v = hsv(c)
         if v > 0.90 and s < 0.20:
@@ -347,7 +379,6 @@ def cmd_recolor(ws, name, palette):
         else:
             mapping[c] = primary
 
-    in_place = '--in-place' in sys.argv
     if in_place:
         out = src
         backup = safe_export.backup_file(out) if out.exists() else ''
@@ -364,7 +395,11 @@ def cmd_recolor(ws, name, palette):
 
     n = 0
     for k in list(items):
-        if not re.match(r'ppt/(slides/slide\d+\.xml|slideMasters/.+|slideLayouts/.+|theme/.+)', k):
+        if only:
+            m = re.match(r'ppt/slides/slide(\d+)\.xml$', k)
+            if not m or int(m.group(1)) not in only:
+                continue
+        elif not re.match(r'ppt/(slides/slide\d+\.xml|slideMasters/.+|slideLayouts/.+|theme/.+)', k):
             continue
         s = items[k].decode('utf-8', 'ignore')
         o = s
@@ -379,6 +414,8 @@ def cmd_recolor(ws, name, palette):
              'dk2': dark, 'lt2': tint(primary, 0.85)}
     tn = 0
     for k in list(items):
+        if only:
+            break          # 按页改色不动主题（主题是整册共用的）
         if not re.match(r'ppt/theme/theme\d+\.xml$', k):
             continue
         s = items[k].decode('utf-8', 'ignore')

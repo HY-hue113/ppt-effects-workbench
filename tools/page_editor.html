@@ -26,6 +26,11 @@
   .thumb.on { border-color: #1d5fa7; background: #eff5fd; }
   .thumb.dragging { opacity: .4; }
   .thumb.drop { border-color: #e08a1e; background: #fff6e8; }
+  /* 换色范围选中：蓝色虚线框 + 角标勾，跟"当前页"的蓝色实线框区分开 */
+  .thumb.picked { border-color: #1d5fa7; border-style: dashed; background: #eef4fd; }
+  .thumb.picked::before { content: '✓'; position: absolute; right: 4px; top: 4px; z-index: 2;
+    width: 16px; height: 16px; border-radius: 50%; background: #1d5fa7; color: #fff;
+    font-size: 11px; line-height: 16px; text-align: center; }
   .thumb.drop::after { content: '放这里'; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
     background: #e08a1e; color: #fff; font-size: 11px; line-height: 18px; padding: 0 8px; border-radius: 4px; pointer-events: none; }
   /* 页操作放在缩略图上：hover 出现复制/删除，作用在你指的那一页 */
@@ -97,7 +102,8 @@
   <span class="spacer"></span>
   <span id="renderNote" style="font-size:12px;opacity:.75;margin-left:6px"></span>
   <span id="composeBar" style="display:none; gap:6px; align-items:center">
-    <select id="paletteSel" title="整册换色" style="height:28px;border-radius:6px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:12px"></select>
+    <select id="paletteSel" title="整册换色（Ctrl 点缩略图可只改几页）" style="height:28px;border-radius:6px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:12px"></select>
+    <span id="pickChip" hidden title="点这里清空换色范围" style="font-size:11.5px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.22);cursor:pointer;white-space:nowrap">已选 0 页 ✕</span>
     <button id="addMat">＋ 素材页</button>
     <button class="primary" id="submitCompose">提交组合稿</button>
   </span>
@@ -148,9 +154,38 @@
 <script>
   const state = {
     insMode: 'object', data: null, page: 1, selected: null, pendingText: new Map(), pendingImage: new Map(),
+    picked: new Set(),          // 换色范围（Ctrl 点缩略图加进来的页号）
     stamp: Date.now() };
   const $ = (id) => document.getElementById(id);
   const key = (page, shape) => page + '::' + shape;
+
+  // ---------- 换色范围：Ctrl/⌘ 点缩略图多选（Shift 连选）----------
+  function paintPicks() {
+    thumbEls().forEach((el) => el.classList.toggle('picked', state.picked.has(Number(el.dataset.page))));
+    const chip = $('pickChip');
+    if (!chip) return;
+    const n = state.picked.size;
+    chip.hidden = !n;
+    chip.textContent = '已选 ' + n + ' 页 ✕';
+    $('paletteSel').title = n ? '只给选中的 ' + n + ' 页换色' : '整册换色（Ctrl 点缩略图可只改几页）';
+  }
+
+  function togglePick(page) {
+    if (state.picked.has(page)) state.picked.delete(page);
+    else state.picked.add(page);
+    paintPicks();
+  }
+
+  function pickRange(from, to) {
+    const lo = Math.min(from, to); const hi = Math.max(from, to);
+    for (let p = lo; p <= hi; p += 1) state.picked.add(p);
+    paintPicks();
+  }
+
+  function clearPicks() {
+    state.picked.clear();
+    paintPicks();
+  }
 
   async function load() {
     const data = await (await fetch('/api/data')).json();
@@ -171,7 +206,18 @@
         thumbImg.dataset.retried = '1';
         setTimeout(() => { thumbImg.src = '/api/preview?page=' + page.page + '&thumb=1&v=' + Date.now(); }, 900);
       };
-      box.onclick = () => showPage(page.page);
+      box.onclick = (event) => {
+        // Ctrl/⌘ 点：把这页加进「换色范围」；Shift 点：从当前页连选一片；普通点：只翻页
+        if (event.ctrlKey || event.metaKey) {
+          togglePick(page.page);
+          return;
+        }
+        if (event.shiftKey) {
+          pickRange(state.page, page.page);
+          return;
+        }
+        showPage(page.page);
+      };
       wireThumbDrag(box, page.page);
       thumbs.appendChild(box);
     });
@@ -187,7 +233,10 @@
       await loadPalettes(data.compose.palette || '');
     }
     state.page = Math.min(Math.max(1, state.page), Math.max(1, data.pages.length));
+    // 页被删/插过之后，已选的页码要跟着清掉不存在的
+    state.picked = new Set([...state.picked].filter((p) => p >= 1 && p <= data.pages.length));
     showPage(state.page);
+    paintPicks();
     startThumbPoll();
   }
 
@@ -1175,19 +1224,27 @@
     const sel = $('paletteSel');
     const note = $('renderNote');
     const started = Date.now();
-    // 换色要整册重出图（10–20 秒）：下拉先锁住、顶部写清在干什么，别让人以为没反应
+    const pages = [...state.picked].sort((a, b) => a - b);
+    const scope = pages.length ? '选中的 ' + pages.length + ' 页' : '整册 ' + (state.data ? state.data.pages.length : '') + ' 页';
+    // 换色要重出图：下拉先锁住、顶部写清在干什么，别让人以为没反应
     sel.disabled = true;
-    if (note) note.textContent = '整册换色中：' + name + '…（' + (state.data ? state.data.pages.length : '') + ' 页要重出图）';
-    $('msg').textContent = '正在整册换色：' + name + '…（' + (state.data ? state.data.pages.length : '') + ' 页要重出图，10–60 秒，图多更久；期间下拉先锁住）';
+    if (note) note.textContent = '换色中：' + name + '（' + scope + '）';
+    $('msg').textContent = '正在换色：' + name + '（' + scope + '）' +
+      (pages.length ? '，只重出这几页' : '，整册重出图 10–60 秒，图多更久') + '；期间下拉先锁住';
     try {
       const out = await (await fetch('/api/palette', {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }),
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name, pages }),
       })).json();
       if (!out.ok) { $('msg').textContent = '换色失败：' + out.error; return; }
       const seconds = Math.round((Date.now() - started) / 100) / 10;
-      $('msg').textContent = '已换色：' + name + '（用了 ' + seconds + ' 秒；想回退点「撤销」）';
+      const done = (out.pages && out.pages.length) ? '（第 ' + out.pages.join('、') + ' 页）' : '（整册）';
+      const stuck = (out.unchanged || []).length;
+      $('msg').textContent = '已换色：' + name + done + '，用了 ' + seconds + ' 秒；想回退点「撤销」'
+        + (stuck ? '　⚠ 第 ' + out.unchanged.join('、') + ' 页没变化：颜色来自母版/主题，或这页本身没有可换的颜色（要改这些页请清空范围后整册换）' : '');
       state.stamp = Date.now();
       await load();
+      paintPicks();
     } catch (error) {
       $('msg').textContent = '换色失败：' + error.message + '（编辑器服务可能已重启，刷新页面重试）';
     } finally {
@@ -1195,6 +1252,7 @@
       if (note) note.textContent = '';
     }
   };
+  $('pickChip').onclick = () => clearPicks();
   $('submitCompose').onclick = async () => {
     $('msg').textContent = '提交中…';
     const out = await (await fetch('/api/submit', {
