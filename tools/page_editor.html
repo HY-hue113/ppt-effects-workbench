@@ -1162,7 +1162,7 @@
   $('paletteSel').onchange = async (event) => {
     const name = event.target.value;
     if (!name) return;
-    $('msg').textContent = '正在整册换色：' + name + '…';
+    $('msg').textContent = '正在整册换色：' + name + '…（' + (state.data ? state.data.pages.length : '') + ' 页要重出图，约 10–20 秒）';
     try {
       const out = await (await fetch('/api/palette', {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }),

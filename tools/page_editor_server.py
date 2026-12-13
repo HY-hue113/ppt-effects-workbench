@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """页级编辑台（MVP）：本机网页里按页改文字/换图，另存为新 PPTX；可调 PowerPoint 放映看真实动效。
 
 用法：
@@ -235,6 +235,7 @@ class Handler(BaseHTTPRequestHandler):
     busy = threading.Event()         # 有页操作在跑：后台预渲染暂停
     prefetch_active = False          # 是否已有一轮后台预渲染在跑
     prefetch_again = False           # 跑的过程中又被 invalidate 了：这一轮结束再补一轮
+    force_full = False               # 下一轮预渲染必须全删重渲（换色这类整册变化）
     stale_pages = set()              # 这些页的 PDF 已过期，必须单页重渲
     refresh_active = 0               # 正在后台重渲的脏页批次数（>0 表示还没干净）
     compose = None       # 组合模式状态（dict）或 None
@@ -280,13 +281,12 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:  # noqa: BLE001
             pass
         if self.prefetch_active:
-            # 已有整册预渲染在跑：让它跑完再补一轮。
-            # 老做法是直接 return —— 结果那轮跑的是改动前的内容/已经跑过这些页，页面永远缺图，
-            # 只能靠缩略图请求逐页补（每页 1–3 秒，串行）。
-            # 注意 Handler 每请求新建实例，这里必须写类属性
+            # 已有整册预渲染在跑：让它跑完再补一轮，并且下一轮必须全删重渲
             Handler.prefetch_again = True
+            Handler.force_full = True
             return
         Handler.prefetch_active = True
+        Handler.force_full = True
         threading.Thread(target=run_prefetch, args=(Handler,), daemon=True).start()
 
     def refresh_pages(self, pages, reason=''):
@@ -1060,8 +1060,15 @@ class Handler(BaseHTTPRequestHandler):
                         raise RuntimeError((proc.stderr or proc.stdout).decode('utf-8', 'replace')[-400:])
                     self.compose['palette'] = name
                     self.invalidate_previews()
+                    # 等这轮重渲染真的出完再回：不然前端立刻取图会拿到换色前的旧图
+                    deadline = time.time() + 90
+                    while time.time() < deadline and (Handler.prefetch_active or Handler.prefetch_again):
+                        time.sleep(0.3)
+                    waited = round(90 - max(0.0, deadline - time.time()), 1)
                     self.save_compose()
-                    self.send_json({'ok': True, 'palette': name, 'raw': proc.stdout.decode('utf-8', 'replace')[-160:]})
+                    print('[palette]', name, '重渲等 %.1fs' % waited, flush=True)
+                    self.send_json({'ok': True, 'palette': name, 'waited': waited,
+                                    'raw': proc.stdout.decode('utf-8', 'replace')[-160:]})
                     return
                 else:  # submit
                     self.compose['palette'] = str(payload.get('palette') or '')
@@ -1563,6 +1570,15 @@ def prefetch_previews(handler_cls, deck, pages, chunk=8):
         shutil.copy2(deck, source)
     except Exception:  # noqa: BLE001
         source = Path(deck)
+    if getattr(handler_cls, 'force_full', False):
+        # 整册都变了（换色）：先上一轮留下的旧图必须清掉，否则下面的"已存在就跳过"会把新配色挡在门外
+        for pattern in ('p*.png', 't*.png'):
+            for path in tmp.glob(pattern):
+                try:
+                    path.unlink()
+                except Exception:  # noqa: BLE001
+                    pass
+        handler_cls.force_full = False
     first = tmp / 'p01.png'
     if total and not first.exists():          # 先给首屏（走常驻实例，约 0.5s），PDF 后面慢慢导
         if not handler_cls.ensure_render(handler_cls, 1):

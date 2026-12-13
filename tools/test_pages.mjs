@@ -387,5 +387,12 @@ check(editorHtmlSrc.includes('flex-wrap: wrap') && editorHtmlSrc.includes('max-w
 check(editorHtmlSrc.includes("sel.insertBefore(blank, sel.firstChild)") && editorHtmlSrc.includes("sel.selectedIndex = 0"),
   '配色占位项永远在第一位，对不上就退回「未改」')
 
+// 配色自检：换色必须真的换（预渲染第二轮不能跳过旧图）
+check(serverSrc.includes('force_full') && serverSrc.includes('handler_cls.force_full = False'),
+  '整册换色后下一轮预渲染强制全删重渲（否则"已存在就跳过"会把新配色挡在门外）')
+check(serverSrc.includes('while time.time() < deadline and (Handler.prefetch_active or Handler.prefetch_again)'),
+  '换色接口等重渲出完再返回（前端立刻取图不会拿到旧色）')
+check(editorHtmlSrc.includes('要重出图，约 10–20 秒'), '换色提示写清耗时')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
