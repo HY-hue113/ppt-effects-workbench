@@ -510,6 +510,22 @@
     try {
       const out = await (await fetch('/api/images')).json();
       if (!out.ok) { $('imgNeed').textContent = '统计失败：' + out.error; return; }
+      const rows = (out.pages || []).filter((row) => row.slots.length);
+      const groups = [];
+      rows.forEach((row) => {
+        const last = groups[groups.length - 1];
+        if (last && last.n === row.slots.length && row.page === last.to + 1) last.to = row.page;
+        else groups.push({ from: row.page, to: row.page, n: row.slots.length });
+      });
+      const pages = out.pages || [];
+      const current = pages.find((row) => row.page === state.page) || { slots: [] };
+      const offNow = (current.refs || []).filter((ref) => ref.offscreen).length;
+      const list = groups.map((g) => (g.from === g.to ? '第 ' + g.from + ' 页' : '第 ' + g.from + '–' + g.to + ' 页')
+        + ' 每页 ' + g.n + ' 张').join('；');
+      $('imgNeed').innerHTML = '整册共 <b>' + out.total + '</b> 个图片槽'
+        + (list ? '（按页：' + list + '）' : '')
+        + '；当前第 ' + state.page + ' 页 ' + current.slots.length + ' 张'
+        + (offNow ? '（其中 ' + offNow + ' 张停在画布外，轮播类素材放映才看见）' : '');
       const byPart = (out.parts || []).filter((row) => row.name).map((row) => {
         const n = (out.pages || [])
           .filter((page) => page.page >= row.from && page.page <= row.to)

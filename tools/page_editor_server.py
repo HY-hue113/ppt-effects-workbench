@@ -219,7 +219,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({'ok': True, 'palettes': palettes_of(self.workspace)})
             return
         if url.path == '/api/images':
-            pages = image_slots(self.deck)
+            pages = image_refs(self.deck)
             parts = (self.compose or {}).get('parts') or []
             total = sum(len(item['slots']) for item in pages)
             self.send_json({'ok': True, 'pages': pages, 'parts': parts, 'total': total})
@@ -393,25 +393,12 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError('先选图片（可以多选）')
                     only = payload.get('pages') or None
                     only = [int(x) for x in only] if only else None
-                    slots = image_slots(self.deck)
-                    targets = []
-                    for item in slots:
-                        if only and item['page'] not in only:
-                            continue
-                        for name in item['slots']:
-                            targets.append((item['page'], name))
-                    if not targets:
-                        raise ValueError('选中的页里没有图片槽')
-                    ops = []
-                    for idx, (page, shape) in enumerate(targets):
-                        data = files[idx % len(files)]
-                        ops.append({'page': page, 'shape': shape, 'data': data, 'name': 'fill.png'})
-                    applied = apply(str(self.deck), {'text': [], 'images': ops}, str(self.deck), in_place=True)
+                    result = apply_images(self.deck, files, only)
                     self.invalidate_previews()
                     self.save_compose()
-                    self.send_json({'ok': True, 'replaced': applied.get('changed', len(ops)),
-                                    'slots': len(targets), 'images': len(files),
-                                    'pages': sorted({page for page, _ in targets})})
+                    self.send_json({'ok': True, 'replaced': result['replaced'],
+                                    'slots': result['slots'], 'images': len(files),
+                                    'pages': result['pages']})
                     return
                 elif path == '/api/palette':
                     name = str(payload.get('name') or '')
@@ -581,16 +568,117 @@ def pdf_png(pdf, page, width):
         doc.close()
 
 
-def image_slots(deck):
-    """每页图片槽（图片形状按阅读顺序），用于换图提示与批量替换。"""
+A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main'
+R_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+
+
+def image_refs(deck):
+    """每页所有「图片引用」：背景图 / 形状图片填充 / 图片形状，按文档顺序（≈ 绘制顺序）。"""
     from pptx import Presentation
     prs = Presentation(str(deck))
     pages = []
     for index, slide in enumerate(prs.slides, 1):
-        pics = [shape for shape in slide.shapes if shape.shape_type == 13]
-        pics.sort(key=lambda shape: (int(shape.top or 0), int(shape.left or 0)))
-        pages.append({'page': index, 'slots': [shape.name for shape in pics]})
+        refs = []
+        seen = set()
+        for blip in slide._element.iter('{%s}blip' % A_NS):
+            rid = blip.get('{%s}embed' % R_NS)
+            if not rid or rid in seen:
+                continue
+            seen.add(rid)
+            # 找它挂在谁身上：背景 / 某个形状
+            parent = blip
+            label = '图片'
+            while parent is not None:
+                tag = parent.tag.split('}')[-1]
+                if tag == 'sp':
+                    name = parent.find('.//{http://schemas.openxmlformats.org/presentationml/2006/main}cNvPr')
+                    label = '形状 %s' % (name.get('name') if name is not None else '')
+                    break
+                if tag == 'bg':
+                    label = '背景图'
+                    break
+                parent = parent.getparent()
+            offscreen = False
+            try:
+                owner = blip.getparent()
+                while owner is not None and owner.tag.split('}')[-1] not in ('sp', 'pic'):
+                    owner = owner.getparent()
+                if owner is not None:
+                    xfrm = owner.find('.//{http://schemas.openxmlformats.org/drawingml/2006/main}xfrm')
+                    if xfrm is not None:
+                        off = xfrm.find('{http://schemas.openxmlformats.org/drawingml/2006/main}off')
+                        if off is not None:
+                            left = int(off.get('x') or 0)
+                            top = int(off.get('y') or 0)
+                            offscreen = left < 0 or top < 0
+            except Exception:  # noqa: BLE001
+                pass
+            refs.append({'rid': rid, 'label': label, 'offscreen': offscreen})
+        pages.append({'page': index, 'slots': [row['label'] for row in refs], 'refs': refs})
     return pages
+
+
+def replace_part_image(part, data):
+    """把某个图片部件的内容换掉：尽量保持原格式，避免 PPT 里格式不符。"""
+    from io import BytesIO
+    try:
+        from PIL import Image
+    except Exception:  # noqa: BLE001
+        part._blob = data
+        return
+    try:
+        original = Image.open(BytesIO(part.blob))
+        fmt = (original.format or 'PNG').upper()
+    except Exception:  # noqa: BLE001
+        fmt = 'PNG'
+    try:
+        fresh = Image.open(BytesIO(data))
+        fresh.load()
+    except Exception:  # noqa: BLE001
+        part._blob = data
+        return
+    if fmt in ('JPG', 'JPEG'):
+        fresh = fresh.convert('RGB')
+        fmt = 'JPEG'
+    elif fmt == 'PNG':
+        if fresh.mode not in ('RGB', 'RGBA'):
+            fresh = fresh.convert('RGB')
+    buffer = BytesIO()
+    fresh.save(buffer, format=fmt)
+    part._blob = buffer.getvalue()
+
+
+def apply_images(deck, files, only_pages=None):
+    """按页序 + 文档顺序，把图片依次换进所有图片引用（背景图也算）。"""
+    import base64
+    from pptx import Presentation
+    from safe_export import save_pptx_inplace
+    prs = Presentation(str(deck))
+    targets = []
+    for row in image_refs(deck):
+        if only_pages and row['page'] not in only_pages:
+            continue
+        for ref in row['refs']:
+            targets.append((row['page'], ref['rid'], ref['label']))
+    if not targets:
+        raise ValueError('选中的页里没有图片槽')
+    payloads = []
+    for item in files:
+        text = str(item)
+        if ',' in text:
+            text = text.split(',', 1)[1]
+        payloads.append(base64.b64decode(text))
+    replaced = 0
+    for index, (page, rid, _label) in enumerate(targets):
+        try:
+            part = prs.slides[page - 1].part.rels[rid].target_part
+        except Exception:  # noqa: BLE001
+            continue
+        replace_part_image(part, payloads[index % len(payloads)])
+        replaced += 1
+    if replaced:
+        save_pptx_inplace(prs, str(deck), notes='page_editor.images')
+    return {'replaced': replaced, 'slots': len(targets), 'pages': sorted({row[0] for row in targets})}
 
 
 def compose_setup(workspace, run_id, source, mode_name, effect=''):
