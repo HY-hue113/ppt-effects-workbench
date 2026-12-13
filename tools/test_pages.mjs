@@ -411,11 +411,13 @@ check(serverSrc.includes('not (Handler.refresh_active or 0)'),
 check(serverSrc.includes('Handler.rendered_stamp = _pdf_stamp(self.deck)'),
   '脏页重渲完 / 搬页后同步戳，别让守卫误判')
 
-// 换图面板只算画布内图片位
-check(editorHtmlSrc.includes('张图（画布内）') && editorHtmlSrc.includes('不计入清单'),
-  '换图面板只数画布内的图片位，画布外单独提示')
-check(editorHtmlSrc.includes('页有图内图片位'), '换图面板摘要改成"N 页有图内图片位 · 每页 1–M 张"')
-check(editorHtmlSrc.includes("（另有 ' + row.off + ' 张画布外）"), '按页分配列表标出画布外张数')
+// 换图面板：只算画布内、且把「插入图片」和「整页背景填充」分开
+check(editorHtmlSrc.includes('张插入图片（画布内）') && editorHtmlSrc.includes('不计入清单'),
+  '换图面板只数画布内的插入图片，画布外单独提示')
+check(editorHtmlSrc.includes("' 页有插入图片 · 每页 1–'"), '换图面板摘要改成"N 页有插入图片 · 每页 1–M 张"')
+check(editorHtmlSrc.includes('整页背景图片填充') && editorHtmlSrc.includes('不能跟着平滑滑动'),
+  '整页背景图与插入图片分开提示（背景不能跟 morph 滑）')
+check(editorHtmlSrc.includes("（另有 ' + row.picOff + ' 张画布外）"), '按页分配列表标出画布外张数')
 
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
