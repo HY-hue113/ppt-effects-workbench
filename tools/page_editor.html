@@ -90,6 +90,11 @@
   footer .ok { color: #1d7a45; }
   footer .bad { color: #a12f2f; }
   #msg { margin-left: auto; color: #245; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #flowBar .fstep { padding: 3px 9px; border-radius: 999px; background: #fff; border: 1px solid #dbe3ee; cursor: pointer; white-space: nowrap; }
+  #flowBar .fstep b { color: #1d5fa7; }
+  #flowBar .fstep.on { background: #1d5fa7; border-color: #1d5fa7; color: #fff; }
+  #flowBar .fstep.on b { color: #fff; }
+  #flowBar .farrow { color: #9fb3cc; }
 </style>
 </head>
 <body>
@@ -112,6 +117,8 @@
   <button id="undo" title="有未保存的改字/换图时＝放弃它们；没有时＝撤销上一次写盘的操作（页操作 / 填文本 / 换图 / 换色）">撤销</button>
   <button id="show" title="在 PowerPoint 里放映本页（会抢焦点，快捷键 Shift+F5）">▶</button>
 </header>
+<div id="flowBar" style="display:none; align-items:center; gap:6px; padding:6px 14px; background:#f2f6fc;
+     border-bottom:1px solid #dbe3ee; font-size:12px; color:#334; flex-wrap:wrap"></div>
 <div id="drawer" style="display:none; position:fixed; inset:0; background:rgba(10,20,35,.38); z-index:60">
   <div style="position:absolute; right:0; top:0; bottom:0; width:min(620px,94vw); background:#fff; padding:14px 16px; overflow:auto; box-shadow:-8px 0 24px rgba(0,0,0,.18)">
     <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px">
@@ -231,12 +238,20 @@
     }
     if (data.compose) {
       await loadPalettes(data.compose.palette || '');
+      if (!state.slotTotal) {
+        // 流程条要显示"本册多少个图片位"：只取一次，换图后再重取
+        try {
+          const imgs = await (await fetch('/api/images')).json();
+          state.slotTotal = imgs.total || 0;
+        } catch (_error) { /* 忽略 */ }
+      }
     }
     state.page = Math.min(Math.max(1, state.page), Math.max(1, data.pages.length));
     // 页被删/插过之后，已选的页码要跟着清掉不存在的
     state.picked = new Set([...state.picked].filter((p) => p >= 1 && p <= data.pages.length));
     showPage(state.page);
     paintPicks();
+    renderFlow();
     startThumbPoll();
   }
 
@@ -423,6 +438,54 @@
     const res = await (await fetch('/api/materials')).json();
     state.materials = res.materials || [];
     state.cat = '全部';
+  }
+
+  // ---------- 顶部流程条：加素材 → 给图 → 文字 → 保存 → 提交 ----------
+  function renderFlow() {
+    const bar = $('flowBar');
+    if (!bar) return;
+    const compose = state.data && state.data.compose;
+    if (!compose) { bar.style.display = 'none'; return; }
+    bar.style.display = 'flex';
+    const parts = compose.parts || [];
+    const mats = state.materials || [];
+    let need = 0;
+    parts.forEach((part) => {
+      const m = mats.find((item) => item.name === part.name);
+      if (m && m.imageCount) need += m.imageCount * Math.max(1, (part.to - part.from + 1) / (m.pages || m.imageCount || 1) * 1);
+    });
+    // 素材声明的总张数（按插入份数换算）：一份素材的 imageCount 覆盖它自己的 pages 页
+    need = 0;
+    parts.forEach((part) => {
+      const m = mats.find((item) => item.name === part.name);
+      if (!m) return;
+      const span = Math.max(1, (part.to || 1) - (part.from || 1) + 1);
+      const base = m.pages || span;
+      need += Math.round((m.imageCount || 0) * (span / base));
+    });
+    const slots = state.slotTotal || 0;
+    const pending = state.pendingText.size + state.pendingImage.size;
+    const submitted = !!compose.submitted;
+    const step = (id, label, value, act, on) =>
+      '<span class="fstep' + (on ? ' on' : '') + '"' + (act ? ' data-act="' + act + '"' : '') + '>' +
+      label + (value !== null ? ' <b>' + value + '</b>' : '') + '</span>';
+    bar.innerHTML = [
+      step('mat', '① 素材', parts.length ? parts.length + ' 个' : '未加', 'mat', !parts.length),
+      step('img', '② 图片', '需 ' + need + ' 张 / ' + slots + ' 位', 'img', false),
+      step('txt', '③ 文字', '文档自动填充', 'txt', false),
+      step('save', '④ 保存', pending ? pending + ' 处未存' : '已同步', 'save', pending > 0),
+      step('submit', '⑤ 提交', submitted ? '已提交' : '未提交', 'submit', !submitted),
+    ].join('<span class="farrow">›</span>');
+    bar.querySelectorAll('.fstep').forEach((el) => {
+      el.onclick = () => {
+        const act = el.dataset.act;
+        if (act === 'mat') $('addMat') && $('addMat').click();
+        else if (act === 'img') setInsMode('image');
+        else if (act === 'txt') { if (!fill.page) fill.page = state.page; setInsMode('fill'); }
+        else if (act === 'save') $('save') && $('save').click();
+        else if (act === 'submit') $('submitCompose') && $('submitCompose').click();
+      };
+    });
   }
 
   let opBusy = false;
@@ -704,6 +767,7 @@
       bar.style.display = pending ? 'flex' : 'none';
       if (pending) $('pendingText').textContent = '有 ' + pending + ' 处改动还没保存（改字 / 换图是暂存的）';
     }
+    renderFlow();
   }
 
   $('save').onclick = async () => {
@@ -1180,6 +1244,7 @@
       if (!out.ok) { if ($('imgMsg')) $('imgMsg').textContent = '失败：' + out.error; return; }
       if ($('imgMsg')) $('imgMsg').textContent = '换好 ' + out.replaced + ' 张，只重渲第 ' + (out.pages || []).join('、') + ' 页…';
       lastSlots = [];
+      state.slotTotal = 0;
       await waitDirty(out.pages || [], 15000);
       await load();
     } catch (error) {

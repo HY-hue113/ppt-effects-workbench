@@ -674,6 +674,7 @@ class Handler(BaseHTTPRequestHandler):
                     'submitted': bool(self.compose.get('submittedAt')),
                     'palette': self.compose.get('palette') or '',
                     'effect': self.compose.get('effect') or '',
+                    'parts': self.compose.get('parts') or [],
                 }
             self.send_json(data)
             return
@@ -730,7 +731,23 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({'ok': True, 'pages': pages, 'parts': parts, 'total': total})
             return
         if url.path == '/api/materials':
-            self.send_json({'ok': True, 'materials': self.materials or []})
+            # 每个素材带上「声明需要几张图」（image-groups.json）——旧版按素材需要整体算张数就是照这个
+            rows = []
+            for item in (self.materials or []):
+                row = dict(item)
+                groups = []
+                path = Path(item.get('dir') or '') / 'image-groups.json'
+                try:
+                    if path.exists():
+                        groups = json.loads(path.read_text(encoding='utf-8')).get('groups') or []
+                except Exception:  # noqa: BLE001
+                    groups = []
+                row['imageCount'] = len(groups)
+                row['imageSlots'] = [{'page': slot.get('page'), 'carrier': slot.get('carrier'),
+                                      'shape': slot.get('shape')}
+                                     for group in groups for slot in (group.get('slots') or [])]
+                rows.append(row)
+            self.send_json({'ok': True, 'materials': rows})
             return
         if url.path == '/api/material-shot':
             query = parse_qs(url.query)

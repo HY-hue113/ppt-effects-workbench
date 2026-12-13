@@ -442,5 +442,15 @@ check(freeKitSrc.includes('if only:') && freeKitSrc.includes('按页改色不动
 check(serverSrc.includes('partial') && serverSrc.includes("'changed': changed"),
   '换完回报哪些页真的变了、哪些没变')
 
+// 顶部流程条：加素材 → 给图 → 文字 → 保存 → 提交
+check(editorHtmlSrc.includes('id="flowBar"') && editorHtmlSrc.includes('function renderFlow'),
+  '编辑器顶部有流程条（素材 → 图片 → 文字 → 保存 → 提交）')
+check(editorHtmlSrc.includes('② 图片') && editorHtmlSrc.includes("'需 ' + need + ' 张"),
+  '流程条显示素材声明的图片需求张数和本册图片位数')
+check(serverSrc.includes("row['imageCount'] = len(groups)"),
+  '/api/materials 带上材质声明的图片张数（image-groups.json）')
+check(serverSrc.includes("'parts': self.compose.get('parts') or []"),
+  '/api/data 带回 compose.parts，流程条才能算素材份数')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
