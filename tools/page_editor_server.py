@@ -352,8 +352,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({'ok': False, 'error': '当前是单文件编辑模式，没有组合状态'}, 400)
             return
         try:
-            self.busy.set()
-            with self.render_lock, self.lock:   # COM 串行：预览与页操作不能同时开 PowerPoint
+            # 不再设置 busy：页操作和后台渲染互不等待（之前 busy 与渲染线程互等，/api/box 会挂死）
+            # 只拿状态锁：COM/渲染锁交给后台，页操作拿不到锁会挂死（实测 /api/box 300s 超时）
+            with self.lock:
                 self.snapshot()
                 if path == '/api/page/insert':
                     material = str(payload.get('material') or '')
@@ -807,6 +808,16 @@ def prefetch_previews(handler_cls, deck, pages, chunk=8):
     tmp = Path(handler_cls.tmp)
     while handler_cls.busy.is_set():
         time.sleep(0.4)
+    first = tmp / 'p01.png'
+    if total and not first.exists():          # 先给首屏（约 4s），PDF 后面慢慢导
+        with handler_cls.render_lock:
+            if not first.exists():
+                try:
+                    subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(deck),
+                                    str(tmp), '1', '--force', '--no-compare'],
+                                   capture_output=True, timeout=300)
+                except Exception:  # noqa: BLE001
+                    pass
     pdf = ensure_pdf(deck, tmp, handler_cls.render_lock)
     if pdf is None:
         page = 1
