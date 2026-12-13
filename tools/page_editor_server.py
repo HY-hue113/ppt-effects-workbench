@@ -744,7 +744,8 @@ class Handler(BaseHTTPRequestHandler):
                     groups = []
                 row['imageCount'] = len(groups)
                 # 动态素材：页数由图数决定（规则和旧版工作台一致：n+1 / 2n+2 / fixed）
-                row['dyn'] = item.get('dyn') or None
+                row['dyn'] = item.get('dynamic') or item.get('dyn') or None
+                row['pageRule'] = item.get('pageRule') or None
                 units = []
                 mp = Path(item.get('dir') or '') / 'materials.json'
                 try:
@@ -754,7 +755,12 @@ class Handler(BaseHTTPRequestHandler):
                     units = []
                 seq = next((u for u in units if str(u.get('type')) == 'sequence'), None)
                 body = []
-                if seq:
+                rule = item.get('pageRule') or {}
+                if rule.get('repeatable') and rule.get('pages'):
+                    span = rule.get('pages') or []
+                    if isinstance(span, list) and len(span) >= 2:
+                        body = list(range(int(span[0]), int(span[1]) + 1))
+                elif seq:
                     raw = seq.get('pages')
                     try:
                         if isinstance(raw, list):
@@ -1353,8 +1359,12 @@ def load_materials(workspace):
         return []
     data = json.loads(index.read_text(encoding='utf-8'))
     items = []
+    # 素材清单里的路径有相对有绝对：相对 previewDir 按效果库解析，相对 shotDir 按工作区解析
+    lib_effects = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:\DSH效果库\ppt-effects') / 'effects'
     for name, meta in (data.get('materials') or {}).items():
         preview = Path(meta.get('previewDir') or '')
+        if str(preview) and not preview.is_absolute():
+            preview = lib_effects / preview
         folder = preview.parent if str(preview) else None
         if not folder or not (folder / 'source.pptx').exists():
             continue
@@ -1365,9 +1375,12 @@ def load_materials(workspace):
             'kind': meta.get('kind') or '',
             'pages': int(meta.get('pages') or len(shots) or 1),
             'shots': shots,
-            'shotDir': str(meta.get('shotDir') or ''),
+            'shotDir': str((Path(workspace) / 'free' / Path(meta.get('shotDir')))
+                           if meta.get('shotDir') and not Path(meta.get('shotDir')).is_absolute()
+                           else (meta.get('shotDir') or '')),
             'dir': str(folder),
-            'dyn': meta.get('dyn') or None,          # 动态素材：图数 → 页数
+            'dyn': meta.get('dynamic') or meta.get('dyn') or None,   # 动态素材：图数 → 页数
+            'pageRule': meta.get('pageRule') or None,                 # 可重复结构：head / 单元页 / tail
         })
     order = {'开场': 0, '目录': 1, '内容': 2, '结尾': 3}
     items.sort(key=lambda row: (order.get(row['category'], 9), row['name']))

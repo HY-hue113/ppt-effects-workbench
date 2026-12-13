@@ -457,9 +457,28 @@ check(editorHtmlSrc.includes("pagesForImgCount") && editorHtmlSrc.includes("是�
   '选动态素材时弹确认（给几张图 → 页数）')
 check(editorHtmlSrc.includes("(m.dyn && m.dyn.rule && m.dyn.rule !== 'fixed' ? ' · <b"),
   '素材卡片上标出「页数可调」')
-check(serverSrc.includes("'dyn': meta.get('dyn') or None") && serverSrc.includes("row['body'] = body"),
+check(serverSrc.includes("row['dyn'] = item.get('dynamic')") && serverSrc.includes("row['body'] = body"),
   '/api/materials 下发 dyn 规则与主体块页范围')
 check(serverSrc.includes("while extra > 0 and block"), '按目标页数补插主体块（InsertFromFile 一次只能搬一份源页）')
+
+// 素材清单要带 dynamic / pageRule（工作区 free/assets.json 由 tools/free_assets.py 生成）
+{
+  const assetsPath = path.join(PLUGIN_ROOT, '..', 'free', 'assets.json')
+  try {
+    const assets = JSON.parse(fs.readFileSync(assetsPath, 'utf8'))
+    const mats = assets.materials || {}
+    const dyn = Object.values(mats).filter((m) => (m.dynamic || {}).rule && m.dynamic.rule !== 'fixed')
+    check(dyn.length >= 3, '素材清单里有动态素材（当前 ' + dyn.length + ' 个）')
+    const love = mats['开场-love字动'] || {}
+    check((love.dynamic || {}).rule === '2n+2', '开场-love字动 的规则是 2n+2（页数 = 图数×2+2）')
+    check(!!(love.pageRule && love.pageRule.repeatable), '素材带 pageRule（可重复结构 head/单元/tail）')
+  } catch (error) {
+    check(false, '读不到工作区 free/assets.json：' + error.message)
+  }
+}
+check(serverSrc.includes("'dyn': meta.get('dynamic') or meta.get('dyn')"),
+  '服务端把 dynamic 作为 dyn 下发')
+check(serverSrc.includes('lib_effects / preview'), '素材清单里的相对路径按效果库解析')
 
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
