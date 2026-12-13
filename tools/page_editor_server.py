@@ -275,6 +275,18 @@ class Handler(BaseHTTPRequestHandler):
             thumb = query.get('thumb', ['0'])[0] == '1'
             out = Path(self.tmp) / ('p%02d.png' % page)
             if not out.exists():
+                # 后台正在重渲：最多等 2 秒，拿不到锁就先给占位图，不阻塞请求
+                got = self.render_lock.acquire(timeout=2.0)
+                if not got:
+                    body = placeholder_png()
+                    self.send_response(200)
+                    self.send_header('content-type', 'image/png')
+                    self.send_header('x-pending', '1')
+                    self.send_header('content-length', str(len(body)))
+                    self.end_headers()
+                    self._write(body)
+                    return
+                self.render_lock.release()
                 if thumb:
                     self.kick_render(page)
                     body = placeholder_png()
@@ -419,13 +431,16 @@ class Handler(BaseHTTPRequestHandler):
                             png.unlink()
                         except Exception:  # noqa: BLE001
                             pass
-                        with self.render_lock:
-                            try:
-                                subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(self.deck),
-                                                str(self.tmp), str(target_page), '--force', '--no-compare'],
-                                               capture_output=True, timeout=300)
-                            except Exception:  # noqa: BLE001
-                                pass
+                        got = self.render_lock.acquire(timeout=30)
+                        try:
+                            subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(self.deck),
+                                            str(self.tmp), str(target_page), '--force', '--no-compare'],
+                                           capture_output=True, timeout=300)
+                        except Exception:  # noqa: BLE001
+                            pass
+                        finally:
+                            if got:
+                                self.render_lock.release()
                         self.stale_pages.discard(target_page)
 
                     threading.Thread(target=_rerender, daemon=True).start()
