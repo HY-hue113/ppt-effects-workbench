@@ -419,5 +419,13 @@ check(editorHtmlSrc.includes('整页背景图片填充') && editorHtmlSrc.includ
   '整页背景图与插入图片分开提示（背景不能跟 morph 滑）')
 check(editorHtmlSrc.includes("（另有 ' + row.picOff + ' 张画布外）"), '按页分配列表标出画布外张数')
 
+// 单文件模式：改字/换图/填文本/拖框/调页序 都要能用，且只写编辑副本
+check(serverSrc.includes('def work_deck') && serverSrc.includes("stem + '.edited.pptx'"),
+  '单文件模式写 <原件>.edited.pptx，不碰用户原件')
+check(serverSrc.includes("WRITE_SINGLE = ('/api/fill', '/api/box', '/api/images', '/api/page/move'"),
+  '单文件模式放行 fill/box/images/调页序/删页')
+check(serverSrc.includes("Handler.deck_origin") && !serverSrc.includes('self.deck).stem + \'.edited'),
+  '编辑副本名按原件派生（不会出现 .edited.edited.pptx）')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

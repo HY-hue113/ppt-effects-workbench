@@ -259,6 +259,27 @@ class Handler(BaseHTTPRequestHandler):
     def compose_dir(self):
         return Path(self.compose['deck']).parent if self.compose else None
 
+    def work_deck(self):
+        """写入目标：组合模式就是组合稿本身；单文件模式第一次写之前先复制出 <原件>.edited.pptx。
+
+        单文件模式绝不能改用户原件（那是最近成品），所以所有写操作都落到编辑副本上。
+        """
+        if self.compose:
+            return str(self.deck)
+        origin = Path(getattr(Handler, 'deck_origin', '') or self.deck)
+        edited = origin.with_name(origin.stem + '.edited.pptx')
+        current = Path(self.deck)
+        try:
+            same = current.resolve() == edited.resolve()
+        except Exception:  # noqa: BLE001
+            same = False
+        if not same:
+            if not edited.exists():
+                shutil.copy2(origin, edited)
+            Handler.deck = str(edited)
+            return str(edited)
+        return str(current)
+
     def save_compose(self):
         if not self.compose:
             return
@@ -835,7 +856,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({'ok': False, 'error': str(error)}, 500)
             return
         if path == '/api/apply':
-            out = Path(self.deck) if self.compose else Path(self.deck).with_name(Path(self.deck).stem + '.edited.pptx')
+            # 单文件模式：写到编辑副本上（第一次写之前由 work_deck() 复制出来）
+            target = self.work_deck()
+            out = Path(target)
             dirty = sorted({int(op.get('page') or 0) for group in ('text', 'images')
                             for op in (payload.get(group) or [])})
             marks = []
@@ -849,7 +872,11 @@ class Handler(BaseHTTPRequestHandler):
                     if self.compose:
                         self.snapshot('改字 / 换图')
                     mark('snapshot')
-                    result = apply(str(self.deck), payload, str(out), in_place=bool(self.compose))
+                    result = apply(str(self.deck), payload, str(out), in_place=True)
+                    if not self.compose:
+                        # 单文件模式：改动落在 <原件>.edited.pptx，deck 已由 work_deck() 指过去，
+                        # 预览/后续操作都以它为基准（以前没指过去 → 预览永远渲原稿、改动被下一次覆盖）
+                        result['deck'] = str(out)
                 mark('apply')
                 if dirty:
                     # 只重渲动过的页（19 页稿原来要等整册 19 秒，现在一页 ~0.5 秒）
@@ -866,9 +893,14 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as error:  # noqa: BLE001
                 self.send_json({'ok': False, 'error': str(error)}, 500)
             return
-        if self.compose is None:
+        WRITE_SINGLE = ('/api/fill', '/api/box', '/api/images', '/api/page/move',
+                        '/api/page/delete', '/api/page/duplicate')
+        if self.compose is None and path not in WRITE_SINGLE:
             self.send_json({'ok': False, 'error': '当前是单文件编辑模式，没有组合状态'}, 400)
             return
+        if self.compose is None:
+            # 单文件模式的写操作一律落到编辑副本，绝不改用户原件
+            self.deck = self.work_deck()
         try:
             # 不再设置 busy：页操作和后台渲染互不等待（之前 busy 与渲染线程互等，/api/box 会挂死）
             # 只拿状态锁：COM/渲染锁交给后台，页操作拿不到锁会挂死（实测 /api/box 300s 超时）
@@ -908,8 +940,9 @@ class Handler(BaseHTTPRequestHandler):
                     self.save_compose()
                     print('[move] %d->%d 搬了 %d 张图（0 次重渲）' % (src, dst, permuted), flush=True)
                     self.send_json({'ok': True, **result, 'permuted': permuted,
-                                    'compose': {'pageCount': self.compose.get('pageCount'),
-                                                'pages': self.compose.get('pages')}})
+                                    'compose': ({'pageCount': self.compose.get('pageCount'),
+                                                 'pages': self.compose.get('pages')}
+                                                if self.compose else None)})
                     return
                 elif path == '/api/page/duplicate':
                     result = deck_duplicate(self.deck, int(payload.get('page')),
@@ -1005,14 +1038,22 @@ class Handler(BaseHTTPRequestHandler):
                             written += 1
                             if shape.name not in names:
                                 names.append(shape.name)
-                    save_pptx_inplace(prs, str(self.deck), notes='page_editor.fill')
+                    # 单文件模式写 .edited.pptx（不动用户原件），并把 deck 指过去，后续按它继续
+                    base = Path(getattr(Handler, 'deck_origin', '') or self.deck)
+                    target = (str(self.deck) if self.compose
+                              else str(base.with_name(base.stem + '.edited.pptx')))
+                    save_pptx_inplace(prs, target, notes='page_editor.fill')
+                    if not self.compose:
+                        Handler.deck = target
+                        summary['deck'] = target
                     summary['written'] = written
                     summary['filled'] = names
                     summary['rendered'] = self.refresh_pages(pages_used, reason='fill')
                     note = ('第 %s 页自动填文本' % '、'.join(str(n) for n in pages_used)
                             if len(pages_used) <= 3 else '第 %d 页自动填文本（%d 页）' % (pages_used[0], len(pages_used)))
-                    self.compose['notes'] = ('%s；%s' % (self.compose.get('notes') or '', note)).strip('；')
-                    self.save_compose()
+                    if self.compose:
+                        self.compose['notes'] = ('%s；%s' % (self.compose.get('notes') or '', note)).strip('；')
+                        self.save_compose()
                     self.send_json(summary)
                     return
                 elif path == '/api/box':
@@ -1117,10 +1158,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.stale_pages.intersection_update(range(1, (Handler.total_pages or 0) + 1))
                 self.invalidate_previews()
                 self.save_compose()
-                self.send_json({'ok': True, **result, 'compose': {
+                self.send_json({'ok': True, **result, 'compose': ({
                     'pageCount': self.compose.get('pageCount'),
                     'pages': self.compose.get('pages'),
-                }})
+                } if self.compose else None)})
         except Exception as error:  # noqa: BLE001
             self.send_json({'ok': False, 'error': str(error)}, 500)
         finally:
@@ -1749,6 +1790,7 @@ def main() -> int:
     except Exception:  # noqa: BLE001
         pass
     Handler.deck = str(deck)
+    Handler.deck_origin = str(deck)      # 单文件模式：编辑副本永远由这份原件的名字派生
     Handler.tmp = tempfile.mkdtemp(prefix='page-editor-')
     try:
         from pptx import Presentation
