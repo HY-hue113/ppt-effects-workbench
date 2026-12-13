@@ -756,16 +756,6 @@
     renderObject(state.selected);
   }
 
-  const groupPages = (rows) => {
-    const groups = [];
-    rows.forEach((row) => {
-      const last = groups[groups.length - 1];
-      if (last && last.n === row.slots.length && row.page === last.to + 1) last.to = row.page;
-      else groups.push({ from: row.page, to: row.page, n: row.slots.length });
-    });
-    return groups;
-  };
-
   async function renderImagePanel() {
     if (!lastSlots.length) {
       try {
@@ -775,31 +765,35 @@
     }
     // 拉图是异步的：等回来时用户可能已经切到别的页签，别把人家面板盖掉
     if (state.insMode !== 'image') return;
-    const rows = lastSlots.filter((row) => row.slots.length);
+    // 「需要外来图片」只算画布内的：素材自带的画布外图片位不列进清单，否则页数和张数都会虚高
+    const allRows = lastSlots.filter((row) => row.slots.length)
+      .map((row) => {
+        const refs = row.refs || [];
+        const off = refs.filter((ref) => ref.offscreen).length;
+        return { ...row, off, vis: refs.length - off };
+      });
+    const rows = allRows.filter((row) => row.vis > 0);
     const parts = lastParts || [];
-    const total = rows.reduce((sum, row) => sum + row.slots.length, 0);
-    const current = rows.find((row) => row.page === state.page) || { slots: [] };
-    const offNow = (current.refs || []).filter((ref) => ref.offscreen).length;
-    const groups = groupPages(rows).sort((a, b) => (b.to - b.from + 1) * b.n - (a.to - a.from + 1) * a.n);
-    const phrase = (g) => (g.from === g.to ? '第 ' + g.from + ' 页' : '第 ' + g.from + '–' + g.to + ' 页') + ' 每页 ' + g.n + ' 张';
-    const others = groups.slice(1);
-    const spread = others.length
-      ? Math.min(...others.map((g) => g.n)) + '–' + Math.max(...others.map((g) => g.n))
-      : '';
-    const summary = groups.length
-      ? phrase(groups[0]) + (others.length ? '；其余页 ' + (spread.split('–')[0] === spread.split('–')[1] ? spread.split('–')[0] : spread) + ' 张/页' : '')
-      : '这册没有图片槽';
+    const total = rows.reduce((sum, row) => sum + row.vis, 0);
+    const offTotal = allRows.reduce((sum, row) => sum + row.off, 0);
+    const current = allRows.find((row) => row.page === state.page) || { slots: [], vis: 0, off: 0 };
+    const offNow = current.off || 0;
+    const maxN = rows.reduce((max, row) => Math.max(max, row.vis), 0);
+    const summary = rows.length
+      ? rows.length + ' 页有图内图片位 · 每页 1–' + maxN + ' 张（点「按页分配」逐页看）'
+      : '这册没有图内图片位';
     const body = $('insBody');
     body.innerHTML = `
       <div style="padding:12px 14px">
         <div style="display:flex;align-items:baseline;gap:6px">
           <b style="font-size:32px;line-height:1">${total}</b>
-          <span style="font-size:13px;color:#667">张图</span>
-          <span style="margin-left:auto;font-size:13px;color:#334">本页 ${current.slots.length} 张</span>
+          <span style="font-size:13px;color:#667">张图（画布内）</span>
+          <span style="margin-left:auto;font-size:13px;color:#334">本页 ${current.vis} 张</span>
         </div>
-        <div style="font-size:12px;color:#99a;margin-top:4px">${summary || '这册没有图片槽'}</div>
+        <div style="font-size:12px;color:#99a;margin-top:4px">${summary || '这册没有图内图片位'}</div>
+        ${offTotal ? '<div style="font-size:12px;color:#889;margin-top:2px">另有 ' + offTotal + ' 张在画布外（素材自带，不计入清单）</div>' : ''}
       ${''}
-        ${offNow ? '<div style="font-size:12px;color:#b26a00;margin-top:4px">本页 ' + offNow + ' 张在画布外，放映才见</div>' : ''}
+        ${offNow ? '<div style="font-size:12px;color:#b26a00;margin-top:4px">本页另有 ' + offNow + ' 张在画布外，放映才见</div>' : ''}
         ${(parts || []).filter((p) => p.declaredPages && p.declaredPages !== p.actualPages)
             .map((p) => '<div style="font-size:12px;color:#b26a00;margin-top:2px">' + p.name + ' 声明 ' + p.declaredPages + ' 页，实际 ' + p.actualPages + ' 页</div>').join('')}
         <div style="display:flex;gap:8px;margin:14px 0 10px;flex-wrap:wrap">
@@ -1074,16 +1068,23 @@
   function renderAssignBox() {
     const box = $('assignBox');
     if (!box || !assignOpen) return;
-    const rows = lastSlots.filter((row) => row.slots.length);
+    // 只列画布内的图片位（素材自带的画布外图片位不算"要你填"的）
+    const rows = lastSlots.filter((row) => row.slots.length)
+      .map((row) => {
+        const off = (row.refs || []).filter((ref) => ref.offscreen).length;
+        return { ...row, off, vis: row.slots.length - off };
+      })
+      .filter((row) => row.vis > 0);
     if (rows.some((row) => row.page === assignTarget) === false) assignTarget = rows[0] ? rows[0].page : state.page;
     box.innerHTML = '<div style="font-size:12px;color:#889;margin-bottom:6px">点一行页，再点下面的图，按顺序填</div>';
     rows.forEach((row) => {
       const picked = imgAssign[row.page] || [];
       const line = document.createElement('div');
       line.className = 'insRow' + (row.page === assignTarget ? ' on' : '');
-      const done = picked.length >= row.slots.length;
+      const done = picked.length >= row.vis;
       line.innerHTML = '<b style="min-width:58px">第 ' + row.page + ' 页</b>'
-        + '<span style="color:' + (done ? '#2a7' : '#b26a00') + '">' + row.slots.length + ' 张</span>'
+        + '<span style="color:' + (done ? '#2a7' : '#b26a00') + '">' + row.vis + ' 张</span>'
+        + (row.off ? '<span style="color:#99a;font-size:11px">（另有 ' + row.off + ' 张画布外）</span>' : '')
         + '<span style="color:#667;margin-left:auto">' + (picked.length ? picked.map((i) => '#' + (i + 1)).join(' ') : '未分配') + '</span>';
       line.onclick = () => { assignTarget = row.page; renderAssignBox(); };
       box.appendChild(line);
