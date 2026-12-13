@@ -3354,7 +3354,9 @@ async function readJsonResponse(response, label) {
     const [composeNote, setComposeNote] = React.useState('')
     const [composeEffect, setComposeEffect] = React.useState('')
     const [composeUrl, setComposeUrl] = React.useState('')
+    const [composeError, setComposeError] = React.useState('')
     const [fillBusy, setFillBusy] = React.useState(false)
+    const [fillOpen, setFillOpen] = React.useState(false)
     const [fillNote, setFillNote] = React.useState('')
     const [specOpen, setSpecOpen] = React.useState(false)
     const [refillOpen, setRefillOpen] = React.useState(false)
@@ -4138,14 +4140,19 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           }
           if (data && data.ok && data.url) {
             setComposeUrl(data.url)
+            setComposeError('')
             window.open(data.url, '_blank', 'noopener')
             setComposeNote('编辑器已打开；排好后点「提交组合稿」，再回来点「刷新状态」。')
             setTimeout(() => { refreshCompose(run) }, 5000)
           } else {
-            setComposeNote('打不开编辑器：' + ((data && data.error) || '未知错误'))
+            const message = (data && data.error) || '未知错误'
+            setComposeError(message)
+            setComposeNote('打不开编辑器：' + message)
           }
         } catch (error) {
-          setComposeNote('打不开编辑器：' + (error && error.message ? error.message : String(error)))
+          const message = error && error.message ? error.message : String(error)
+          setComposeError(message)
+          setComposeNote('打不开编辑器：' + message)
         } finally {
           setComposeBusy(false)
         }
@@ -7696,10 +7703,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
                 try { window.localStorage.removeItem('ppt-workbench-compose-run') } catch (_error) { /* ignore */ }
               },
             }, '换一份新的'),
-            h('button', {
+            composeError ? h('button', {
               type: 'button', style: { ...S.button, height: 44, fontSize: 12 },
+              title: '只有在「打开编辑器」失败时才出现：切回旧版队列流程',
               onClick: () => { setFreeLegacy(true); setComposeNote('已切回旧版队列流程') },
-            }, '打不开？用旧版队列'),
+            }, '打不开？切回旧版队列') : null,
           ),
           composeNote ? h('p', { style: S.hint }, composeNote) : null,
           compose ? h('div', { style: { ...S.chips, marginTop: 8 } },
@@ -7712,38 +7720,47 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           ) : h('p', { style: S.hint }, '还没建组合稿：点「打开编辑器」，排好后点编辑器里的「提交组合稿」。'),
           composeRun ? h('p', { style: S.hint }, '组合稿编号：' + composeRun) : null,
           h('div', { style: { marginTop: 12, paddingTop: 10, borderTop: '1px dashed var(--dsw-alias-border-l2)' } },
-            h('div', { style: { ...S.fieldLabel, fontSize: 14 } }, '自动填文本（可选，直接写进组合稿）'),
-            h('p', { style: S.hint }, '单页填共用 fillPage/fillTitle/fillTexts（这一页本来有字会先问你）；整份文档按页拆、逐框预览在编辑器右侧「填文本」页签（那边还能改起始页与页数）。'),
-            h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 } },
-              h('span', { style: S.hint }, '第'),
-              h('input', {
-                value: fkFields.fillPage,
-                style: { ...S.input, width: 72, height: 36, textAlign: 'center' },
-                placeholder: '1',
-                onChange: (event) => fkSet('fillPage', event.target.value),
-              }),
-              h('span', { style: S.hint }, '页'),
-              h('input', {
-                value: fkFields.fillTitle,
-                style: { ...S.input, flex: 1, minWidth: 160, height: 36 },
-                placeholder: '标题（留空就只填正文）',
-                onChange: (event) => fkSet('fillTitle', event.target.value),
-              }),
-            ),
-            h('textarea', {
-              value: fkFields.fillTexts,
-              style: { ...S.textarea, minHeight: 62, marginTop: 6 },
-              placeholder: '正文，一行一段；正文比文本框多时，剩下的并进最后一个框',
-              onChange: (event) => fkSet('fillTexts', event.target.value),
-            }),
-            h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' } },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+              h('span', { style: { ...S.fieldLabel, fontSize: 14, margin: 0 } }, '自动填文本（单页快填）'),
               h('button', {
-                type: 'button', style: { ...S.button, height: 36 },
-                disabled: fillBusy || composeBusy,
-                onClick: requestFill,
-              }, fillBusy ? '写入中…' : '写进组合稿'),
-              fillNote ? h('span', { style: S.hint }, fillNote) : null,
+                type: 'button',
+                style: { ...S.button, height: 30, fontSize: 12, padding: '0 12px' },
+                onClick: () => setFillOpen((previous) => !previous),
+              }, fillOpen ? '收起' : '展开'),
             ),
+            h('p', { style: S.hint }, '逐框预览、整份文档按页拆在编辑器右侧「填文本」页签；这里只做单页快填（共用 fillPage/fillTitle/fillTexts）。'),
+            fillOpen ? h('div', null,
+              h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 } },
+                h('span', { style: S.hint }, '第'),
+                h('input', {
+                  value: fkFields.fillPage,
+                  style: { ...S.input, width: 72, height: 36, textAlign: 'center' },
+                  placeholder: '1',
+                  onChange: (event) => fkSet('fillPage', event.target.value),
+                }),
+                h('span', { style: S.hint }, '页'),
+                h('input', {
+                  value: fkFields.fillTitle,
+                  style: { ...S.input, flex: 1, minWidth: 160, height: 36 },
+                  placeholder: '标题（留空就只填正文）',
+                  onChange: (event) => fkSet('fillTitle', event.target.value),
+                }),
+              ),
+              h('textarea', {
+                value: fkFields.fillTexts,
+                style: { ...S.textarea, minHeight: 62, marginTop: 6 },
+                placeholder: '正文，一行一段；正文比文本框多时，剩下的并进最后一个框',
+                onChange: (event) => fkSet('fillTexts', event.target.value),
+              }),
+              h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' } },
+                h('button', {
+                  type: 'button', style: { ...S.button, height: 36 },
+                  disabled: fillBusy || composeBusy,
+                  onClick: requestFill,
+                }, fillBusy ? '写入中…' : '写进组合稿'),
+                fillNote ? h('span', { style: S.hint }, fillNote) : null,
+              ),
+            ) : null,
           ),
         ) : null,
         h('div', { id: 'stage-run', style: S.card },

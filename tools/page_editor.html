@@ -27,6 +27,12 @@
   .thumb.drop { border-color: #e08a1e; background: #fff6e8; }
   .thumb.drop::after { content: '放这里'; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
     background: #e08a1e; color: #fff; font-size: 11px; line-height: 18px; padding: 0 8px; border-radius: 4px; pointer-events: none; }
+  /* 页操作放在缩略图上：hover 出现复制/删除，作用在你指的那一页 */
+  .thumbActs { position: absolute; right: 4px; top: 4px; display: none; gap: 2px; }
+  .thumb:hover .thumbActs { display: flex; }
+  .thumbAct { width: 20px; height: 20px; padding: 0; font-size: 12px; line-height: 18px; cursor: pointer;
+    border: 1px solid #cfd8e6; border-radius: 4px; background: rgba(255,255,255,.94); color: #334; }
+  .thumbAct:hover { border-color: #1d5fa7; color: #1d5fa7; }
   .thumb img { width: 100%; display: block; border-radius: 4px; background: #f6f8fb; aspect-ratio: 16/9; object-fit: contain; }
   .thumb span { display: block; text-align: center; font-size: 11px; color: #556; }
   #stageWrap { overflow: auto; padding: 12px; display: flex; align-items: flex-start; justify-content: center; }
@@ -71,6 +77,10 @@
   .empty { color: #889; font-size: 12px; margin-top: 8px; }
   #imgPrev { max-width: 100%; max-height: 120px; border-radius: 6px; border: 1px solid #dbe3ee; margin-top: 6px; display: none; }
   footer { flex: 0 0 auto; display: flex; gap: 14px; align-items: center; padding: 6px 14px; background: #fff; border-top: 1px solid #dfe6f0; font-size: 12px; color: #556; }
+  #pendingBar { flex: 0 0 auto; display: flex; gap: 10px; align-items: center; padding: 6px 14px;
+    background: #fff8ec; border-bottom: 1px solid #f0c27a; font-size: 12.5px; color: #8a5a00; }
+  #pendingBar button { padding: 3px 10px; font-size: 12px; border-radius: 6px; border: 1px solid #d8b16a; background: #fff; color: #8a5a00; }
+  #pendingBar button:hover { border-color: #b8860b; }
   footer .ok { color: #1d7a45; }
   footer .bad { color: #a12f2f; }
   #msg { margin-left: auto; color: #245; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -88,14 +98,12 @@
   <span id="composeBar" style="display:none; gap:6px; align-items:center">
     <select id="paletteSel" title="整册换色" style="height:28px;border-radius:6px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:12px"></select>
     <button id="addMat">＋ 素材页</button>
-    <button id="dupPage" title="复制当前页">复制</button>
-    <button id="delPage" title="删除当前页">删除</button>
     <button class="primary" id="submitCompose">提交组合稿</button>
   </span>
   <label style="font-size:12px;display:flex;align-items:center;gap:5px;white-space:nowrap;flex:0 0 auto"><input type="checkbox" id="showHot" checked>显示热区</label>
   <button class="primary" id="save">保存为新文件</button>
   <button id="undo">撤销修改</button>
-  <button id="show">放映本页</button>
+  <button id="show" title="在 PowerPoint 里放映本页（会抢焦点，快捷键 Shift+F5）">▶</button>
 </header>
 <div id="drawer" style="display:none; position:fixed; inset:0; background:rgba(10,20,35,.38); z-index:60">
   <div style="position:absolute; right:0; top:0; bottom:0; width:min(620px,94vw); background:#fff; padding:14px 16px; overflow:auto; box-shadow:-8px 0 24px rgba(0,0,0,.18)">
@@ -108,6 +116,11 @@
     <div id="drawerTabs" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px"></div>
     <div id="drawerList" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:10px"></div>
   </div>
+</div>
+<div id="pendingBar" style="display:none">
+  <span id="pendingText"></span>
+  <button id="pendingSave">保存</button>
+  <button id="pendingDrop">放弃</button>
 </div>
 <main>
   <aside class="pane" id="thumbsPane">
@@ -219,6 +232,58 @@
       pageOp('move', { from, to }, '把第 ' + from + ' 页移到第 ' + to + ' 页').then((out) => {
         if (out) showPage(to);
       });
+    });
+
+    // 悬停角标：复制 / 删除这一页（作用在你指的那一页，不是"当前页"）
+    const acts = document.createElement('div');
+    acts.className = 'thumbActs';
+    const dup = document.createElement('button');
+    dup.type = 'button';
+    dup.className = 'thumbAct';
+    dup.title = '复制第 ' + page + ' 页';
+    dup.textContent = '⧉';
+    dup.onclick = (event) => {
+      event.stopPropagation();
+      pageOp('duplicate', { page }, '复制第 ' + page + ' 页');
+    };
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'thumbAct';
+    del.title = '删除第 ' + page + ' 页';
+    del.textContent = '×';
+    del.onclick = (event) => {
+      event.stopPropagation();
+      if (state.data.pages.length <= 1) { $('msg').textContent = '只剩一页，不能删'; return; }
+      pageOp('delete', { page }, '删除第 ' + page + ' 页');
+    };
+    acts.append(dup, del);
+    box.appendChild(acts);
+
+    // 双击：跨屏拖不稳，给个精确落位的兜底
+    box.addEventListener('dblclick', (event) => {
+      event.stopPropagation();
+      const total = state.data.pages.length;
+      const answer = window.prompt('把第 ' + page + ' 页移到第几页？（1–' + total + '）', String(page));
+      if (answer === null) return;
+      const target = Number(String(answer).replace(/[^0-9]/g, ''));
+      if (!target || target < 1 || target > total || target === page) return;
+      pageOp('move', { from: page, to: target }, '把第 ' + page + ' 页移到第 ' + target + ' 页').then((out) => {
+        if (out) showPage(target);
+      });
+    });
+  }
+
+  // 拖到列表上下边缘就自动滚，31 页也能一次拖到头
+  function wireThumbAutoScroll() {
+    const box = $('thumbs');
+    if (!box) return;
+    box.addEventListener('dragover', (event) => {
+      if (!dragFrom) return;
+      event.preventDefault();
+      const rect = box.getBoundingClientRect();
+      const edge = 40;
+      if (event.clientY - rect.top < edge) box.scrollTop -= 14;
+      else if (rect.bottom - event.clientY < edge) box.scrollTop += 14;
     });
   }
 
@@ -573,6 +638,11 @@
       save.textContent = pending ? base + ' · ' + pending + ' 处' : base;
       save.classList.toggle('pending', pending > 0);
     }
+    const bar = $('pendingBar');
+    if (bar) {
+      bar.style.display = pending ? 'flex' : 'none';
+      if (pending) $('pendingText').textContent = '有 ' + pending + ' 处改动还没保存（改字 / 换图是暂存的）';
+    }
   }
 
   $('save').onclick = async () => {
@@ -611,14 +681,9 @@
   $('shot').onerror = () => { $('stageHint').style.display = 'flex'; $('stageHint').textContent = '这一页渲染失败'; };
   $('showHot').onchange = () => $('stage').classList.toggle('hide-hot', !$('showHot').checked);
 
-  // 组合模式按钮
+  // 组合模式按钮（复制 / 删除 已挪到缩略图悬停角标）
   $('addMat').onclick = () => { renderDrawer(); $('drawer').style.display = 'block'; };
   $('closeDrawer').onclick = () => { $('drawer').style.display = 'none'; };
-  $('dupPage').onclick = () => pageOp('duplicate', { page: state.page });
-  $('delPage').onclick = () => {
-    if (state.data.pages.length <= 1) { $('msg').textContent = '只剩一页，不能删'; return; }
-    pageOp('delete', { page: state.page });
-  };
   let imgFiles = [];
   let imgAssign = {};
   let assignTarget = 1;
@@ -1073,9 +1138,18 @@
   };
   document.addEventListener('keydown', (event) => {
     if (event.ctrlKey && event.key.toLowerCase() === 's') { event.preventDefault(); $('save').click(); }
+    if (event.shiftKey && event.key === 'F5') { event.preventDefault(); $('show').click(); }
     if (event.key === 'ArrowLeft') showPage(state.page - 1);
     if (event.key === 'ArrowRight') showPage(state.page + 1);
   });
+  // 未保存提示条：改字/换图是暂存的，别让人以为已经写了
+  $('pendingSave').onclick = () => $('save').click();
+  $('pendingDrop').onclick = () => {
+    state.pendingText.clear(); state.pendingImage.clear();
+    $('msg').textContent = '已放弃未保存的修改';
+    load();
+  };
+  wireThumbAutoScroll();
   load();
 </script>
 </body>

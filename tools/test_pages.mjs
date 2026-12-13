@@ -323,8 +323,8 @@ check(!editorHtmlSrc.includes('id="openImg"') && !editorHtmlSrc.includes('id="op
   '删掉头部的「换图 / 填文本」（右侧页签就够了）')
 check(!editorHtmlSrc.includes('id="upPage"') && !editorHtmlSrc.includes('id="downPage"'),
   '删掉「上移 / 下移」（拖缩略图就行）')
-check(editorHtmlSrc.includes('id="dupPage"') && editorHtmlSrc.includes('id="delPage"')
-  && editorHtmlSrc.includes('id="submitCompose"'), '复制 / 删除 / 提交组合稿 还在')
+check(editorHtmlSrc.includes('id="addMat"') && editorHtmlSrc.includes('id="submitCompose"'),
+  '＋素材页 / 提交组合稿 还在（复制删除已挪到缩略图角标）')
 check(editorHtmlSrc.includes("if (state.insMode !== 'image') return;"),
   '换图面板异步回来时先看页签，别盖掉别的面板')
 check(editorHtmlSrc.includes('配色：未改'), '配色下拉没换色时显示「未改」，不假装已换')
@@ -344,6 +344,20 @@ check(editorHtmlSrc.includes("save.textContent = pending ? base + ' · ' + pendi
 check(editorHtmlSrc.includes("save.classList.toggle('pending'") && editorHtmlSrc.includes('#save.pending'),
   '有未保存改动时保存按钮描琥珀边')
 check(editorHtmlSrc.includes('检查：残留'), '保存后的检查文案改成「检查：残留 / 溢出」')
+
+// 一/二批：页操作挪到缩略图、放映改图标、旧版队列只在出错时出现、填文本默认收起、长稿拖动
+check(!editorHtmlSrc.includes('id="dupPage"') && !editorHtmlSrc.includes('id="delPage"')
+  && editorHtmlSrc.includes('thumbActs'), '复制 / 删除挪到缩略图悬停角标')
+check(editorHtmlSrc.includes("dup.title = '复制第 '") && editorHtmlSrc.includes("del.title = '删除第 '"),
+  '角标作用在你指的那一页，不是当前页')
+check(editorHtmlSrc.includes('wireThumbAutoScroll'), '拖到缩略图列表上下边缘自动滚动')
+check(editorHtmlSrc.includes("box.addEventListener('dblclick'"), '双击缩略图可精确移到第 N 页')
+check(editorHtmlSrc.includes('id="pendingBar"') && editorHtmlSrc.includes('还没保存'), '有未保存时出琥珀提示条')
+check(editorHtmlSrc.includes('Shift+F5') && editorHtmlSrc.includes('会抢焦点'), '放映本页改图标 + Shift+F5')
+check(source.includes('setComposeError') && source.includes("composeError ? h('button'"),
+  '「打不开？切回旧版队列」只在编辑器起不来时出现')
+check(source.includes('自动填文本（单页快填）') && source.includes('setFillOpen'),
+  '第 3 步自动填文本默认收起，可展开')
 
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
