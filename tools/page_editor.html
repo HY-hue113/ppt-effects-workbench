@@ -87,12 +87,8 @@
   <span id="composeBar" style="display:none; gap:6px; align-items:center">
     <select id="paletteSel" title="整册换色" style="height:28px;border-radius:6px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:12px"></select>
     <button id="addMat">＋ 素材页</button>
-    <button id="openImg">换图</button>
-    <button id="openFill">填文本</button>
     <button id="dupPage" title="复制当前页">复制</button>
     <button id="delPage" title="删除当前页">删除</button>
-    <button id="upPage" title="上移一页">上移</button>
-    <button id="downPage" title="下移一页">下移</button>
     <button class="primary" id="submitCompose">提交组合稿</button>
   </span>
   <label style="font-size:12px;display:flex;align-items:center;gap:5px;white-space:nowrap;flex:0 0 auto"><input type="checkbox" id="showHot" checked>显示热区</label>
@@ -279,6 +275,12 @@
     const sel = document.getElementById('paletteSel');
     if (!sel) return;
     if (!sel.options.length) {
+      // 第一项是占位：没换过色时别让下拉显示成「学术蓝」，看着像已经改了
+      const blank = document.createElement('option');
+      blank.value = '';
+      blank.textContent = '配色：未改';
+      blank.style.color = '#1b2430';
+      sel.appendChild(blank);
       const res = await (await fetch('/api/palettes')).json();
       (res.palettes || []).forEach((item) => {
         const option = document.createElement('option');
@@ -288,7 +290,7 @@
         sel.appendChild(option);
       });
     }
-    if (current) sel.value = current;
+    sel.value = current || '';
   }
 
   async function loadMaterials() {
@@ -607,11 +609,6 @@
     if (state.data.pages.length <= 1) { $('msg').textContent = '只剩一页，不能删'; return; }
     pageOp('delete', { page: state.page });
   };
-  $('upPage').onclick = () => { if (state.page <= 1) return; pageOp('move', { from: state.page, to: state.page - 1 }); };
-  $('downPage').onclick = () => {
-    if (state.page >= state.data.pages.length) return;
-    pageOp('move', { from: state.page, to: state.page + 1 });
-  };
   let imgFiles = [];
   let imgAssign = {};
   let assignTarget = 1;
@@ -655,6 +652,8 @@
         if (out && out.ok) { lastSlots = out.pages || []; lastParts = out.parts || []; }
       } catch (_error) { /* 忽略 */ }
     }
+    // 拉图是异步的：等回来时用户可能已经切到别的页签，别把人家面板盖掉
+    if (state.insMode !== 'image') return;
     const rows = lastSlots.filter((row) => row.slots.length);
     const parts = lastParts || [];
     const total = rows.reduce((sum, row) => sum + row.slots.length, 0);
@@ -711,6 +710,7 @@
     if (!current || !current.slots.length) { box.innerHTML = '<span style="font-size:12px;color:#99a">本页没有图片槽</span>'; return; }
     try {
       const out = await (await fetch('/api/page-images?page=' + current.page)).json();
+      if (!document.body.contains(box)) return;      // 面板已经被换掉了，别再往废节点上写
       if (!out.ok) { box.textContent = '读图失败'; return; }
       box.innerHTML = '<div style="width:100%;font-size:12px;color:#889;margin-bottom:2px">本页的图（按填充顺序）</div>';
       out.items.forEach((item, index) => {
@@ -1037,13 +1037,11 @@
     }
   }
 
-  $('openImg').onclick = () => setInsMode('image');
-  $('openFill').onclick = () => {
-    if (!fill.page) fill.page = state.page;
-    setInsMode('fill');
-  };
   document.querySelectorAll('.insTab').forEach((tab) => {
-    tab.onclick = () => setInsMode(tab.dataset.mode);
+    tab.onclick = () => {
+      if (tab.dataset.mode === 'fill' && !fill.page) fill.page = state.page;
+      setInsMode(tab.dataset.mode);
+    };
   });
   $('paletteSel').onchange = async (event) => {
     const name = event.target.value;

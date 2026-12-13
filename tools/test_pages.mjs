@@ -318,5 +318,23 @@ check(editorHtmlSrc.includes('保存修改（写回组合稿）'), '组合模式
 check(editorHtmlSrc.includes('图直接搬家') && editorHtmlSrc.includes('state.stamp = Date.now()'),
   '拖排序后换版本戳、不吃浏览器缓存')
 
+// 按键体检：重复按钮删掉、剩下的都在、异步面板不串味
+check(!editorHtmlSrc.includes('id="openImg"') && !editorHtmlSrc.includes('id="openFill"'),
+  '删掉头部的「换图 / 填文本」（右侧页签就够了）')
+check(!editorHtmlSrc.includes('id="upPage"') && !editorHtmlSrc.includes('id="downPage"'),
+  '删掉「上移 / 下移」（拖缩略图就行）')
+check(editorHtmlSrc.includes('id="dupPage"') && editorHtmlSrc.includes('id="delPage"')
+  && editorHtmlSrc.includes('id="submitCompose"'), '复制 / 删除 / 提交组合稿 还在')
+check(editorHtmlSrc.includes("if (state.insMode !== 'image') return;"),
+  '换图面板异步回来时先看页签，别盖掉别的面板')
+check(editorHtmlSrc.includes('配色：未改'), '配色下拉没换色时显示「未改」，不假装已换')
+check(serverSrc.includes('self.stale_pages.intersection_update(range(1, (Handler.total_pages or 0) + 1))'),
+  '插 / 删页后对账总页数与脏页表')
+
+check(serverSrc.includes('if self.prefetch_active:') && serverSrc.includes('跟预渲染抢实例'),
+  '整册预渲染在跑时不再为缩略图单独开 PowerPoint')
+check(serverSrc.includes('Handler.total_pages = int(result.get(') && serverSrc.includes('这里必须写类属性'),
+  '插 / 删页用类属性对账（Handler 是每请求新建实例的）')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

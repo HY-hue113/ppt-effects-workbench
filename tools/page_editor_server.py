@@ -379,8 +379,14 @@ class Handler(BaseHTTPRequestHandler):
         return len(staged)
 
     def kick_render(self, page):
-        """缩略图缺失时排一次后台单页渲染；同一页不重复排。"""
+        """缩略图缺失时排一次后台单页渲染；同一页不重复排。
+
+        已经有一轮整册预渲染在跑时直接跳过：那些页马上就出来，再各开一次 PowerPoint
+        只会跟预渲染抢实例（实测 19 页稿会白花 30 多秒）。
+        """
         page = int(page)
+        if self.prefetch_active:
+            return False
         if page in self.rendering or page in self.stale_pages:
             return False
         self.rendering.add(page)
@@ -757,7 +763,7 @@ class Handler(BaseHTTPRequestHandler):
                     dst = int(payload.get('to'))
                     result = deck_move(self.deck, src, dst)
                     permuted = self.permute_previews(src, dst)
-                    self.total_pages = int(result.get('pages') or self.total_pages or 0)
+                    Handler.total_pages = int(result.get('pages') or Handler.total_pages or 0)
                     self.save_compose()
                     print('[move] %d->%d 搬了 %d 张图（0 次重渲）' % (src, dst, permuted), flush=True)
                     self.send_json({'ok': True, **result, 'permuted': permuted,
@@ -954,6 +960,13 @@ class Handler(BaseHTTPRequestHandler):
                     self.save_compose()
                     self.send_json({'ok': True, 'compose': self.compose})
                     return
+                # 插 / 删 / 复制会改页数：总页数和脏页表跟着对账，否则进度条和预览会错位
+                # 注意 Handler 是每请求新建实例的：这里必须写类属性，写 self 只落在当前实例上
+                try:
+                    Handler.total_pages = int(result.get('pages') or Handler.total_pages or 0)
+                except Exception:  # noqa: BLE001
+                    pass
+                self.stale_pages.intersection_update(range(1, (Handler.total_pages or 0) + 1))
                 self.invalidate_previews()
                 self.save_compose()
                 self.send_json({'ok': True, **result, 'compose': {
