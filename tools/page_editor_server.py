@@ -236,6 +236,7 @@ class Handler(BaseHTTPRequestHandler):
     prefetch_active = False          # 是否已有一轮后台预渲染在跑
     prefetch_again = False           # 跑的过程中又被 invalidate 了：这一轮结束再补一轮
     force_full = False               # 下一轮预渲染必须全删重渲（换色这类整册变化）
+    rendered_stamp = ''              # 上一次整册出图时对应的 deck 戳（mtime+size）
     stale_pages = set()              # 这些页的 PDF 已过期，必须单页重渲
     refresh_active = 0               # 正在后台重渲的脏页批次数（>0 表示还没干净）
     compose = None       # 组合模式状态（dict）或 None
@@ -342,6 +343,11 @@ class Handler(BaseHTTPRequestHandler):
                         self.stale_pages.discard(page)
             finally:
                 Handler.refresh_active = max(0, int(Handler.refresh_active or 1) - 1)
+                # 脏页已按当前 deck 重画：记下戳，免得 /api/preview 的自愈兜底又判成"整册过期"
+                try:
+                    Handler.rendered_stamp = _pdf_stamp(self.deck)
+                except Exception:  # noqa: BLE001
+                    pass
                 print('[refresh] %s %s %.2fs' % (reason or 'dirty', wanted,
                                                  time.time() - started), flush=True)
 
@@ -730,6 +736,16 @@ class Handler(BaseHTTPRequestHandler):
             query = parse_qs(url.query)
             page = int(query.get('page', ['1'])[0])
             thumb = query.get('thumb', ['0'])[0] == '1'
+            # 自愈兜底：deck 已经变了（换色/撤销等）但上一轮出图用的还是旧版本 → 立刻补一轮。
+            # 只靠 invalidate 的时序，碰上换色过程会漏页（实测出现过第 2 页还是紫色的旧图）。
+            if not self.prefetch_active and not (Handler.refresh_active or 0) and self.deck:
+                try:
+                    current = _pdf_stamp(self.deck)
+                    if current and current != (Handler.rendered_stamp or ''):
+                        Handler.rendered_stamp = current
+                        self.invalidate_previews()
+                except Exception:  # noqa: BLE001
+                    pass
             out = Path(self.tmp) / ('p%02d.png' % page)
             if not out.exists():
                 # 后台正在重渲：缩略图最多等 2 秒（拿不到先给占位图，不拖住翻页）；
@@ -885,6 +901,10 @@ class Handler(BaseHTTPRequestHandler):
                     result = deck_move(self.deck, src, dst)
                     permuted = self.permute_previews(src, dst)
                     Handler.total_pages = int(result.get('pages') or Handler.total_pages or 0)
+                    try:      # 图是本册搬过来的，戳要跟上，别让自愈兜底误判成"整册过期"
+                        Handler.rendered_stamp = _pdf_stamp(self.deck)
+                    except Exception:  # noqa: BLE001
+                        pass
                     self.save_compose()
                     print('[move] %d->%d 搬了 %d 张图（0 次重渲）' % (src, dst, permuted), flush=True)
                     self.send_json({'ok': True, **result, 'permuted': permuted,
@@ -1640,7 +1660,13 @@ def run_prefetch(handler_cls):
             handler_cls.prefetch_again = False
             deck = handler_cls.deck
             count = (deck_info(deck) or {}).get('pages', 0) if deck_info else 0
+            try:
+                stamp = _pdf_stamp(deck)
+            except Exception:  # noqa: BLE001
+                stamp = ''
             prefetch_previews(handler_cls, deck, count)
+            # 记下这一轮是按哪一版出的图：和 deck 当前的戳对不上就说明又有改动没渲
+            handler_cls.rendered_stamp = stamp
             if not handler_cls.prefetch_again:
                 break
     except Exception as error:  # noqa: BLE001

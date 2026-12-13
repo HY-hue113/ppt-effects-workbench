@@ -403,5 +403,13 @@ check(serverSrc.includes("(snaps / 'last-token.txt').unlink()"),
 check(serverSrc.includes("'palette': (self.compose or {}).get('palette') or ''"),
   '快照旁注记下当时的配色，撤销才能还原')
 
+// 预览与稿件不一致时自愈
+check(serverSrc.includes('rendered_stamp') && serverSrc.includes('current != (Handler.rendered_stamp'),
+  '预览请求发现 deck 换了版本会自愈重渲（换色漏页那种）')
+check(serverSrc.includes('not (Handler.refresh_active or 0)'),
+  '脏页重渲期间不自愈（否则每改一个字就整册重渲）')
+check(serverSrc.includes('Handler.rendered_stamp = _pdf_stamp(self.deck)'),
+  '脏页重渲完 / 搬页后同步戳，别让守卫误判')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
