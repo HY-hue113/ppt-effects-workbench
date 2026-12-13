@@ -3316,6 +3316,45 @@ async function readJsonResponse(response, label) {
       }, [run && run.sessionId])
       const [effect, setEffect] = React.useState('')
       const [count, setCount] = React.useState('')
+      // 动效模式：这个效果需要几张图 + 用户实际给的图（存到工作区 free/inbox/ 后把路径交给会话）
+      const [imgNeed, setImgNeed] = React.useState(null)
+      const [imgPaths, setImgPaths] = React.useState([])
+      const [imgBusy, setImgBusy] = React.useState(false)
+      React.useEffect(() => {
+        const n = String(effect || '').replace(/[^0-9]/g, '')
+        if (!n) { setImgNeed(null); return }
+        let alive = true
+        fetch('/ppt-workbench/effect-images?n=' + encodeURIComponent(n))
+          .then((response) => response.json())
+          .then((payload) => { if (alive) setImgNeed(payload && payload.ok ? payload : null) })
+          .catch(() => { if (alive) setImgNeed(null) })
+        return () => { alive = false }
+      }, [effect])
+      const pickImages = async (event) => {
+        const files = Array.from((event.target && event.target.files) || [])
+        if (!files.length) return
+        setImgBusy(true)
+        try {
+          const payload = []
+          for (const file of files) {
+            const data = await new Promise((resolve) => {
+              const reader = new FileReader()
+              reader.onload = () => resolve(String(reader.result || ''))
+              reader.onerror = () => resolve('')
+              reader.readAsDataURL(file)
+            })
+            if (data) payload.push({ name: file.name, data })
+          }
+          const response = await fetch('/ppt-workbench/inbox', {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ files: payload }),
+          })
+          const out = await response.json()
+          if (out && out.ok) setImgPaths((prev) => prev.concat(out.paths || []))
+        } finally {
+          setImgBusy(false)
+          if (event.target) event.target.value = ''
+        }
+      }
       const [palette, setPalette] = React.useState(() => loadSettings().defaultPalette)
       const [customColor, setCustomColor] = React.useState('')
       const [layout, setLayout] = React.useState(() => loadSettings().defaultLayout)
@@ -4255,7 +4294,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         if (mode === 'motion') {
           lines.push('模式：动效模式')
           lines.push('效果编号：' + (effect.trim() || '（未指定，先给我效果表让我选）'))
-          lines.push('图片张数/复用：' + (count.trim() || '（未说明，按效果规则问我）'))
+          lines.push('图片张数/复用：' + (count.trim() || (imgPaths.length ? imgPaths.length + ' 张（见下）' : '（未说明，按效果规则问我）')))
+          if (imgPaths.length) {
+            lines.push('图片（用户已给，直接用这些文件，不要问我要图）：')
+            imgPaths.forEach((p, i) => lines.push('  ' + (i + 1) + ') ' + p))
+          }
           pushVariantLines(lines)
           if (/效果\s*17/.test(effect)) lines.push('跨分区提示：学术模式有同骨架的「学术导航0」，请一并提示。')
         } else if (mode === 'academic') {
@@ -7177,14 +7220,42 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-material' }, '3. 填素材'),
             h('span', { style: S.cardNote }, '效果 11–14 必填；其他效果可留空'),
           ),
-          h('div', { style: { ...S.fieldLabel, fontSize: 14 } }, '图片张数与复用'),
+          imgNeed && imgNeed.ok
+            ? h('p', { style: { ...S.hint, color: imgNeed.needsFill ? '#b26a00' : '#2a7' } },
+                imgNeed.effect + '：' + (imgNeed.needsFill
+                  ? '需要 ' + imgNeed.min + (imgNeed.max !== imgNeed.min ? '–' + imgNeed.max : '') + ' 张图'
+                  : '不强制给图') + (imgNeed.note ? '　' + imgNeed.note : ''))
+            : null,
+          h('div', { style: { ...S.fieldLabel, fontSize: 14, marginTop: 10 } }, '图片（可直接选文件，存到工作区后交给会话）'),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, flexWrap: 'wrap' } },
+            h('label', { style: { ...S.fieldInput, width: 'auto', cursor: 'pointer', height: 40, lineHeight: '26px', padding: '6px 14px' } },
+              imgBusy ? '上传中…' : '选图片',
+              h('input', {
+                type: 'file', accept: 'image/*', multiple: true, style: { display: 'none' },
+                onChange: pickImages,
+              }),
+            ),
+            h('span', { style: { ...S.hint, margin: 0 } },
+              imgPaths.length ? '已给 ' + imgPaths.length + ' 张' : '还没选图'),
+            imgPaths.length ? h('button', {
+              type: 'button', style: { ...S.hint, margin: 0, cursor: 'pointer', background: 'none', border: 'none', color: '#b26a00' },
+              onClick: () => setImgPaths([]),
+            }, '清空') : null,
+          ),
+          imgPaths.length ? h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 } },
+            imgPaths.map((p) => h('span', {
+              key: p,
+              style: { fontSize: 11.5, color: '#334', background: '#f2f6fc', border: '1px solid #dbe3ee', borderRadius: 6, padding: '3px 8px' },
+            }, p.split(/[\\/]/).pop())),
+          ) : null,
+          h('div', { style: { ...S.fieldLabel, fontSize: 14, marginTop: 12 } }, '图片张数与复用（可只写复用要求）'),
           h('input', {
             type: 'text', value: count,
-            style: { ...S.fieldInput, height: 52, fontSize: 17, marginTop: 6 },
+            style: { ...S.fieldInput, height: 44, fontSize: 15, marginTop: 6 },
             placeholder: '如 4 张全用 / 2 张只用其中 1 张',
             onChange: (event) => setCount(event.target.value),
           }),
-          h('p', { style: S.hint }, '效果 11（经典 / 多图）、12、13、14 会按这里的张数复用图片；其他效果直接点下一步。'),
+          h('p', { style: S.hint }, '效果 11（经典 / 多图）、12、13、14 会按张数复用图片；给了文件就不必再手写张数。'),
         ) : null,
         mode === 'academic' ? h('div', { style: S.card },
           h('div', { style: S.cardHead },
