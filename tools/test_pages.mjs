@@ -374,5 +374,12 @@ check(serverSrc.includes("if not path.with_suffix('.json').exists()"), '撤销�
 check(serverSrc.includes("name.startswith('restart-')"), 'restart-* 手工备份被排除（曾经被误当成上一步）')
 check(editorHtmlSrc.includes('已撤销「'), '撤销后提示撤的是什么')
 
+// 缩略图 / 破图自愈
+check(serverSrc.includes("image.save(scratch, format='PNG', optimize=True)"),
+  '缩略图显式 PNG 格式（.tmp 后缀让 PIL 认不出，之前一直退回 1280 全图）')
+check(serverSrc.includes("'no-store, must-revalidate'"), '编辑器 HTML 不缓存（刷新一定拿到新界面）')
+check(editorHtmlSrc.includes('dataset.retried') && editorHtmlSrc.includes("retried = ''"),
+  '缩略图/大图加载失败会自愈重试一次')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

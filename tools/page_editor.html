@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -163,6 +163,13 @@
       box.dataset.page = page.page;
       box.title = '拖动可调整页序；点一下看这一页';
       box.innerHTML = `<img loading="lazy" draggable="false" src="/api/preview?page=${page.page}&thumb=1&v=${state.stamp}" alt="第 ${page.page} 页"><span>第 ${page.page} 页</span>`;
+      // 服务重启 / 连接被掐断时图片会彻底坏掉，给一次延迟重试，别让缩略图永远空着
+      const thumbImg = box.querySelector('img');
+      thumbImg.onerror = () => {
+        if (thumbImg.dataset.retried) return;
+        thumbImg.dataset.retried = '1';
+        setTimeout(() => { thumbImg.src = '/api/preview?page=' + page.page + '&thumb=1&v=' + Date.now(); }, 900);
+      };
       box.onclick = () => showPage(page.page);
       wireThumbDrag(box, page.page);
       thumbs.appendChild(box);
@@ -448,6 +455,7 @@
     }
     $('stageHint').style.display = 'flex';
     $('stageHint').textContent = '预览渲染中…';
+    $('shot').dataset.retried = '';
     $('shot').src = '/api/preview?page=' + state.page + '&t=' + Date.now();
     drawHotspots();
     renderPanel();
@@ -702,7 +710,17 @@
     renderPanel();
   });
   $('shot').onload = () => { $('stageHint').style.display = 'none'; };
-  $('shot').onerror = () => { $('stageHint').style.display = 'flex'; $('stageHint').textContent = '这一页渲染失败'; };
+  $('shot').onerror = () => {
+    // 同样自愈一次：服务刚好在重启时，一次重试基本都能拿到
+    const shot = $('shot');
+    if (!shot.dataset.retried) {
+      shot.dataset.retried = '1';
+      setTimeout(() => { shot.src = '/api/preview?page=' + state.page + '&t=' + Date.now(); }, 900);
+      return;
+    }
+    $('stageHint').style.display = 'flex';
+    $('stageHint').textContent = '这一页渲染失败（点一下缩略图重试）';
+  };
   $('showHot').onchange = () => $('stage').classList.toggle('hide-hot', !$('showHot').checked);
 
   // 组合模式按钮（复制 / 删除 已挪到缩略图悬停角标）

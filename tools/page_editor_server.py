@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """页级编辑台（MVP）：本机网页里按页改文字/换图，另存为新 PPTX；可调 PowerPoint 放映看真实动效。
 
 用法：
@@ -623,6 +623,7 @@ class Handler(BaseHTTPRequestHandler):
                 body = HTML.encode('utf-8')
             self.send_response(200)
             self.send_header('content-type', 'text/html; charset=utf-8')
+            self.send_header('cache-control', 'no-store, must-revalidate')
             self.send_header('content-length', str(len(body)))
             self.end_headers()
             self._write(body)
@@ -757,7 +758,7 @@ class Handler(BaseHTTPRequestHandler):
                         ratio = 480 / image.width
                         image = image.resize((480, max(1, int(image.height * ratio))), Image.LANCZOS)
                         scratch = small.with_name(small.name + '.tmp')
-                        image.save(scratch, optimize=True)
+                        image.save(scratch, format='PNG', optimize=True)
                         os.replace(scratch, small)
                     except Exception:  # noqa: BLE001
                         small = out
