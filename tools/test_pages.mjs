@@ -392,7 +392,8 @@ check(serverSrc.includes('force_full') && serverSrc.includes('handler_cls.force_
   '整册换色后下一轮预渲染强制全删重渲（否则"已存在就跳过"会把新配色挡在门外）')
 check(serverSrc.includes('while time.time() < deadline and (Handler.prefetch_active or Handler.prefetch_again)'),
   '换色接口等重渲出完再返回（前端立刻取图不会拿到旧色）')
-check(editorHtmlSrc.includes('要重出图，约 10–20 秒'), '换色提示写清耗时')
+check(editorHtmlSrc.includes('期间下拉先锁住') && editorHtmlSrc.includes("note.textContent = '整册换色中："),
+  '换色提示写清耗时 + 下拉锁住 + 顶部进度')
 
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

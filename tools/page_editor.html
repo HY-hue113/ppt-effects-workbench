@@ -1162,16 +1162,27 @@
   $('paletteSel').onchange = async (event) => {
     const name = event.target.value;
     if (!name) return;
-    $('msg').textContent = '正在整册换色：' + name + '…（' + (state.data ? state.data.pages.length : '') + ' 页要重出图，约 10–20 秒）';
+    const sel = $('paletteSel');
+    const note = $('renderNote');
+    const started = Date.now();
+    // 换色要整册重出图（10–20 秒）：下拉先锁住、顶部写清在干什么，别让人以为没反应
+    sel.disabled = true;
+    if (note) note.textContent = '整册换色中：' + name + '…（' + (state.data ? state.data.pages.length : '') + ' 页要重出图）';
+    $('msg').textContent = '正在整册换色：' + name + '…（约 10–20 秒，期间下拉先锁住）';
     try {
       const out = await (await fetch('/api/palette', {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }),
       })).json();
       if (!out.ok) { $('msg').textContent = '换色失败：' + out.error; return; }
-      $('msg').textContent = '已换色：' + name + '（想回退点「撤销」）';
+      const seconds = Math.round((Date.now() - started) / 100) / 10;
+      $('msg').textContent = '已换色：' + name + '（用了 ' + seconds + ' 秒；想回退点「撤销」）';
+      state.stamp = Date.now();
       await load();
     } catch (error) {
-      $('msg').textContent = '换色失败：' + error.message;
+      $('msg').textContent = '换色失败：' + error.message + '（编辑器服务可能已重启，刷新页面重试）';
+    } finally {
+      sel.disabled = false;
+      if (note) note.textContent = '';
     }
   };
   $('submitCompose').onclick = async () => {
