@@ -469,17 +469,21 @@
     const slots = state.slotTotal || 0;
     const pending = state.pendingText.size + state.pendingImage.size;
     const submitted = !!compose.submitted;
-    const manualCount = Object.keys(compose.manual || {}).length;
+    const manual = compose.manual || {};
+    const manualCount = Object.keys(manual).length;
+    // 进度：手改记录里分别数「换过图的页」「填过字的页」
+    const imgPages = Object.values(manual).filter((row) => (row.fields || []).includes('image')).length;
+    const txtPages = Object.values(manual).filter((row) => (row.fields || []).includes('text')).length;
     const step = (id, label, value, act, on) =>
       '<span class="fstep' + (on ? ' on' : '') + '"' + (act ? ' data-act="' + act + '"' : '') + '>' +
       label + (value !== null ? ' <b>' + value + '</b>' : '') + '</span>';
     bar.innerHTML = [
-      step('mat', '① 素材', parts.length ? parts.length + ' 个' : '未加', 'mat', !parts.length),
-      step('img', '② 图片', '需 ' + need + ' 张 / ' + slots + ' 位', 'img', false),
-      step('txt', '③ 文字', '文档自动填充', 'txt', false),
-      step('save', '④ 保存', (pending ? pending + ' 处未存' : '已同步')
+      step('mat', '① 素材', parts.length ? parts.length + ' 个 ✓' : '未加', 'mat', !parts.length),
+      step('img', '② 图片', '需 ' + need + ' 张 · 已换 ' + imgPages + ' 页' + (imgPages ? ' ✓' : ''), 'img', !imgPages),
+      step('txt', '③ 文字', txtPages ? '已填 ' + txtPages + ' 页 ✓' : '未填（可整份文档填充）', 'txt', !txtPages),
+      step('save', '④ 保存', (pending ? pending + ' 处未存' : '已同步 ✓')
         + (manualCount ? ' · 手改 ' + manualCount + ' 页' : ''), 'save', pending > 0),
-      step('submit', '⑤ 提交', submitted ? '已提交' : '未提交', 'submit', !submitted),
+      step('submit', '⑤ 提交', submitted ? '已提交 ✓' : '未提交', 'submit', !submitted),
     ].join('<span class="farrow">›</span>');
     bar.querySelectorAll('.fstep').forEach((el) => {
       el.onclick = () => {
