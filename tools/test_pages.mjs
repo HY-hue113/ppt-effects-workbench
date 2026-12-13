@@ -306,5 +306,17 @@ check(serverSrc.includes("payload.get('split')") && serverSrc.includes("payload.
 check(serverSrc.includes("summary['titleShape']"), '批量接口仍给单页兼容字段（工作台那块不坏）')
 check(serverSrc.includes("summary['rendered'] = self.refresh_pages(pages_used"), '批量写入也只重渲动过的页')
 
+// 交互细节：拖排序不重渲 / 选框不残留 / 空白处取消选中 / 文案不误导
+check(serverSrc.includes('def permute_previews'), '拖排序只搬预览图、不整册重渲')
+check(serverSrc.includes("print('[move]"), '拖排序日志记「搬了几张图 / 0 次重渲」')
+check(editorHtmlSrc.includes('function clearSelection')
+  && editorHtmlSrc.includes("el.querySelectorAll('.hnd').forEach((dot) => dot.remove())"),
+  '切换选中时清掉上一个选框的控制点')
+check(editorHtmlSrc.includes("$('stage').addEventListener('click'"), '点画面空白处取消选中')
+check(editorHtmlSrc.includes('thumbsHint') && editorHtmlSrc.includes('拖动缩略图调整页序'), '缩略图栏有拖排序提示')
+check(editorHtmlSrc.includes('保存修改（写回组合稿）'), '组合模式下保存按钮文案不误导')
+check(editorHtmlSrc.includes('图直接搬家') && editorHtmlSrc.includes('state.stamp = Date.now()'),
+  '拖排序后换版本戳、不吃浏览器缓存')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

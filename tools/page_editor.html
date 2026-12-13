@@ -15,9 +15,11 @@
   button:disabled { opacity: .45; cursor: default; }
   header button { border-color: rgba(255,255,255,.45); background: rgba(255,255,255,.12); color: #fff; white-space: nowrap; }
   header button.primary { background: #fff; color: #153a69; border-color: #fff; }
-  main { flex: 1; display: grid; grid-template-columns: 168px minmax(0,1fr) 300px; gap: 10px; padding: 10px; min-height: 0; }
+  main { flex: 1; display: grid; grid-template-columns: 176px minmax(0,1fr) 340px; gap: 10px; padding: 10px; min-height: 0; }
   .pane { background: #fff; border-radius: 10px; border: 1px solid #dfe6f0; min-height: 0; }
-  #thumbs { overflow: auto; padding: 8px; }
+  #thumbsPane { display: flex; flex-direction: column; overflow: hidden; }
+  #thumbsHint { flex: 0 0 auto; font-size: 11px; color: #889; padding: 7px 9px 3px; border-bottom: 1px solid #f0f3f8; }
+  #thumbs { flex: 1 1 auto; overflow: auto; padding: 6px 8px 8px; }
   .thumb { margin: 0 0 8px; border: 2px solid transparent; border-radius: 7px; cursor: grab; padding: 2px; position: relative; }
   .thumb.on { border-color: #1d5fa7; background: #eff5fd; }
   .thumb.dragging { opacity: .4; }
@@ -29,6 +31,7 @@
   #stageWrap { overflow: auto; padding: 12px; display: flex; align-items: flex-start; justify-content: center; }
   #stage { position: relative; max-width: 100%; line-height: 0; }
   #stage img { width: 100%; display: block; border-radius: 6px; border: 1px solid #dbe3ee; }
+  #stageHint { pointer-events: none; }   /* 别挡住选中/取消选中的点击 */
   #insTabs { display: flex; gap: 6px; padding: 10px 12px 0; }
   .insTab { font: inherit; font-size: 13px; padding: 7px 18px; border-radius: 8px;
     border: 1px solid #dbe3ee; background: #fff; color: #445; cursor: pointer; }
@@ -110,7 +113,10 @@
   </div>
 </div>
 <main>
-  <aside class="pane" id="thumbs"></aside>
+  <aside class="pane" id="thumbsPane">
+    <div id="thumbsHint">拖动缩略图调整页序 · 点一下看这页</div>
+    <div id="thumbs"></div>
+  </aside>
   <section class="pane" id="stageWrap">
     <div id="stage"><div id="stageHint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8a94a2;font-size:13px">预览渲染中…</div><img id="shot" alt="当前页"></div>
   </section>
@@ -153,6 +159,8 @@
     });
     const compose = $('composeBar');
     compose.style.display = data.compose ? 'inline-flex' : 'none';
+    // 组合模式下「保存」是写回 deck.pptx，不是另存——按钮文案别骗人
+    $('save').textContent = data.compose ? '保存修改（写回组合稿）' : '保存为新文件';
     if (data.compose && !state.materialsLoaded) {
       await loadMaterials();
       state.materialsLoaded = true;
@@ -301,7 +309,13 @@
       });
       const out = await res.json();
       if (!out.ok) { $('msg').textContent = '失败：' + out.error; return null; }
-      $('msg').textContent = '完成';
+      if (action === 'move') {
+        // 页序只是名字换了：图是搬过来的、URL 没变，换版本戳才不会读到浏览器缓存
+        state.stamp = Date.now();
+        $('msg').textContent = '已移到第 ' + ((payload && payload.to) || '?') + ' 页（没重渲，图直接搬家）';
+      } else {
+        $('msg').textContent = '完成';
+      }
       await load();
       return out;
     } catch (error) {
@@ -359,6 +373,11 @@
     state.selected = null;
     $('pageNo').textContent = state.page + ' / ' + state.data.pages.length;
     document.querySelectorAll('.thumb').forEach((el) => el.classList.toggle('on', Number(el.dataset.page) === state.page));
+    // 当前页跟着滚到可见处（移动完页不会"跑到屏幕外面"）
+    const currentThumb = document.querySelector('.thumb[data-page="' + state.page + '"]');
+    if (currentThumb && currentThumb.scrollIntoView) {
+      try { currentThumb.scrollIntoView({ block: 'nearest' }); } catch (_error) { /* 忽略 */ }
+    }
     $('stageHint').style.display = 'flex';
     $('stageHint').textContent = '预览渲染中…';
     $('shot').src = '/api/preview?page=' + state.page + '&t=' + Date.now();
@@ -461,9 +480,18 @@
     });
   }
 
+  function clearSelection() {
+    // 取消选中：边框（.on）+ 控制点（.hnd）一起收，上一处不能留残影
+    document.querySelectorAll('.hot').forEach((el) => {
+      el.classList.remove('on');
+      el.querySelectorAll('.hnd').forEach((dot) => dot.remove());
+    });
+    state.selected = null;
+  }
+
   function select(shape) {
+    clearSelection();
     state.selected = shape;
-    document.querySelectorAll('.hot').forEach((el) => el.classList.remove('on'));
     const page = pageData(state.page);
     const index = page.shapes.indexOf(shape);
     const el = $('stage').querySelectorAll('.hot')[index];
@@ -498,7 +526,7 @@
       const meta = document.createElement('div'); meta.className = 'meta';
       const updateMeta = () => {
         const count = area.value.replace(/\n/g, '').length;
-        meta.textContent = `${count} 字 · ${shape.fontPt || '?'}pt · 框 ${shape.boxPt[2]}×${shape.boxPt[3]}pt`;
+        meta.textContent = `${count} 字 · ${shape.fontPt || '?'}pt · 位置 ${shape.boxPt[0]},${shape.boxPt[1]} · 框 ${shape.boxPt[2]}×${shape.boxPt[3]}pt`;
       };
       updateMeta();
       field.append(label, area, meta); box.appendChild(field);
@@ -517,7 +545,7 @@
       field.ondrop = (event) => { event.preventDefault(); const f = event.dataTransfer.files[0]; if (!f) return; input.files = event.dataTransfer.files; input.dispatchEvent(new Event('change')); };
       field.append(label, input, prev); box.appendChild(field);
       const meta = document.createElement('div'); meta.className = 'meta';
-      meta.textContent = `框 ${shape.boxPt[2]}×${shape.boxPt[3]}pt · 只换图片，形状 id 与动画不变`;
+      meta.textContent = `位置 ${shape.boxPt[0]},${shape.boxPt[1]} · 框 ${shape.boxPt[2]}×${shape.boxPt[3]}pt · 只换图片，形状 id 与动画不变`;
       box.appendChild(meta);
     }
     const reset = document.createElement('button');
@@ -561,6 +589,12 @@
   };
   $('prev').onclick = () => showPage(state.page - 1);
   $('next').onclick = () => showPage(state.page + 1);
+  // 点画面空白处＝取消选中（选框、控制点、右侧面板一起收）
+  $('stage').addEventListener('click', () => {
+    if (!state.selected) return;
+    clearSelection();
+    renderPanel();
+  });
   $('shot').onload = () => { $('stageHint').style.display = 'none'; };
   $('shot').onerror = () => { $('stageHint').style.display = 'flex'; $('stageHint').textContent = '这一页渲染失败'; };
   $('showHot').onchange = () => $('stage').classList.toggle('hide-hot', !$('showHot').checked);

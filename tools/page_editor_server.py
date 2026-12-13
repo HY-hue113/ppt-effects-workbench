@@ -338,6 +338,46 @@ class Handler(BaseHTTPRequestHandler):
         threading.Thread(target=work, daemon=True).start()
         return wanted
 
+    def permute_previews(self, src, dst):
+        """页序只是换了位置：把已渲染的 pNN / tNN 按新顺序搬家，一页都不用重渲。
+
+        只有落在 [min(src,dst), max(src,dst)] 这个窗口里的页号会变；窗口外的图原地不动。
+        先搬到临时名再落地，避免 a→b、b→a 互相覆盖。
+        """
+        src, dst = int(src), int(dst)
+        if src == dst:
+            return 0
+        tmp = Path(self.tmp)
+        mapping = {}
+        if src < dst:
+            for page in range(src, dst + 1):
+                mapping[page] = dst if page == src else page - 1
+        else:
+            for page in range(dst, src + 1):
+                mapping[page] = dst if page == src else page + 1
+        staged = []
+        for old, new in mapping.items():
+            for prefix in ('p', 't'):
+                origin = tmp / ('%s%02d.png' % (prefix, old))
+                if not origin.exists():
+                    continue
+                temp = tmp / ('%s%02d.moving' % (prefix, old))
+                try:
+                    os.replace(origin, temp)
+                    staged.append((temp, tmp / ('%s%02d.png' % (prefix, new))))
+                except Exception:  # noqa: BLE001
+                    pass
+        for temp, target in staged:
+            try:
+                os.replace(temp, target)
+            except Exception:  # noqa: BLE001
+                pass
+        try:      # 整册 PDF 的页序已经不对了：作废，下次预渲染重导
+            (tmp / 'deck.pdf.stamp').unlink()
+        except Exception:  # noqa: BLE001
+            pass
+        return len(staged)
+
     def kick_render(self, page):
         """缩略图缺失时排一次后台单页渲染；同一页不重复排。"""
         page = int(page)
@@ -712,7 +752,18 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/page/delete':
                     result = deck_delete(self.deck, int(payload.get('page')))
                 elif path == '/api/page/move':
-                    result = deck_move(self.deck, int(payload.get('from')), int(payload.get('to')))
+                    # 页序换位置：图跟着搬家就行，不重渲、不整册重出
+                    src = int(payload.get('from'))
+                    dst = int(payload.get('to'))
+                    result = deck_move(self.deck, src, dst)
+                    permuted = self.permute_previews(src, dst)
+                    self.total_pages = int(result.get('pages') or self.total_pages or 0)
+                    self.save_compose()
+                    print('[move] %d->%d 搬了 %d 张图（0 次重渲）' % (src, dst, permuted), flush=True)
+                    self.send_json({'ok': True, **result, 'permuted': permuted,
+                                    'compose': {'pageCount': self.compose.get('pageCount'),
+                                                'pages': self.compose.get('pages')}})
+                    return
                 elif path == '/api/page/duplicate':
                     result = deck_duplicate(self.deck, int(payload.get('page')),
                                             payload.get('index'))
