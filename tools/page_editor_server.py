@@ -393,7 +393,10 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError('先选图片（可以多选）')
                     only = payload.get('pages') or None
                     only = [int(x) for x in only] if only else None
-                    result = apply_images(self.deck, files, only)
+                    assign = payload.get('assign') or {}
+                    if assign and not only:
+                        only = [int(key) for key in assign.keys()]
+                    result = apply_images(self.deck, files, only, assign)
                     self.invalidate_previews()
                     self.save_compose()
                     self.send_json({'ok': True, 'replaced': result['replaced'],
@@ -648,8 +651,8 @@ def replace_part_image(part, data):
     part._blob = buffer.getvalue()
 
 
-def apply_images(deck, files, only_pages=None):
-    """按页序 + 文档顺序，把图片依次换进所有图片引用（背景图也算）。"""
+def apply_images(deck, files, only_pages=None, assign=None):
+    """按页序 + 文档顺序换图；assign={页: [图片下标...]} 时按页指定顺序。"""
     import base64
     from pptx import Presentation
     from safe_export import save_pptx_inplace
@@ -658,8 +661,14 @@ def apply_images(deck, files, only_pages=None):
     for row in image_refs(deck):
         if only_pages and row['page'] not in only_pages:
             continue
-        for ref in row['refs']:
-            targets.append((row['page'], ref['rid'], ref['label']))
+        order = None
+        if assign:
+            order = assign.get(str(row['page'])) or assign.get(row['page'])
+        for index, ref in enumerate(row['refs']):
+            if order:
+                targets.append((row['page'], ref['rid'], ref['label'], order[index % len(order)]))
+            else:
+                targets.append((row['page'], ref['rid'], ref['label'], None))
     if not targets:
         raise ValueError('选中的页里没有图片槽')
     payloads = []
@@ -669,12 +678,13 @@ def apply_images(deck, files, only_pages=None):
             text = text.split(',', 1)[1]
         payloads.append(base64.b64decode(text))
     replaced = 0
-    for index, (page, rid, _label) in enumerate(targets):
+    for index, (page, rid, _label, forced) in enumerate(targets):
         try:
             part = prs.slides[page - 1].part.rels[rid].target_part
         except Exception:  # noqa: BLE001
             continue
-        replace_part_image(part, payloads[index % len(payloads)])
+        pick = forced if forced is not None else index % len(payloads)
+        replace_part_image(part, payloads[pick % len(payloads)])
         replaced += 1
     if replaced:
         save_pptx_inplace(prs, str(deck), notes='page_editor.images')

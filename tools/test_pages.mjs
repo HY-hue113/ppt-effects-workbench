@@ -231,6 +231,8 @@ check(serverSrc.includes("'/api/render-status'") && serverSrc.includes('total_pa
 check(editorHtmlSrc.includes('预览渲染中 ') && editorHtmlSrc.includes('renderNote'), '编辑器显示渲染进度（N / 总页数）')
 check(serverSrc.includes('def image_refs') && serverSrc.includes('def apply_images'), '图片槽覆盖背景/填充/图片形状')
 check(serverSrc.includes('offscreen') && editorHtmlSrc.includes('停在画布外'), '标注画布外的轮播图')
+check(serverSrc.includes('def apply_images') && serverSrc.includes('assign'), '支持按页指定图片顺序')
+check(editorHtmlSrc.includes('按页分配') && editorHtmlSrc.includes('assignApply'), '抽屉里有按页分配面板')
 check(serverSrc.includes('def image_refs') && serverSrc.includes("'/api/images'"), '换图接口：槽位统计 + 批量替换')
 check(editorHtmlSrc.includes('一键换图（全册）') && editorHtmlSrc.includes('只换当前页'), '换图抽屉：一键全册 / 只换当前页')
 check(serverSrc.includes("'/api/box'") && serverSrc.includes('save_pptx_inplace'), '拖拽改框能写回 PPTX')
