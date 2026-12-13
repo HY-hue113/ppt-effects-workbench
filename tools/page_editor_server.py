@@ -260,6 +260,24 @@ class Handler(BaseHTTPRequestHandler):
     def compose_dir(self):
         return Path(self.compose['deck']).parent if self.compose else None
 
+    def mark_manual(self, pages, field):
+        """记一笔「这几页被手改过」。用于重跑自动功能时保护用户的手工微调。"""
+        if not self.compose:
+            return
+        manual = self.compose.setdefault('manual', {})
+        for page in pages or []:
+            try:
+                page = int(page)
+            except Exception:  # noqa: BLE001
+                continue
+            if page < 1:
+                continue
+            row = manual.get(str(page)) or {'fields': [], 'at': ''}
+            fields = list(row.get('fields') or [])
+            if field not in fields:
+                fields.append(field)
+            manual[str(page)] = {'fields': fields, 'at': time.strftime('%Y-%m-%dT%H:%M:%S')}
+
     def work_deck(self):
         """写入目标：组合模式就是组合稿本身；单文件模式第一次写之前先复制出 <原件>.edited.pptx。
 
@@ -675,6 +693,7 @@ class Handler(BaseHTTPRequestHandler):
                     'palette': self.compose.get('palette') or '',
                     'effect': self.compose.get('effect') or '',
                     'parts': self.compose.get('parts') or [],
+                    'manual': self.compose.get('manual') or {},
                 }
             self.send_json(data)
             return
@@ -935,6 +954,7 @@ class Handler(BaseHTTPRequestHandler):
                 if dirty:
                     # 只重渲动过的页（19 页稿原来要等整册 19 秒，现在一页 ~0.5 秒）
                     result['rendered'] = self.refresh_pages(dirty, reason='apply')
+                    self.mark_manual(dirty, 'text')
                 else:
                     self.invalidate_previews()
                 mark('refresh-kick')
@@ -1009,6 +1029,16 @@ class Handler(BaseHTTPRequestHandler):
                         self.compose['parts'] = parts
                     result['inserted'] = inserted
                     result['backgrounds'] = backgrounds
+                    if inserted:
+                        # 插入体检：声明图位还在不在 / 底图是否被全幅块挡住 / 帧是否被拍平
+                        check = material_health(self.deck, material, first,
+                                                list(range(1, inserted + 1)), folder)
+                        result['health'] = check
+                        if check['missing'] or check['covered'] or check['flattened']:
+                            print('[insert-check]', material,
+                                  '缺 %d / 被挡 %d / 拍平 %s' % (len(check['missing']),
+                                                                 len(check['covered']),
+                                                                 check['flattened']), flush=True)
                 elif path == '/api/page/delete':
                     result = deck_delete(self.deck, int(payload.get('page')))
                 elif path == '/api/page/move':
@@ -1134,6 +1164,7 @@ class Handler(BaseHTTPRequestHandler):
                     summary['written'] = written
                     summary['filled'] = names
                     summary['rendered'] = self.refresh_pages(pages_used, reason='fill')
+                    self.mark_manual(pages_used, 'text')
                     note = ('第 %s 页自动填文本' % '、'.join(str(n) for n in pages_used)
                             if len(pages_used) <= 3 else '第 %d 页自动填文本（%d 页）' % (pages_used[0], len(pages_used)))
                     if self.compose:
@@ -1181,6 +1212,7 @@ class Handler(BaseHTTPRequestHandler):
                     save_pptx_inplace(prs, str(self.deck), notes='page_editor.box')
                     mark('save')
                     self.refresh_pages([page], reason='box')
+                    self.mark_manual([page], 'box')
                     mark('kick')
                     self.save_compose()
                     mark('json')
@@ -1199,6 +1231,7 @@ class Handler(BaseHTTPRequestHandler):
                         only = [int(key) for key in assign.keys()]
                     result = apply_images(self.deck, files, only, assign)
                     self.refresh_pages(result['pages'], reason='images')
+                    self.mark_manual(result['pages'], 'image')
                     self.save_compose()
                     self.send_json({'ok': True, 'replaced': result['replaced'],
                                     'slots': result['slots'], 'images': len(files),
@@ -1235,6 +1268,7 @@ class Handler(BaseHTTPRequestHandler):
                     unchanged = []
                     if partial:
                         self.refresh_pages(picked, reason='palette')
+                        self.mark_manual(picked, 'palette')
                         # 用 slideN.xml 的字节比对判断"真的改了没有"（重渲是异步的，靠 png 会算不准）
                         after_xml = slide_part_bytes(self.deck, picked)
                         for page in picked:
@@ -1259,9 +1293,13 @@ class Handler(BaseHTTPRequestHandler):
                                     'raw': proc.stdout.decode('utf-8', 'replace')[-160:]})
                     return
                 else:  # submit
-                    self.compose['palette'] = str(payload.get('palette') or '')
-                    self.compose['effect'] = str(payload.get('effect') or '')
-                    self.compose['notes'] = str(payload.get('notes') or '')
+                    # 只覆盖前端明确传来的字段：以前提交会把 palette 清成空
+                    if 'palette' in payload:
+                        self.compose['palette'] = str(payload.get('palette') or '')
+                    if 'effect' in payload:
+                        self.compose['effect'] = str(payload.get('effect') or '')
+                    if 'notes' in payload:
+                        self.compose['notes'] = str(payload.get('notes') or '')
                     self.compose['submittedAt'] = time.strftime('%Y-%m-%dT%H:%M:%S%z')
                     self.save_compose()
                     self.send_json({'ok': True, 'compose': self.compose})
@@ -1385,6 +1423,88 @@ def load_materials(workspace):
     order = {'开场': 0, '目录': 1, '内容': 2, '结尾': 3}
     items.sort(key=lambda row: (order.get(row['category'], 9), row['name']))
     return items
+
+
+def material_health(deck, material, first_page, pages, folder=None):
+    """素材插入体检：声明 vs 实际。
+
+    三件事：① 声明的图位（image-groups.json 的 slots）在成品里还在不在；
+             ② 底图是不是被全幅不透明形状挡住了；③ 是不是"帧被拍平"（每页形状数一样、都带全幅块）。
+    """
+    report = {'material': material, 'from': int(first_page or 1), 'missing': [], 'covered': [],
+              'flattened': False, 'declared': 0, 'found': 0}
+    try:
+        from pptx import Presentation
+        from pptx.oxml.ns import qn
+    except Exception:  # noqa: BLE001
+        return report
+    groups = []
+    if folder:
+        path = Path(folder) / 'image-groups.json'
+        try:
+            if path.exists():
+                groups = json.loads(path.read_text(encoding='utf-8')).get('groups') or []
+        except Exception:  # noqa: BLE001
+            groups = []
+    try:
+        prs = Presentation(str(deck))
+    except Exception:  # noqa: BLE001
+        return report
+    total = len(prs.slides)
+    declared = []
+    for group in groups:
+        for slot in (group.get('slots') or []):
+            declared.append((int(slot.get('page') or 1), str(slot.get('carrier') or '')))
+    report['declared'] = len(declared)
+    offsets = 0
+    for index, (src_page, carrier) in enumerate(declared):
+        page = report['from'] + (src_page - 1)
+        if page < 1 or page > total:
+            report['missing'].append({'page': page, 'carrier': carrier, 'reason': '页不存在'})
+            continue
+        slide = prs.slides[page - 1]
+        xml = slide._element
+        has_bg = xml.find('.//' + qn('p:bg')) is not None and xml.find('.//' + qn('a:blip')) is not None
+        pics = [sh for sh in slide.shapes if sh.shape_type == 13]
+        if carrier == 'bg' and not has_bg:
+            report['missing'].append({'page': page, 'carrier': 'bg', 'reason': '整页背景图丢了'})
+        elif carrier == 'pic' and not pics:
+            report['missing'].append({'page': page, 'carrier': 'pic', 'reason': '插入图片丢了'})
+        else:
+            report['found'] += 1
+    # 全幅不透明形状盖住底图
+    slide_w, slide_h = prs.slide_width, prs.slide_height
+    for page in range(report['from'], min(total, report['from'] + max(1, len(pages) or 12)) + 1):
+        if page < 1:
+            continue
+        slide = prs.slides[page - 1]
+        xml = slide._element
+        if xml.find('.//' + qn('p:bg')) is None:
+            continue
+        covers = []
+        for shape in slide.shapes:
+            try:
+                area = (shape.width or 0) * (shape.height or 0) / float(slide_w * slide_h)
+            except Exception:  # noqa: BLE001
+                continue
+            if area < 0.95:
+                continue
+            node = shape._element
+            if node.find('.//' + qn('a:noFill')) is not None:
+                continue
+            if node.find('.//' + qn('a:alpha')) is not None:
+                continue
+            covers.append(shape.name)
+        if covers:
+            report['covered'].append({'page': page, 'shapes': covers})
+    # 帧被拍平：连着的插入页形状数完全一样
+    try:
+        counts = [len(prs.slides[p - 1].shapes) for p in range(report['from'], report['from'] + (len(pages) or 0))
+                  if 1 <= p <= total]
+        report['flattened'] = len(counts) >= 3 and len(set(counts)) == 1
+    except Exception:  # noqa: BLE001
+        report['flattened'] = False
+    return report
 
 
 def slide_part_bytes(deck, pages):

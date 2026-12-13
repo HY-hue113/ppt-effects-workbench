@@ -466,6 +466,7 @@
     const slots = state.slotTotal || 0;
     const pending = state.pendingText.size + state.pendingImage.size;
     const submitted = !!compose.submitted;
+    const manualCount = Object.keys(compose.manual || {}).length;
     const step = (id, label, value, act, on) =>
       '<span class="fstep' + (on ? ' on' : '') + '"' + (act ? ' data-act="' + act + '"' : '') + '>' +
       label + (value !== null ? ' <b>' + value + '</b>' : '') + '</span>';
@@ -473,7 +474,8 @@
       step('mat', '① 素材', parts.length ? parts.length + ' 个' : '未加', 'mat', !parts.length),
       step('img', '② 图片', '需 ' + need + ' 张 / ' + slots + ' 位', 'img', false),
       step('txt', '③ 文字', '文档自动填充', 'txt', false),
-      step('save', '④ 保存', pending ? pending + ' 处未存' : '已同步', 'save', pending > 0),
+      step('save', '④ 保存', (pending ? pending + ' 处未存' : '已同步')
+        + (manualCount ? ' · 手改 ' + manualCount + ' 页' : ''), 'save', pending > 0),
       step('submit', '⑤ 提交', submitted ? '已提交' : '未提交', 'submit', !submitted),
     ].join('<span class="farrow">›</span>');
     bar.querySelectorAll('.fstep').forEach((el) => {
@@ -550,6 +552,18 @@
     const index = Math.min(state.page + 1, (state.data ? state.data.pages.length : 0) + 1);
     const out = await pageOp('insert', { material, pages: [], index, repeat, body }, '插入素材页');
     if (!out) return;
+    // 插入体检：声明图位是否还在、底图有没有被全幅块挡住、帧是否被拍平
+    const h = out.health;
+    if (h && (h.missing.length || h.covered.length || h.flattened)) {
+      const bits = [];
+      if (h.missing.length) bits.push('缺 ' + h.missing.length + ' 个图位（' + h.missing.slice(0, 3).map((m) => '第' + m.page + '页' + m.reason).join('、') + (h.missing.length > 3 ? '…' : '') + '）');
+      if (h.covered.length) bits.push(h.covered.length + ' 页底图被全幅色块挡住（第 ' + h.covered.slice(0, 3).map((c) => c.page).join('、') + ' 页）');
+      if (h.flattened) bits.push('像是把动画帧拍平了（每页形状数一样）');
+      $('msg').textContent = '素材插入体检：' + bits.join('；');
+      if ($('checks')) $('checks').innerHTML = '<b class="bad">插入体检 ' + (h.missing.length + h.covered.length + (h.flattened ? 1 : 0)) + ' 项</b>';
+    } else if (h) {
+      $('msg').textContent = '已插入 ' + (out.inserted || 0) + ' 页，体检通过（声明 ' + h.declared + ' 个图位都在）';
+    }
     const first = out.index || index;
     showPage(Math.min(first, (state.data ? state.data.pages.length : first)));
   }

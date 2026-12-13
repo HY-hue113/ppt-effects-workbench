@@ -351,6 +351,28 @@ def cmd_recolor(ws, name, palette):
         mx, mn = max(r, g, b), min(r, g, b)
         return (0 if mx == 0 else (mx - mn) / mx), mx
 
+    # 主导色只取前几个，写死的品牌色（例如全幅底色块里的 #016F35）容易漏网 ->
+    # 把"在 2 页以上重复出现、饱和度高"的颜色也映射到主色
+    try:
+        from collections import Counter as _Counter
+        seen = _Counter()
+        with zipfile.ZipFile(src) as _z:
+            for _n in _z.namelist():
+                if not re.match(r'ppt/slides/slide\d+\.xml$', _n):
+                    continue
+                if only and int(re.search(r'(\d+)', _n).group(1)) not in only:
+                    continue
+                for _c in set(re.findall(r'srgbClr val="([0-9A-Fa-f]{6})"', _z.read(_n).decode('utf-8', 'ignore'))):
+                    seen[_c] += 1
+        for _c, _count in seen.items():
+            if _count < 2 or _c in mapping or _c.upper() in ('FFFFFF', '000000'):
+                continue
+            _s, _v = hsv(_c)
+            if _s > 0.45 and 0.15 < _v < 0.96:
+                mapping[_c] = primary
+    except Exception:  # noqa: BLE001
+        pass
+
     in_place = '--in-place' in sys.argv
     # --pages 1,3,5-7：只改这几页。母版 / 版式 / 主题是**全局**的，动它们等于整册换色，所以按页改时跳过
     only = set()

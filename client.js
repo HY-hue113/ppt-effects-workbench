@@ -4275,6 +4275,13 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           else if (compose.effect) lines.push('效果编号：' + compose.effect)
           if (compose.palette) lines.push('配色：' + compose.palette + '（已应用，不要再改）')
           if (Array.isArray(compose.pages) && compose.pages.length) lines.push('页数：' + compose.pages.length)
+          // 页级编辑器记过"手改"的页：内容以用户为准，只加效果/动画
+          {
+            const manual = compose.manual && typeof compose.manual === 'object' ? Object.keys(compose.manual) : []
+            if (manual.length) {
+              lines.push('手改页（用户已在页级编辑器逐页调过，内容不要重写）：第 ' + manual.join('、') + ' 页')
+            }
+          }
         } else if (freePath === '创制') {
           lines.push('模式：自由创作模式')
           lines.push('路径：创制')

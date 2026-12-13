@@ -227,6 +227,7 @@ check(source.includes('组合稿还没提交：先回编辑器点'), '确认页�
 check(source.includes('改用页级编辑器'), '旧版队列能切回新版编辑器')
 const serverSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'page_editor_server.py'), 'utf8')
 const editorHtmlSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'page_editor.html'), 'utf8')
+const clientSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'client.js'), 'utf8')
 const freeKitSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'free_kit.py'), 'utf8')
 check(serverSrc.includes("'/api/render-status'") && serverSrc.includes('total_pages'), '编辑器有渲染进度接口')
 check(editorHtmlSrc.includes('预览渲染中 ') && editorHtmlSrc.includes('renderNote'), '编辑器显示渲染进度（N / 总页数）')
@@ -479,6 +480,24 @@ check(serverSrc.includes("while extra > 0 and block"), '按目标页数补插主
 check(serverSrc.includes("'dyn': meta.get('dynamic') or meta.get('dyn')"),
   '服务端把 dynamic 作为 dyn 下发')
 check(serverSrc.includes('lib_effects / preview'), '素材清单里的相对路径按效果库解析')
+
+// 素材插入体检
+check(serverSrc.includes('def material_health') && serverSrc.includes("report['missing']"),
+  '插入素材后做体检（声明图位 / 底图被挡 / 帧拍平）')
+check(serverSrc.includes("result['health'] = check"), '插入响应带上体检结果')
+check(editorHtmlSrc.includes('素材插入体检') && editorHtmlSrc.includes('体检通过'),
+  '编辑器把体检结果显示出来（有问题报警，没问题也说一句）')
+check(serverSrc.includes("if 'palette' in payload:") , '提交组合稿不再把 palette 清空')
+
+// 手改记账 + 重跑保护
+check(serverSrc.includes('def mark_manual') && serverSrc.includes("self.compose.setdefault('manual', {})"),
+  '编辑器把改过的页记进 compose.manual')
+check(serverSrc.includes("self.mark_manual(dirty, 'text')") && serverSrc.includes("self.mark_manual(result['pages'], 'image')"),
+  '改字/换图/拖框/填文本/局部换色都记一笔')
+check(serverSrc.includes("'manual': self.compose.get('manual') or {}"), '/api/data 下发手改页清单')
+check(editorHtmlSrc.includes("' · 手改 ' + manualCount + ' 页'"), '流程条显示「手改 N 页」')
+check(clientSrc.includes('手改页（用户已在页级编辑器逐页调过，内容不要重写）'),
+  '发起会话时提示词带上手改页，避免被重写')
 
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
