@@ -496,6 +496,7 @@
   let imgAssign = {};
   let assignTarget = 1;
   let lastSlots = [];
+  let lastParts = [];
   let assignOpen = false;
 
   const readAsDataUrl = (file) => new Promise((resolve, reject) => {
@@ -531,10 +532,11 @@
     if (!lastSlots.length) {
       try {
         const out = await (await fetch('/api/images')).json();
-        if (out && out.ok) lastSlots = out.pages || [];
+        if (out && out.ok) { lastSlots = out.pages || []; lastParts = out.parts || []; }
       } catch (_error) { /* 忽略 */ }
     }
     const rows = lastSlots.filter((row) => row.slots.length);
+    const parts = lastParts || [];
     const total = rows.reduce((sum, row) => sum + row.slots.length, 0);
     const current = rows.find((row) => row.page === state.page) || { slots: [] };
     const offNow = (current.refs || []).filter((ref) => ref.offscreen).length;
@@ -556,7 +558,10 @@
           <span style="margin-left:auto;font-size:13px;color:#334">本页 ${current.slots.length} 张</span>
         </div>
         <div style="font-size:12px;color:#99a;margin-top:4px">${summary || '这册没有图片槽'}</div>
+      ${''}
         ${offNow ? '<div style="font-size:12px;color:#b26a00;margin-top:4px">本页 ' + offNow + ' 张在画布外，放映才见</div>' : ''}
+        ${(parts || []).filter((p) => p.declaredPages && p.declaredPages !== p.actualPages)
+            .map((p) => '<div style="font-size:12px;color:#b26a00;margin-top:2px">' + p.name + ' 声明 ' + p.declaredPages + ' 页，实际 ' + p.actualPages + ' 页</div>').join('')}
         <div style="display:flex;gap:8px;margin:14px 0 10px;flex-wrap:wrap">
           <label class="insBtn">选图片<input type="file" id="imgFiles" accept="image/*" multiple style="display:none"></label>
           <button class="insBtn primary" id="imgAll">一键换图</button>

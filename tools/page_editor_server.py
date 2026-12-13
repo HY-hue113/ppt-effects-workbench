@@ -248,6 +248,12 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == '/api/images':
             pages = image_refs(self.deck)
             parts = (self.compose or {}).get('parts') or []
+            declared = material_pages(self.workspace)
+            for part in parts:
+                want = declared.get(part.get('name'))
+                if want:
+                    part['declaredPages'] = want
+                    part['actualPages'] = (part.get('to') or 0) - (part.get('from') or 0) + 1
             total = sum(len(item['slots']) for item in pages)
             self.send_json({'ok': True, 'pages': pages, 'parts': parts, 'total': total})
             return
@@ -514,6 +520,22 @@ def palettes_of(workspace):
     except Exception:  # noqa: BLE001
         return []
     return data.get('palettes') or []
+
+
+def material_pages(workspace):
+    """素材名 → 声明页数（free/assets.json），用来核对插入的页数对不对。"""
+    index = Path(workspace) / 'free' / 'assets.json' if workspace else None
+    if not index or not index.exists():
+        return {}
+    try:
+        data = json.loads(index.read_text(encoding='utf-8'))
+    except Exception:  # noqa: BLE001
+        return {}
+    out = {}
+    for name, item in (data.get('materials') or {}).items():
+        if isinstance(item, dict) and item.get('pages'):
+            out[name] = int(item['pages'])
+    return out
 
 
 def load_materials(workspace):
