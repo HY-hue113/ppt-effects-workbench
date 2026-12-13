@@ -808,17 +808,23 @@ def prefetch_previews(handler_cls, deck, pages, chunk=8):
     tmp = Path(handler_cls.tmp)
     while handler_cls.busy.is_set():
         time.sleep(0.4)
+    # 关键：渲染/导 PDF 一律用副本，绝不把工作稿占住（否则 python-pptx 会卡在打开上）
+    source = tmp / 'deck-src.pptx'
+    try:
+        shutil.copy2(deck, source)
+    except Exception:  # noqa: BLE001
+        source = Path(deck)
     first = tmp / 'p01.png'
     if total and not first.exists():          # 先给首屏（约 4s），PDF 后面慢慢导
         with handler_cls.render_lock:
             if not first.exists():
                 try:
-                    subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(deck),
+                    subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(source),
                                     str(tmp), '1', '--force', '--no-compare'],
                                    capture_output=True, timeout=300)
                 except Exception:  # noqa: BLE001
                     pass
-    pdf = ensure_pdf(deck, tmp, handler_cls.render_lock)
+    pdf = ensure_pdf(source, tmp, handler_cls.render_lock)
     if pdf is None:
         page = 1
         while page <= total:
