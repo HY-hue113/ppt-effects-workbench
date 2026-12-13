@@ -359,5 +359,8 @@ check(source.includes('setComposeError') && source.includes("composeError ? h('b
 check(source.includes('自动填文本（单页快填）') && source.includes('setFillOpen'),
   '第 3 步自动填文本默认收起，可展开')
 
+check(serverSrc.includes('def run_prefetch') && serverSrc.includes('Handler.prefetch_again = True'),
+  '页操作撞上整册预渲染时，跑完会再补一轮（不再靠缩略图逐页补）')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

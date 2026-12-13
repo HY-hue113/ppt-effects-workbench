@@ -234,6 +234,7 @@ class Handler(BaseHTTPRequestHandler):
     rendering = set()                # 正在后台渲染的页（'p03' 这种 key）
     busy = threading.Event()         # 有页操作在跑：后台预渲染暂停
     prefetch_active = False          # 是否已有一轮后台预渲染在跑
+    prefetch_again = False           # 跑的过程中又被 invalidate 了：这一轮结束再补一轮
     stale_pages = set()              # 这些页的 PDF 已过期，必须单页重渲
     refresh_active = 0               # 正在后台重渲的脏页批次数（>0 表示还没干净）
     compose = None       # 组合模式状态（dict）或 None
@@ -267,17 +268,14 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:  # noqa: BLE001
             pass
         if self.prefetch_active:
+            # 已有整册预渲染在跑：让它跑完再补一轮。
+            # 老做法是直接 return —— 结果那轮跑的是改动前的内容/已经跑过这些页，页面永远缺图，
+            # 只能靠缩略图请求逐页补（每页 1–3 秒，串行）。
+            # 注意 Handler 每请求新建实例，这里必须写类属性
+            Handler.prefetch_again = True
             return
-        self.prefetch_active = True
-
-        def work():
-            try:
-                count = (deck_info(self.deck) or {}).get('pages', 0) if deck_info else 0
-                prefetch_previews(Handler, self.deck, count)
-            finally:
-                Handler.prefetch_active = False
-
-        threading.Thread(target=work, daemon=True).start()
+        Handler.prefetch_active = True
+        threading.Thread(target=run_prefetch, args=(Handler,), daemon=True).start()
 
     def refresh_pages(self, pages, reason=''):
         """只重渲脏页：删掉这几页的图，后台单页重渲（常驻 PowerPoint，约 0.5 秒/页）。
@@ -1481,7 +1479,6 @@ def prefetch_previews(handler_cls, deck, pages, chunk=8):
                     except Exception:  # noqa: BLE001
                         pass
             page = end + 1
-        handler_cls.prefetch_active = False
         return
     for page in range(1, total + 1):
         if page in (handler_cls.stale_pages or set()):
@@ -1495,7 +1492,22 @@ def prefetch_previews(handler_cls, deck, pages, chunk=8):
             write_atomic(target, pdf_png(pdf, page, 1280))
         except Exception:  # noqa: BLE001
             pass
-    handler_cls.prefetch_active = False
+
+
+def run_prefetch(handler_cls):
+    """整册预渲染的驱动：跑到一半又被 invalidate 就再补一轮，最后才把 prefetch_active 放掉。"""
+    try:
+        while True:
+            handler_cls.prefetch_again = False
+            deck = handler_cls.deck
+            count = (deck_info(deck) or {}).get('pages', 0) if deck_info else 0
+            prefetch_previews(handler_cls, deck, count)
+            if not handler_cls.prefetch_again:
+                break
+    except Exception as error:  # noqa: BLE001
+        print('[prefetch] 失败：%s' % error, flush=True)
+    finally:
+        handler_cls.prefetch_active = False
 
 
 def main() -> int:
@@ -1543,18 +1555,8 @@ def main() -> int:
         print('页级编辑台（组合）：%s' % url)
         print('组合稿：%s（%s，%d 页）' % (deck, state['mode'], state.get('pageCount') or 0))
         if deck_info:
-            count = deck_info(str(deck)).get('pages', 0)
             Handler.prefetch_active = True
-
-            def _prefetch():
-                try:
-                    prefetch_previews(Handler, deck, count)
-                except Exception as error:  # noqa: BLE001
-                    print('[prefetch] 失败：%s' % error, flush=True)
-                finally:
-                    Handler.prefetch_active = False
-
-            threading.Thread(target=_prefetch, daemon=True).start()
+            threading.Thread(target=run_prefetch, args=(Handler,), daemon=True).start()
         if not args.no_open:
             threading.Timer(0.3, lambda: webbrowser.open(url)).start()
         try:
@@ -1595,15 +1597,8 @@ def main() -> int:
     print('页级编辑台：%s' % url)
     print('文件：%s' % deck)
     if deck_info:
-        count = deck_info(str(deck)).get('pages', 0)
-
-        def _prefetch2():
-            try:
-                prefetch_previews(Handler, deck, count)
-            except Exception as error:  # noqa: BLE001
-                print('[prefetch] 失败：%s' % error, flush=True)
-
-        threading.Thread(target=_prefetch2, daemon=True).start()
+        Handler.prefetch_active = True
+        threading.Thread(target=run_prefetch, args=(Handler,), daemon=True).start()
     if not args.no_open:
         threading.Timer(0.3, lambda: webbrowser.open(url)).start()
     try:
