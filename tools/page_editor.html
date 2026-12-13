@@ -517,11 +517,38 @@
     }
   }
 
+  // 动态素材：页数由图数决定（规则同旧版工作台：n+1 / 2n+2）
+  const pagesForImgCount = (dyn, count) => {
+    if (!dyn || !dyn.rule || dyn.rule === 'fixed') return Array.isArray(dyn && dyn.pages) ? Number(dyn.pages[0] || 0) : 0;
+    const n = Number(count) || 0;
+    if (dyn.rule === 'n+1') return n + 1;
+    if (dyn.rule === '2n+2') return 2 * n + 2;
+    return 0;
+  };
+
   async function insertMaterial(material) {
+    const item = (state.materials || []).find((m) => m.name === material) || {};
+    const dyn = item.dyn;
+    let repeat = 0;
+    let body = [];
+    // 动态素材：选的时候就要确认给几张图（页数跟着算），和旧版一致
+    if (dyn && dyn.rule && dyn.rule !== 'fixed') {
+      const range = Array.isArray(dyn.images) ? dyn.images.map(Number) : [1, 20];
+      const min = Number(range[0] || 1);
+      const max = Number(range[1] || 20);
+      const rec = Array.isArray(dyn.recommended) && dyn.recommended.length ? Number(dyn.recommended[0]) : min;
+      const ruleText = dyn.rule === 'n+1' ? '页数 = 图数 + 1' : (dyn.rule === '2n+2' ? '页数 = 图数×2 + 2' : '页数按图数算');
+      const answer = window.prompt('「' + material + '」是动态素材：' + ruleText + '。\n给几张图？（' + min + '–' + max + '，推荐 ' + rec + '）', String(rec));
+      if (answer === null) return;
+      const images = Math.max(min, Math.min(max, parseInt(answer, 10) || rec));
+      repeat = pagesForImgCount(dyn, images);
+      body = item.body || [];
+      if (!repeat) { $('msg').textContent = '这个动态素材没有页数规则，按常规插入'; }
+    }
     $('drawer').style.display = 'none';
-    $('msg').textContent = '正在插入「' + material + '」…（要开 PowerPoint，10–30 秒）';
+    $('msg').textContent = '正在插入「' + material + '」' + (repeat ? '（按 ' + repeat + ' 页）' : '') + '…（要开 PowerPoint，10–30 秒）';
     const index = Math.min(state.page + 1, (state.data ? state.data.pages.length : 0) + 1);
-    const out = await pageOp('insert', { material, pages: [], index }, '插入素材页');
+    const out = await pageOp('insert', { material, pages: [], index, repeat, body }, '插入素材页');
     if (!out) return;
     const first = out.index || index;
     showPage(Math.min(first, (state.data ? state.data.pages.length : first)));
@@ -548,7 +575,8 @@
         ? `<img loading="lazy" src="/api/material-shot?name=${encodeURIComponent(m.name)}&file=${encodeURIComponent(m.shots[0])}" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#f6f8fb">`
         : '<div style="width:100%;aspect-ratio:16/9;background:#f6f8fb;border-radius:6px"></div>';
       card.innerHTML = shot + `<div style="font-size:13px;font-weight:600;margin-top:6px">${m.name}</div>`
-        + `<div style="font-size:11px;color:#667">${m.pages} 页 · ${m.category}</div>`;
+        + `<div style="font-size:11px;color:#667">${m.pages} 页 · ${m.category}` +
+          (m.dyn && m.dyn.rule && m.dyn.rule !== 'fixed' ? ' · <b style="color:#1d5fa7">页数可调</b>' : '') + '</div>';
       card.onclick = () => insertMaterial(m.name);
       list.appendChild(card);
     });

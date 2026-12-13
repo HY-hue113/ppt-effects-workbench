@@ -452,5 +452,14 @@ check(serverSrc.includes("row['imageCount'] = len(groups)"),
 check(serverSrc.includes("'parts': self.compose.get('parts') or []"),
   '/api/data 带回 compose.parts，流程条才能算素材份数')
 
+// 动态素材：选素材时确认图数 → 页数
+check(editorHtmlSrc.includes("pagesForImgCount") && editorHtmlSrc.includes("是动态素材"),
+  '选动态素材时弹确认（给几张图 → 页数）')
+check(editorHtmlSrc.includes("(m.dyn && m.dyn.rule && m.dyn.rule !== 'fixed' ? ' · <b"),
+  '素材卡片上标出「页数可调」')
+check(serverSrc.includes("'dyn': meta.get('dyn') or None") && serverSrc.includes("row['body'] = body"),
+  '/api/materials 下发 dyn 规则与主体块页范围')
+check(serverSrc.includes("while extra > 0 and block"), '按目标页数补插主体块（InsertFromFile 一次只能搬一份源页）')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

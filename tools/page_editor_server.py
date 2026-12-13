@@ -743,6 +743,36 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:  # noqa: BLE001
                     groups = []
                 row['imageCount'] = len(groups)
+                # 动态素材：页数由图数决定（规则和旧版工作台一致：n+1 / 2n+2 / fixed）
+                row['dyn'] = item.get('dyn') or None
+                units = []
+                mp = Path(item.get('dir') or '') / 'materials.json'
+                try:
+                    if mp.exists():
+                        units = json.loads(mp.read_text(encoding='utf-8')).get('units') or []
+                except Exception:  # noqa: BLE001
+                    units = []
+                seq = next((u for u in units if str(u.get('type')) == 'sequence'), None)
+                body = []
+                if seq:
+                    raw = seq.get('pages')
+                    try:
+                        if isinstance(raw, list):
+                            nums = [int(x) for x in raw if str(x).strip().isdigit()]
+                            if len(nums) >= 2:
+                                body = list(range(min(nums), max(nums) + 1))
+                            elif nums:
+                                body = nums
+                        elif raw is not None:
+                            text = str(raw)
+                            if '-' in text:
+                                a, b = text.split('-', 1)
+                                body = list(range(int(a), int(b) + 1))
+                            elif text.strip().isdigit():
+                                body = [int(text)]
+                    except Exception:  # noqa: BLE001
+                        body = []
+                row['body'] = body
                 row['imageSlots'] = [{'page': slot.get('page'), 'carrier': slot.get('carrier'),
                                       'shape': slot.get('shape')}
                                      for group in groups for slot in (group.get('slots') or [])]
@@ -934,14 +964,45 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError('素材没有 source.pptx：%s' % material)
                     pages = [int(x) for x in (payload.get('pages') or [])]
                     index = payload.get('index')
+                    # 动态素材：前端按「图数→页数」给出目标页数(target)，用主体块循环补足。
+                    # 注意 InsertFromFile 每次只搬一份源页，要加长只能"再插一次主体块"，不能靠重复页码
+                    target = int(payload.get('repeat') or 0)
+                    body = [int(x) for x in (payload.get('body') or [])]
+                    repeat_used = 0
                     result = deck_insert(self.deck, source, pages,
                                          int(index) if index not in (None, '') else None)
                     inserted = int(result.get('inserted') or 0)
                     first = int(result.get('index') or (int(index or 0) + 1) or 1)
+                    backgrounds = int(result.get('backgrounds') or 0)
+                    if target > 0 and body and inserted:
+                        from pptx import Presentation as _Prs
+                        total_src = len(_Prs(str(source)).slides)
+                        all_pages = pages or list(range(1, total_src + 1))
+                        lo, hi = min(body), max(body)
+                        block = [p for p in all_pages if lo <= p <= hi]
+                        suffix_len = len([p for p in all_pages if p > hi])
+                        extra = max(0, target - len(all_pages))
+                        at = first + len(all_pages) - suffix_len      # 补块插在 suffix 之前
+                        extra_done = 0
+                        while extra > 0 and block:
+                            take = block[:extra]
+                            more = deck_insert(self.deck, source, take, at)
+                            got = int(more.get('inserted') or 0)
+                            if not got:
+                                break
+                            backgrounds += int(more.get('backgrounds') or 0)
+                            inserted += got
+                            extra -= got
+                            extra_done += got
+                            at += got
+                        repeat_used = len(all_pages) + extra_done
                     if inserted:
                         parts = self.compose.setdefault('parts', [])
-                        parts.append({'name': material, 'from': first, 'to': first + inserted - 1})
+                        parts.append({'name': material, 'from': first, 'to': first + inserted - 1,
+                                      'repeat': repeat_used or None})
                         self.compose['parts'] = parts
+                    result['inserted'] = inserted
+                    result['backgrounds'] = backgrounds
                 elif path == '/api/page/delete':
                     result = deck_delete(self.deck, int(payload.get('page')))
                 elif path == '/api/page/move':
@@ -1306,6 +1367,7 @@ def load_materials(workspace):
             'shots': shots,
             'shotDir': str(meta.get('shotDir') or ''),
             'dir': str(folder),
+            'dyn': meta.get('dyn') or None,          # 动态素材：图数 → 页数
         })
     order = {'开场': 0, '目录': 1, '内容': 2, '结尾': 3}
     items.sort(key=lambda row: (order.get(row['category'], 9), row['name']))
