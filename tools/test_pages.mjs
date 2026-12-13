@@ -520,5 +520,19 @@ check(editorHtmlSrc.includes('function guardAsk') && editorHtmlSrc.includes("' �
 check(editorHtmlSrc.includes('async function savePending') && editorHtmlSrc.includes("$('save').onclick = () => savePending()"),
   '保存逻辑抽成 savePending()，可被"先保存再提交"复用')
 
+// 四种模式的提示词都要在（工作台模式改了却漏提示词＝白改）
+check(clientSrc.includes('以这份草稿 PPT 为修改基准，进入动效模式') && clientSrc.includes('问我效果编号、素材张数、四要素'),
+  '动效模式提示词：草稿基准 + 先问效果/张数/四要素')
+check(clientSrc.includes('以这份草稿 PPT 为基准，进入学术模式') && clientSrc.includes('先问我配色（学术蓝 / 红 / 绿 / 紫）'),
+  '学术模式提示词：先问配色/版式/校徽/四要素')
+check(clientSrc.includes('模式：自由创作模式 · 修改') && clientSrc.includes('按这份原稿做加页 / 减页 / 换页'),
+  '自由创作·修改：在用户原稿上加页/减页/换页')
+check(clientSrc.includes('模式：自由创作模式 · 创制') && clientSrc.includes('从零搭：草稿只作参考素材'),
+  '自由创作·创制：从零搭、草稿只作参考')
+check(clientSrc.includes('不要重排页序、不要改文案、不要换图'),
+  '组合稿提示词有硬性约束（只重建动效，不动内容）')
+check(clientSrc.includes('是否以完全权限') || clientSrc.includes('完全权限'),
+  '发起会话前会问是否给完全权限')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

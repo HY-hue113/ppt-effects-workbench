@@ -695,6 +695,7 @@ class Handler(BaseHTTPRequestHandler):
                     'effect': self.compose.get('effect') or '',
                     'parts': self.compose.get('parts') or [],
                     'manual': self.compose.get('manual') or {},
+                    'imageFill': self.compose.get('imageFill') or {},
                 }
             self.send_json(data)
             return
@@ -996,6 +997,19 @@ class Handler(BaseHTTPRequestHandler):
                     target = int(payload.get('repeat') or 0)
                     body = [int(x) for x in (payload.get('body') or [])]
                     repeat_used = 0
+                    # 要的页数比素材原件**少**：只插一部分主体块（否则一插就是整个素材的页数）
+                    if target > 0 and body and not pages:
+                        from pptx import Presentation as _Prs2
+                        total_src = len(_Prs2(str(source)).slides)
+                        all_src = list(range(1, total_src + 1))
+                        lo, hi = min(body), max(body)
+                        block = [p for p in all_src if lo <= p <= hi]
+                        head = [p for p in all_src if p < lo]
+                        tail = [p for p in all_src if p > hi]
+                        if block and target < len(all_src):
+                            need = max(0, target - len(head) - len(tail))
+                            pages = head + block[:need] + tail
+                            repeat_used = len(pages)
                     result = deck_insert(self.deck, source, pages,
                                          int(index) if index not in (None, '') else None)
                     inserted = int(result.get('inserted') or 0)
@@ -1032,8 +1046,7 @@ class Handler(BaseHTTPRequestHandler):
                     result['backgrounds'] = backgrounds
                     if inserted:
                         # 插入体检：声明图位还在不在 / 底图是否被全幅块挡住 / 帧是否被拍平
-                        check = material_health(self.deck, material, first,
-                                                list(range(1, inserted + 1)), folder)
+                        check = material_health(self.deck, material, first, pages or [], folder)
                         result['health'] = check
                         if check['missing'] or check['covered'] or check['flattened']:
                             print('[insert-check]', material,
@@ -1253,6 +1266,8 @@ class Handler(BaseHTTPRequestHandler):
                     result = apply_images(self.deck, files, only, assign)
                     self.refresh_pages(result['pages'], reason='images')
                     self.mark_manual(result['pages'], 'image')
+                    self.compose['imageFill'] = {'count': len(files), 'pages': result['pages'],
+                                                 'at': time.strftime('%Y-%m-%dT%H:%M:%S')}
                     self.save_compose()
                     self.send_json({'ok': True, 'replaced': result['replaced'],
                                     'slots': result['slots'], 'images': len(files),
@@ -1479,9 +1494,13 @@ def material_health(deck, material, first_page, pages, folder=None):
         for slot in (group.get('slots') or []):
             declared.append((int(slot.get('page') or 1), str(slot.get('carrier') or '')))
     report['declared'] = len(declared)
+    # 实际插进来的源页（裁剪版本里被去掉的页不算"缺失"）
+    kept = [int(x) for x in (pages or [])]
     offsets = 0
     for index, (src_page, carrier) in enumerate(declared):
-        page = report['from'] + (src_page - 1)
+        if kept and src_page not in kept:
+            continue
+        page = report['from'] + (kept.index(src_page) if kept and src_page in kept else (src_page - 1))
         if page < 1 or page > total:
             report['missing'].append({'page': page, 'carrier': carrier, 'reason': '页不存在'})
             continue
