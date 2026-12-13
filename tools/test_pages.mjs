@@ -412,13 +412,13 @@ check(serverSrc.includes('not (Handler.refresh_active or 0)'),
 check(serverSrc.includes('Handler.rendered_stamp = _pdf_stamp(self.deck)'),
   '脏页重渲完 / 搬页后同步戳，别让守卫误判')
 
-// 换图面板：只算画布内、且把「插入图片」和「整页背景填充」分开
-check(editorHtmlSrc.includes('张插入图片（画布内）') && editorHtmlSrc.includes('不计入清单'),
-  '换图面板只数画布内的插入图片，画布外单独提示')
-check(editorHtmlSrc.includes("' 页有插入图片 · 每页 1–'"), '换图面板摘要改成"N 页有插入图片 · 每页 1–M 张"')
-check(editorHtmlSrc.includes('整页背景图片填充') && editorHtmlSrc.includes('不能跟着平滑滑动'),
-  '整页背景图与插入图片分开提示（背景不能跟 morph 滑）')
-check(editorHtmlSrc.includes("（另有 ' + row.picOff + ' 张画布外）"), '按页分配列表标出画布外张数')
+// 换图面板：插入图片和整页底图都要能换，标注写清各是几位
+check(editorHtmlSrc.includes('页有图片位') && editorHtmlSrc.includes('整页底图 ${bgTotal}'),
+  '换图面板统计"共 N 个图片位：插入 X + 整页底图 Y"')
+check(editorHtmlSrc.includes('「一键换图」会把它们全部换掉'), '一键换图的覆盖范围写清楚')
+check(editorHtmlSrc.includes("' 位</span>'") && editorHtmlSrc.includes("bits.join(' · ')"),
+  '按页分配每行标出 插入/画布外/底图 各几位')
+check(editorHtmlSrc.includes('点 1 张会循环填满这一页所有位，含底图'), '按页分配说明循环填充规则')
 
 // 单文件模式：改字/换图/填文本/拖框/调页序 都要能用，且只写编辑副本
 check(serverSrc.includes('def work_deck') && serverSrc.includes("stem + '.edited.pptx'"),
