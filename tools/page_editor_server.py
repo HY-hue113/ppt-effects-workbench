@@ -247,6 +247,7 @@ class Handler(BaseHTTPRequestHandler):
     OP_LABELS = {
         '/api/page/insert': '插入素材页',
         '/api/page/delete': '删除页',
+        '/api/page/delete-many': '批量删页',
         '/api/page/move': '移动页',
         '/api/page/duplicate': '复制页',
         '/api/fill': '自动填文本',
@@ -899,9 +900,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
-        if path not in ('/api/apply', '/api/page/insert', '/api/page/delete', '/api/page/move',
-                        '/api/page/duplicate', '/api/submit', '/api/palette', '/api/images', '/api/box',
-                        '/api/fill', '/api/undo'):
+        if path not in ('/api/apply', '/api/page/insert', '/api/page/delete', '/api/page/delete-many',
+                        '/api/page/move', '/api/page/duplicate', '/api/submit', '/api/palette',
+                        '/api/images', '/api/box', '/api/fill', '/api/undo'):
             self.send_json({'ok': False, 'error': 'not found'}, 404)
             return
         length = int(self.headers.get('content-length', '0'))
@@ -968,7 +969,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({'ok': False, 'error': str(error)}, 500)
             return
         WRITE_SINGLE = ('/api/fill', '/api/box', '/api/images', '/api/page/move',
-                        '/api/page/delete', '/api/page/duplicate')
+                        '/api/page/delete', '/api/page/delete-many', '/api/page/duplicate')
         if self.compose is None and path not in WRITE_SINGLE:
             self.send_json({'ok': False, 'error': '当前是单文件编辑模式，没有组合状态'}, 400)
             return
@@ -1039,6 +1040,26 @@ class Handler(BaseHTTPRequestHandler):
                                   '缺 %d / 被挡 %d / 拍平 %s' % (len(check['missing']),
                                                                  len(check['covered']),
                                                                  check['flattened']), flush=True)
+                elif path == '/api/page/delete-many':
+                    # 批量删页：从大到小删，避免删完前面的页号全变
+                    picked = sorted({int(x) for x in (payload.get('pages') or [])
+                                     if str(x).strip().isdigit() and int(x) > 0}, reverse=True)
+                    if not picked:
+                        raise ValueError('先选要删的页')
+                    total_now = int(Handler.total_pages or 0)
+                    if total_now and len(picked) >= total_now:
+                        raise ValueError('至少留一页（现在共 %d 页，选了 %d 页）' % (total_now, len(picked)))
+                    done = []
+                    for page in picked:
+                        try:
+                            deck_delete(self.deck, page)
+                            done.append(page)
+                        except Exception:  # noqa: BLE001
+                            continue
+                    Handler.total_pages = max(0, total_now - len(done))
+                    self.compose['manual'] = {}          # 页结构变了，手改页不再对应
+                    result = {'ok': True, 'deleted': sorted(done), 'count': len(done),
+                              'pages': Handler.total_pages}
                 elif path == '/api/page/delete':
                     result = deck_delete(self.deck, int(payload.get('page')))
                 elif path == '/api/page/move':
@@ -1317,6 +1338,8 @@ class Handler(BaseHTTPRequestHandler):
                     'pageCount': self.compose.get('pageCount'),
                     'pages': self.compose.get('pages'),
                 } if self.compose else None)})
+        except ValueError as error:
+            self.send_json({'ok': False, 'error': str(error)}, 400)
         except Exception as error:  # noqa: BLE001
             self.send_json({'ok': False, 'error': str(error)}, 500)
         finally:

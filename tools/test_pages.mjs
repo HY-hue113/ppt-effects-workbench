@@ -499,5 +499,13 @@ check(editorHtmlSrc.includes("' · 手改 ' + manualCount + ' 页'"), '流程条
 check(clientSrc.includes('手改页（用户已在页级编辑器逐页调过，内容不要重写）'),
   '发起会话时提示词带上手改页，避免被重写')
 
+// 批量删页
+check(serverSrc.includes("path == '/api/page/delete-many'") && serverSrc.includes('reverse=True'),
+  '批量删页接口存在（从大到小删，页号不会串）')
+check(serverSrc.includes('至少留一页'), '批量删页不允许把整册删光')
+check(editorHtmlSrc.includes("id=\"pickDelete\"") && editorHtmlSrc.includes("删除选中的 ' + pages.length + ' 页"),
+  '编辑器里「删除选中」按钮 + 二次确认')
+check(serverSrc.includes("'/api/page/delete-many': '批量删页'"), '撤销列表里显示「批量删页」')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
