@@ -300,7 +300,8 @@
       el.title = (shape.kind === 'text' ? '文字' : '图片') + '：' + shape.shape;
       el.dataset.label = (shape.kind === 'text' ? '文字' : '图片') + ' · ' + shape.shape;
       el.onclick = (event) => { event.stopPropagation(); select(shape); };
-      // 只显示选框：拖拽/缩放已停用（/api/box 会卡死，先不做编辑）
+      el.style.touchAction = 'none';
+      attachDrag(el, shape);   // 拖动=移动，控制点=缩放（/api/box 已修，0.4s 返回）
       stage.appendChild(el);
     });
   }

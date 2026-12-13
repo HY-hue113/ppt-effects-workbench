@@ -413,7 +413,22 @@ class Handler(BaseHTTPRequestHandler):
                             (Path(self.tmp) / pattern).unlink()
                         except Exception:  # noqa: BLE001
                             pass
-                    threading.Thread(target=self.ensure_render, args=(page,), daemon=True).start()  # 后台单页重渲，不挡保存
+                    def _rerender(target_page=page):
+                        png = Path(self.tmp) / ('p%02d.png' % target_page)
+                        try:
+                            png.unlink()
+                        except Exception:  # noqa: BLE001
+                            pass
+                        with self.render_lock:
+                            try:
+                                subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(self.deck),
+                                                str(self.tmp), str(target_page), '--force', '--no-compare'],
+                                               capture_output=True, timeout=300)
+                            except Exception:  # noqa: BLE001
+                                pass
+                        self.stale_pages.discard(target_page)
+
+                    threading.Thread(target=_rerender, daemon=True).start()
                     mark('kick')
                     self.save_compose()
                     mark('json')
