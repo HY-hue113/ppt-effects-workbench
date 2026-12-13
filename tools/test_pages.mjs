@@ -262,5 +262,49 @@ const pickBody = source.slice(pickAt, pickAt + 520)
 check(pickAt > 0 && pickBody.includes('setStep(2)') && pickBody.includes("setView('new')"), '点选效果回第 2 步')
 check(pickAt > 0 && pickBody.includes("setMode('motion')") && pickBody.includes("setMode('academic')"), '点选效果同时切到对应模式')
 
+// ---- P0：缩略图拖拽排序 / 自动填文本 / 只重渲脏页 ----
+check(editorHtmlSrc.includes('.thumb.drop') && editorHtmlSrc.includes('放这里'), '缩略图有 .thumb.drop 高亮')
+check(editorHtmlSrc.includes('function wireThumbDrag') && editorHtmlSrc.includes('box.draggable = true'),
+  '缩略图可拖动排序')
+const dropBlock = editorHtmlSrc.slice(editorHtmlSrc.indexOf("box.addEventListener('drop'"))
+const dropBody = dropBlock.slice(0, dropBlock.indexOf("  }" + ")") + 1)
+check(dropBody.includes("pageOp('move'"), '松手（drop）时才调 /api/page/move', dropBody.slice(0, 120))
+const dragoverAt = editorHtmlSrc.indexOf("box.addEventListener('dragover'")
+const dragleaveAt = editorHtmlSrc.indexOf("box.addEventListener('dragleave'")
+const dragoverBody = editorHtmlSrc.slice(dragoverAt, dragleaveAt > dragoverAt ? dragleaveAt : dragoverAt + 700)
+check(dragoverAt > 0 && !dragoverBody.includes('pageOp(') && !dragoverBody.includes('fetch('),
+  'dragover 只改高亮、不发请求')
+check(editorHtmlSrc.includes('if (dragging) return;'), '拖拽过程中暂停缩略图轮询（零请求）')
+check(editorHtmlSrc.includes('async function waitDirty'), '改字/换图后只等脏页重渲（waitDirty）')
+check(serverSrc.includes('class ComRender') && serverSrc.includes('def refresh_pages'),
+  '服务端有常驻 COM 渲染器 + refresh_pages')
+check(serverSrc.includes("result['rendered'] = self.refresh_pages(dirty"), '/api/apply 只重渲脏页')
+check(serverSrc.includes("'dirty': sorted(self.stale_pages)"), '/api/render-status 报脏页')
+check(serverSrc.includes("'/api/fill'") && serverSrc.includes('def fill_plan') && serverSrc.includes('def fill_slide'),
+  '有 /api/fill（自动填文本）接口')
+check(serverSrc.includes('access-control-allow-origin'), '放行本机工作台跨端口调 /api/fill')
+const editorCardAt = source.indexOf("'3. 打开编辑器'")
+const editorCard = source.slice(editorCardAt, editorCardAt + 9000)
+check(editorCardAt > 0 && editorCard.includes('自动填文本'), '自由创作第 3 步有「自动填文本」')
+check(editorCard.includes('fkFields.fillPage') && editorCard.includes('fkFields.fillTitle')
+  && editorCard.includes('fkFields.fillTexts'), '复用 fillPage / fillTitle / fillTexts')
+check(source.includes("setTextGate({ kind: 'overwrite', detail: where, action })"), '填文本走覆盖确认门禁')
+check(source.includes("if (typeof action === 'function') action()"), '门禁确认后执行填文本（不是直接发起会话）')
+check(source.includes("'/api/fill'") || source.includes("base + 'api/fill'"), '客户端调编辑器 /api/fill')
+
+// 填文本内置进编辑器（单页预览分配 + 整份文档按页拆）
+check(editorHtmlSrc.includes('data-mode="fill"') && editorHtmlSrc.includes('renderFillPanel'),
+  '编辑器有「填文本」页签')
+check(editorHtmlSrc.includes('整份文档') && editorHtmlSrc.includes('按页拆分预览'), '填文本支持整份文档按页拆')
+check(editorHtmlSrc.includes('预览分配') && editorHtmlSrc.includes('renderFillPreviewBox'), '单页能预览写进哪个框')
+check(editorHtmlSrc.includes("fetch('/api/fill'"), '编辑器调 /api/fill')
+check(editorHtmlSrc.includes('本来就有文字，写入会覆盖'), '写入前有覆盖门禁')
+check(serverSrc.includes('def split_for_pages') && serverSrc.includes('from split_text import'),
+  '服务端复用 split_text.py 按页拆')
+check(serverSrc.includes("payload.get('split')") && serverSrc.includes("payload.get('items')"),
+  '/api/fill 支持 split / items / 单页三种入参')
+check(serverSrc.includes("summary['titleShape']"), '批量接口仍给单页兼容字段（工作台那块不坏）')
+check(serverSrc.includes("summary['rendered'] = self.refresh_pages(pages_used"), '批量写入也只重渲动过的页')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

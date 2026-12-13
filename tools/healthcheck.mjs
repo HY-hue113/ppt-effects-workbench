@@ -320,15 +320,18 @@ await check('素材与分组一致性', () => {
 
 await check('界面与自由创作自检', () => {
   const suite = ['test_ui_smoke.mjs', 'test_pages.mjs', 'test_free_state.mjs', 'test_image_need.mjs', 'test_routes.mjs']
+  let pagesCount = 0
   for (const file of suite) {
+    let out = ''
     try {
-      execFileSync(process.execPath, [path.join(pluginDir, 'tools', file)], { stdio: 'pipe', windowsHide: true, env: { ...process.env, DSH_WORKSPACE: workspaceRoot, PPT_EFFECTS_LIB: libraryRoot || process.env.PPT_EFFECTS_LIB || '' } })
+      out = execFileSync(process.execPath, [path.join(pluginDir, 'tools', file)], { encoding: 'utf8', stdio: 'pipe', windowsHide: true, env: { ...process.env, DSH_WORKSPACE: workspaceRoot, PPT_EFFECTS_LIB: libraryRoot || process.env.PPT_EFFECTS_LIB || '' } })
     } catch (error) {
       const output = String((error && (error.stdout || error.message)) || error).slice(-300)
       throw new Error(file + ' 失败：' + output)
     }
+    if (file === 'test_pages.mjs') pagesCount = (String(out).match(/^PASS /gm) || []).length
   }
-  pass('界面与自由创作自检', '冒烟 15 项 / 整页视图 91 项 / 持久化 10 项 / 图片累计 11 场景 / 路由契约 4 项')
+  pass('界面与自由创作自检', '冒烟 15 项 / 整页视图 ' + (pagesCount || '?') + ' 项 / 持久化 10 项 / 图片累计 11 场景 / 路由契约 4 项')
 })
 
 const fails = results.filter((result) => result.level === 'FAIL')

@@ -18,8 +18,12 @@
   main { flex: 1; display: grid; grid-template-columns: 168px minmax(0,1fr) 300px; gap: 10px; padding: 10px; min-height: 0; }
   .pane { background: #fff; border-radius: 10px; border: 1px solid #dfe6f0; min-height: 0; }
   #thumbs { overflow: auto; padding: 8px; }
-  .thumb { margin: 0 0 8px; border: 2px solid transparent; border-radius: 7px; cursor: pointer; padding: 2px; }
+  .thumb { margin: 0 0 8px; border: 2px solid transparent; border-radius: 7px; cursor: grab; padding: 2px; position: relative; }
   .thumb.on { border-color: #1d5fa7; background: #eff5fd; }
+  .thumb.dragging { opacity: .4; }
+  .thumb.drop { border-color: #e08a1e; background: #fff6e8; }
+  .thumb.drop::after { content: '放这里'; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+    background: #e08a1e; color: #fff; font-size: 11px; line-height: 18px; padding: 0 8px; border-radius: 4px; pointer-events: none; }
   .thumb img { width: 100%; display: block; border-radius: 4px; background: #f6f8fb; aspect-ratio: 16/9; object-fit: contain; }
   .thumb span { display: block; text-align: center; font-size: 11px; color: #556; }
   #stageWrap { overflow: auto; padding: 12px; display: flex; align-items: flex-start; justify-content: center; }
@@ -81,13 +85,14 @@
     <select id="paletteSel" title="整册换色" style="height:28px;border-radius:6px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:12px"></select>
     <button id="addMat">＋ 素材页</button>
     <button id="openImg">换图</button>
+    <button id="openFill">填文本</button>
     <button id="dupPage" title="复制当前页">复制</button>
     <button id="delPage" title="删除当前页">删除</button>
     <button id="upPage" title="上移一页">上移</button>
     <button id="downPage" title="下移一页">下移</button>
     <button class="primary" id="submitCompose">提交组合稿</button>
   </span>
-  <label style="font-size:12px;display:flex;align-items:center;gap:5px"><input type="checkbox" id="showHot" checked>显示热区</label>
+  <label style="font-size:12px;display:flex;align-items:center;gap:5px;white-space:nowrap;flex:0 0 auto"><input type="checkbox" id="showHot" checked>显示热区</label>
   <button class="primary" id="save">保存为新文件</button>
   <button id="undo">撤销修改</button>
   <button id="show">放映本页</button>
@@ -113,6 +118,7 @@
     <div id="insTabs">
       <button class="insTab on" id="tabObject" data-mode="object">对象</button>
       <button class="insTab" id="tabImage" data-mode="image">换图</button>
+      <button class="insTab" id="tabFill" data-mode="fill">填文本</button>
     </div>
     <div id="insBody"></div>
   </aside>
@@ -124,7 +130,8 @@
 </footer>
 <script>
   const state = {
-    insMode: 'object', data: null, page: 1, selected: null, pendingText: new Map(), pendingImage: new Map() };
+    insMode: 'object', data: null, page: 1, selected: null, pendingText: new Map(), pendingImage: new Map(),
+    stamp: Date.now() };
   const $ = (id) => document.getElementById(id);
   const key = (page, shape) => page + '::' + shape;
 
@@ -138,8 +145,10 @@
       const box = document.createElement('div');
       box.className = 'thumb';
       box.dataset.page = page.page;
-      box.innerHTML = `<img loading="lazy" src="/api/preview?page=${page.page}&thumb=1" alt="第 ${page.page} 页"><span>第 ${page.page} 页</span>`;
+      box.title = '拖动可调整页序；点一下看这一页';
+      box.innerHTML = `<img loading="lazy" draggable="false" src="/api/preview?page=${page.page}&thumb=1&v=${state.stamp}" alt="第 ${page.page} 页"><span>第 ${page.page} 页</span>`;
       box.onclick = () => showPage(page.page);
+      wireThumbDrag(box, page.page);
       thumbs.appendChild(box);
     });
     const compose = $('composeBar');
@@ -156,11 +165,85 @@
     startThumbPoll();
   }
 
+  // ---------- 缩略图拖拽排序（松手才发一次 /api/page/move；拖拽过程零请求） ----------
+  let dragFrom = 0;
+  let dragging = false;
+  const thumbEls = () => [...document.querySelectorAll('#thumbs .thumb')];
+
+  function clearDrop() {
+    thumbEls().forEach((el) => el.classList.remove('drop'));
+  }
+
+  function wireThumbDrag(box, page) {
+    box.draggable = true;
+    box.addEventListener('dragstart', (event) => {
+      if (opBusy) { event.preventDefault(); return; }
+      dragFrom = page;
+      dragging = true;
+      box.classList.add('dragging');
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', String(page));
+      }
+    });
+    box.addEventListener('dragend', () => {
+      box.classList.remove('dragging');
+      clearDrop();
+      dragging = false;
+      dragFrom = 0;
+    });
+    box.addEventListener('dragover', (event) => {
+      if (!dragFrom) return;
+      event.preventDefault();                     // 只改样式，不请求
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      if (dragFrom === page || box.classList.contains('drop')) return;
+      clearDrop();
+      box.classList.add('drop');
+    });
+    box.addEventListener('dragleave', () => box.classList.remove('drop'));
+    box.addEventListener('drop', (event) => {
+      event.preventDefault();
+      const from = Number((event.dataTransfer && event.dataTransfer.getData('text/plain')) || dragFrom) || 0;
+      const to = page;
+      clearDrop();
+      box.classList.remove('dragging');
+      dragging = false;
+      dragFrom = 0;
+      if (!from || from === to) return;
+      // 整段拖拽里唯一的一次请求
+      pageOp('move', { from, to }, '把第 ' + from + ' 页移到第 ' + to + ' 页').then((out) => {
+        if (out) showPage(to);
+      });
+    });
+  }
+
+  // 改字/换图后只等脏页重渲（服务端只重画动过的页），再刷新这几张缩略图
+  async function waitDirty(pages, timeout) {
+    const list = (pages || []).filter(Boolean);
+    if (!list.length) return 0;
+    state.stamp = Date.now();
+    list.forEach((page) => {
+      const thumb = document.querySelector('.thumb[data-page="' + page + '"] img');
+      if (thumb) thumb.src = '/api/preview?page=' + page + '&thumb=1&v=' + state.stamp;
+      if (page === state.page) $('shot').src = '/api/preview?page=' + page + '&t=' + state.stamp;
+    });
+    const started = Date.now();
+    while (Date.now() - started < (timeout || 8000)) {
+      let status = null;
+      try { status = await (await fetch('/api/render-status')).json(); } catch (_error) { /* 忽略 */ }
+      const dirty = (status && status.dirty) || [];
+      if (!dirty.length && !(status && status.refreshing)) return Date.now() - started;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    return Date.now() - started;
+  }
+
   let thumbPoll = null;
   function startThumbPoll() {
     if (thumbPoll) clearInterval(thumbPoll);
     let rounds = 0;
     thumbPoll = setInterval(async () => {
+      if (dragging) return;              // 拖拽排序期间一个请求都不发
       rounds += 1;
       let status = { total: 0, done: 0 };
       try { status = await (await fetch('/api/render-status')).json(); } catch (_error) { /* 忽略 */ }
@@ -280,7 +363,7 @@
     $('stageHint').textContent = '预览渲染中…';
     $('shot').src = '/api/preview?page=' + state.page + '&t=' + Date.now();
     drawHotspots();
-    renderObject(null);
+    renderPanel();
     updateCounts();
   }
 
@@ -370,6 +453,7 @@
         })).json();
         if (!out.ok) { $('msg').textContent = '保存失败：' + out.error; return; }
         $('msg').textContent = '位置已保存';
+        await waitDirty([out.page || state.page], 15000);
         await load();
       } catch (error) {
         $('msg').textContent = '保存失败：' + error.message;
@@ -462,8 +546,10 @@
     if (!out.ok) { $('msg').textContent = '失败：' + out.error; return; }
     const c = out.checks || {};
     $('checks').innerHTML = `残留 HIGH <b class="${c.residue && c.residue.high ? 'bad' : 'ok'}">${c.residue ? c.residue.high : '?'}</b> · 溢出 FAIL <b class="${c.fit && c.fit.fail ? 'bad' : 'ok'}">${c.fit ? c.fit.fail : '?'}</b>`;
-    $('msg').textContent = '已保存：' + out.file;
+    const dirty = out.rendered && out.rendered.length ? out.rendered : [];
+    $('msg').textContent = '已保存：' + out.file + (dirty.length ? '（只重渲第 ' + dirty.join('、') + ' 页）' : '');
     state.pendingText.clear(); state.pendingImage.clear();
+    if (dirty.length) await waitDirty(dirty, 15000);
     await load();
   };
 
@@ -508,13 +594,13 @@
 
   function setInsMode(mode) {
     state.insMode = mode;
-    document.getElementById('tabObject').classList.toggle('on', mode === 'object');
-    document.getElementById('tabImage').classList.toggle('on', mode === 'image');
+    document.querySelectorAll('.insTab').forEach((tab) => tab.classList.toggle('on', tab.dataset.mode === mode));
     renderPanel();
   }
 
   function renderPanel() {
     if (state.insMode === 'image') { renderImagePanel(); return; }
+    if (state.insMode === 'fill') { renderFillPanel(); return; }
     renderObject(state.selected);
   }
 
@@ -612,6 +698,211 @@
     }
   }
 
+  // ---------- 填文本：单页（可预览分配）+ 整份文档按页拆 ----------
+  const fill = {
+    mode: 'one', page: 0, title: '', texts: '', doc: '', start: 1, count: '',
+    rows: null, pages: [], hasText: false, note: '', needConfirm: false, busy: false,
+  };
+  const esc = (value) => String(value === undefined || value === null ? '' : value)
+    .replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+  function fillPayload(dry) {
+    if (fill.mode === 'doc') {
+      const payload = {
+        split: { file: String(fill.doc || '').trim(), start: Number(fill.start) || 1 },
+        dry: dry === true,
+      };
+      if (String(fill.count || '').trim()) payload.count = Number(fill.count);
+      return payload;
+    }
+    return {
+      page: Number(fill.page) || state.page,
+      title: fill.title,
+      texts: String(fill.texts || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
+      dry: dry === true,
+    };
+  }
+
+  function renderFillPanel() {
+    if (!fill.page) fill.page = state.page;
+    const one = fill.mode === 'one';
+    const body = $('insBody');
+    body.innerHTML = `
+      <div style="padding:12px 14px">
+        <div style="display:flex;gap:6px;margin-bottom:12px">
+          <button class="insBtn ${one ? 'primary' : ''}" id="fillModeOne">单页</button>
+          <button class="insBtn ${one ? '' : 'primary'}" id="fillModeDoc">整份文档</button>
+        </div>
+        <div id="fillOne" style="display:${one ? 'block' : 'none'}">
+          <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
+            <span style="font-size:12px;color:#667">第</span>
+            <input id="fillPage" value="${esc(fill.page)}" style="width:66px;text-align:center;padding:6px;border:1px solid #cfd8e6;border-radius:6px;font:inherit">
+            <span style="font-size:12px;color:#667">页</span>
+            <button class="insBtn" id="fillUseCur" style="margin-left:auto;font-size:12px;padding:5px 10px">用当前页</button>
+          </div>
+          <input id="fillTitle" value="${esc(fill.title)}" placeholder="标题（留空就只填正文）"
+            style="width:100%;padding:7px 9px;border:1px solid #cfd8e6;border-radius:6px;font:inherit">
+          <textarea id="fillTexts" placeholder="正文，一行一段；正文比正文框多时，剩下的并进最后一个框"
+            style="width:100%;min-height:96px;margin-top:6px;padding:7px 9px;border:1px solid #cfd8e6;border-radius:6px;font:inherit;resize:vertical">${esc(fill.texts)}</textarea>
+          <div style="font-size:11.5px;color:#889;margin-top:4px">标题 → 标题框；每行 → 一个正文框，按阅读顺序从上到下、从左到右。</div>
+        </div>
+        <div id="fillDoc" style="display:${one ? 'none' : 'block'}">
+          <input id="fillDocPath" value="${esc(fill.doc)}" placeholder="docx / txt / md 绝对路径（按页拆分）"
+            style="width:100%;padding:7px 9px;border:1px solid #cfd8e6;border-radius:6px;font:inherit">
+          <div style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:#667">
+            从第
+            <input id="fillStart" value="${esc(fill.start)}" style="width:56px;text-align:center;padding:5px;border:1px solid #cfd8e6;border-radius:6px;font:inherit">
+            页开始，填
+            <input id="fillCount" value="${esc(fill.count)}" placeholder="到末尾" style="width:66px;text-align:center;padding:5px;border:1px solid #cfd8e6;border-radius:6px;font:inherit">
+            页
+          </div>
+          <div style="font-size:11.5px;color:#889;margin-top:4px">按页数把文档均分（标题取每页第一个小标题）；预览里能看每页写进哪个框、覆盖几个已有的字。</div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+          <button class="insBtn primary" id="fillPreview" ${fill.busy ? 'disabled' : ''}>${one ? '预览分配' : '按页拆分预览'}</button>
+          <button class="insBtn" id="fillWrite" ${fill.rows && !fill.busy ? '' : 'disabled'}>${one ? '写入本页' : '全部写入'}</button>
+          <button class="insBtn" id="fillReset" style="font-size:12px">清空预览</button>
+        </div>
+        <div id="fillGate" style="margin-top:10px"></div>
+        <div id="fillPreviewBox" style="margin-top:10px"></div>
+        <div id="fillMsg" style="font-size:12px;color:#667;margin-top:8px">${esc(fill.note)}</div>
+      </div>`;
+    $('fillModeOne').onclick = () => { fill.mode = 'one'; fill.rows = null; fill.note = ''; renderFillPanel(); };
+    $('fillModeDoc').onclick = () => { fill.mode = 'doc'; fill.rows = null; fill.note = ''; renderFillPanel(); };
+    const bind = (id, key) => {
+      const el = $(id);
+      if (el) el.oninput = () => { fill[key] = el.value; };
+    };
+    bind('fillPage', 'page');
+    bind('fillTitle', 'title');
+    bind('fillTexts', 'texts');
+    bind('fillDocPath', 'doc');
+    bind('fillStart', 'start');
+    bind('fillCount', 'count');
+    $('fillUseCur').onclick = () => { fill.page = state.page; if ($('fillPage')) $('fillPage').value = state.page; };
+    $('fillPreview').onclick = requestFillPreview;
+    $('fillWrite').onclick = () => {
+      if (!fill.rows) return;
+      if (fill.hasText) { fill.needConfirm = true; renderFillGate(); return; }
+      runFill();
+    };
+    $('fillReset').onclick = () => {
+      fill.rows = null; fill.pages = []; fill.hasText = false; fill.note = ''; fill.needConfirm = false;
+      renderFillPanel();
+    };
+    renderFillPreviewBox();
+    renderFillGate();
+  }
+
+  function renderFillPreviewBox() {
+    const box = $('fillPreviewBox');
+    if (!box) return;
+    if (!fill.rows) { box.innerHTML = ''; return; }
+    const rows = fill.rows;
+    const pages = fill.pages || [];
+    const boxes = rows.reduce((sum, row) => sum + (row.items ? row.items.length : 0), 0);
+    let html = '<div style="font-size:12px;color:#334;margin-bottom:6px">'
+      + (pages.length
+        ? '写 <b>' + pages.length + '</b> 页（第 ' + pages.join('、') + ' 页）· 共 <b>' + boxes + '</b> 个框'
+        : '没有可写的内容')
+      + '</div>';
+    rows.forEach((row) => {
+      html += '<div style="border:1px solid #e6ecf4;border-radius:6px;padding:6px 8px;margin-bottom:6px">'
+        + '<div style="font-size:12px;font-weight:600">第 ' + row.page + ' 页'
+        + (row.existing ? '<span style="color:#b26a00;font-weight:400"> · 覆盖 ' + row.existing + ' 个已有文字</span>' : '')
+        + '</div>'
+        + ((row.items || []).length
+          ? row.items.map((item) => '<div style="font-size:11.5px;color:#556;margin-top:2px">'
+            + esc(item.shape)
+            + (item.before ? ' <span style="color:#99a">（原：' + esc(item.before.slice(0, 16)) + '）</span>' : '')
+            + ' ← ' + esc(String(item.text || '').slice(0, 40))
+            + '</div>').join('')
+          : '<div style="font-size:11.5px;color:#99a">没有能写的文本框</div>')
+        + '</div>';
+    });
+    box.innerHTML = html;
+  }
+
+  function renderFillGate() {
+    const box = $('fillGate');
+    if (!box) return;
+    if (!fill.needConfirm) { box.innerHTML = ''; return; }
+    const pages = (fill.rows || []).filter((row) => row.existing).map((row) => '第 ' + row.page + ' 页');
+    box.innerHTML = '<div style="border:1px solid #f0c27a;background:#fff8ec;border-radius:6px;padding:8px 10px">'
+      + '<div style="font-size:12.5px;color:#8a5a00">' + (pages.length ? pages.join('、') : '这些页')
+      + ' 本来就有文字，写入会覆盖它们。</div>'
+      + '<div style="display:flex;gap:8px;margin-top:6px">'
+      + '<button class="insBtn primary" id="fillConfirmYes" style="padding:4px 10px">继续写入</button>'
+      + '<button class="insBtn" id="fillConfirmNo" style="padding:4px 10px">取消</button></div></div>';
+    $('fillConfirmYes').onclick = () => { fill.needConfirm = false; runFill(); };
+    $('fillConfirmNo').onclick = () => {
+      fill.needConfirm = false; fill.rows = null; fill.pages = []; fill.hasText = false;
+      fill.note = '已取消'; renderFillPanel();
+    };
+    try { box.scrollIntoView({ block: 'nearest' }); } catch (_error) { /* 忽略 */ }
+  }
+
+  async function requestFillPreview() {
+    if (fill.busy) return;
+    if (fill.mode === 'doc' && !String(fill.doc || '').trim()) {
+      fill.note = '先填文档路径（docx / txt / md）'; renderFillPanel(); return;
+    }
+    fill.busy = true; fill.note = fill.mode === 'doc' ? '拆分 / 分配中…' : '算分配中…';
+    renderFillPanel();
+    try {
+      const out = await (await fetch('/api/fill', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(fillPayload(true)),
+      })).json();
+      fill.busy = false;
+      if (!out || !out.ok) {
+        fill.rows = null; fill.note = '预览失败：' + ((out && out.error) || '未知错误');
+        renderFillPanel(); return;
+      }
+      fill.rows = out.rows || [];
+      fill.pages = out.pages || [];
+      fill.hasText = !!out.hasText;
+      fill.needConfirm = false;
+      const boxes = fill.rows.reduce((sum, row) => sum + (row.items ? row.items.length : 0), 0);
+      fill.note = !fill.rows.length
+        ? '没有可写的内容'
+        : (fill.hasText ? '有页本来就有文字，点「写入」会先问你' : '预览好了（' + boxes + ' 个框），点「写入」');
+      renderFillPanel();
+    } catch (error) {
+      fill.busy = false; fill.rows = null;
+      fill.note = '预览失败：' + error.message; renderFillPanel();
+    }
+  }
+
+  async function runFill() {
+    if (fill.busy) return;
+    fill.busy = true; fill.needConfirm = false; fill.note = '正在写入…';
+    renderFillPanel();
+    try {
+      const out = await (await fetch('/api/fill', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(fillPayload(false)),
+      })).json();
+      fill.busy = false;
+      if (!out || !out.ok) {
+        fill.note = '写入失败：' + ((out && out.error) || '未知错误');
+        renderFillPanel(); return;
+      }
+      const pages = out.rendered || [];
+      fill.rows = null; fill.pages = []; fill.hasText = false;
+      fill.note = '已写入 ' + (out.written || 0) + ' 个框，重渲第 ' + pages.join('、') + ' 页…';
+      renderFillPanel();
+      await waitDirty(pages, 30000);
+      await load();
+      fill.note = '写好了：' + (out.written || 0) + ' 个框 · ' + pages.length + ' 页已重渲';
+      if (state.insMode === 'fill') renderFillPanel();
+    } catch (error) {
+      fill.busy = false;
+      fill.note = '写入失败：' + error.message;
+      renderFillPanel();
+    }
+  }
+
   function renderPool() {
     const pool = $('imgPool');
     if (!pool) return;
@@ -680,8 +971,9 @@
         body: JSON.stringify({ files, pages: pages || null }),
       })).json();
       if (!out.ok) { if ($('imgMsg')) $('imgMsg').textContent = '失败：' + out.error; return; }
-      if ($('imgMsg')) $('imgMsg').textContent = '换好 ' + out.replaced + ' 张，重渲染中…';
+      if ($('imgMsg')) $('imgMsg').textContent = '换好 ' + out.replaced + ' 张，只重渲第 ' + (out.pages || []).join('、') + ' 页…';
       lastSlots = [];
+      await waitDirty(out.pages || [], 15000);
       await load();
     } catch (error) {
       if ($('imgMsg')) $('imgMsg').textContent = '失败：' + error.message;
@@ -701,9 +993,10 @@
         body: JSON.stringify({ files, pages, assign: imgAssign }),
       })).json();
       if (!out.ok) { $('imgMsg').textContent = '失败：' + out.error; return; }
-      $('imgMsg').textContent = '换好 ' + out.replaced + ' 张（页 ' + (out.pages || []).join(',') + '），重渲染中…';
+      $('imgMsg').textContent = '换好 ' + out.replaced + ' 张（页 ' + (out.pages || []).join(',') + '），只重渲这几页…';
       imgAssign = {};
       lastSlots = [];
+      await waitDirty(out.pages || [], 15000);
       await load();
     } catch (error) {
       $('imgMsg').textContent = '失败：' + error.message;
@@ -711,6 +1004,10 @@
   }
 
   $('openImg').onclick = () => setInsMode('image');
+  $('openFill').onclick = () => {
+    if (!fill.page) fill.page = state.page;
+    setInsMode('fill');
+  };
   document.querySelectorAll('.insTab').forEach((tab) => {
     tab.onclick = () => setInsMode(tab.dataset.mode);
   });

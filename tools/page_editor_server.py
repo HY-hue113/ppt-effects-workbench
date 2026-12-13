@@ -9,9 +9,12 @@
 from __future__ import annotations
 
 import argparse
+import atexit
 import io
 import json
 import os
+import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -23,7 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from page_editor import apply, scan
+from page_editor import apply, scan, set_text_keep_format, shape_font_pt
 
 try:  # 组合模式用到的页操作（PowerPoint COM）
     from deck_ops import blank as deck_blank, delete as deck_delete, duplicate as deck_duplicate
@@ -40,6 +43,15 @@ HTML = (HERE / 'page_editor.html').read_text(encoding='utf-8')
 _PLACEHOLDER = None
 
 
+def write_atomic(path, data):
+    """先写 .tmp 再 os.replace：别让 /api/preview 读到写了一半的 png。"""
+    target = Path(path)
+    tmp = target.with_name(target.name + '.tmp')
+    tmp.write_bytes(data)
+    os.replace(tmp, target)
+    return target
+
+
 def placeholder_png():
     """缩略图渲染中的占位图（320x180 浅灰），避免浏览器连接被长时间占住。"""
     global _PLACEHOLDER
@@ -54,6 +66,166 @@ def placeholder_png():
     return _PLACEHOLDER
 
 
+class ComRender:
+    """常驻 PowerShell + 一个 PowerPoint 实例，专门重渲单页（改字/换图后只重渲脏页）。
+
+    为什么要常驻：`New-Object -ComObject PowerPoint.Application` 每次要 2.5 秒（拉 POWERPNT.EXE），
+    实例建好之后 `Presentations.Open` 只要 0.2 秒、`Slides.Item(n).Export` 0.2 秒，
+    单页重渲从 ~4 秒降到 ~0.5 秒，改一个字不用等整册 PDF。
+
+    通信：一行一条命令 `EXPORT|pptx|page|out|w|h`（单页 PNG）或 `PDF|pptx|out`（整册 PDF），
+    回 `OK|...` / `ERR|...`。父进程退出 → stdin 关闭 → 子进程自己 Quit，不留后台 PowerPoint。
+    """
+
+    def __init__(self):
+        self.proc = None
+        self.lock = threading.Lock()
+        self.boot = threading.Lock()      # 启动/停止只做一次（预热线程和首个请求可能同时到）
+        self.lines = queue.Queue()
+        self.broken = False
+
+    @staticmethod
+    def script():
+        return (
+            "$ErrorActionPreference='Stop';"
+            "try{[Console]::InputEncoding=New-Object System.Text.UTF8Encoding($false)}catch{};"
+            "$a=New-Object -ComObject PowerPoint.Application;"
+            "Write-Output 'READY';[Console]::Out.Flush();"
+            "while($true){"
+            "  $line=[Console]::In.ReadLine();"
+            "  if($null -eq $line -or $line -eq 'QUIT'){break};"
+            "  $f=$line.Split('|');$p=$null;"
+            "  try{"
+            "    if($f[0] -eq 'PDF'){"
+            "      $p=$a.Presentations.Open($f[1],-1,0,0);"
+            "      $p.SaveAs($f[2],32);"
+            "      $p.Close();$p=$null;"
+            "      Write-Output 'OK|pdf';"
+            "    } else {"
+            "      $p=$a.Presentations.Open($f[1],-1,0,0);"
+            "      $p.Slides.Item([int]$f[2]).Export($f[3],'PNG',[int]$f[4],[int]$f[5]);"
+            "      $p.Close();$p=$null;"
+            "      Write-Output ('OK|' + $f[2]);"
+            "    }"
+            "  }catch{"
+            "    try{if($p){$p.Close()}}catch{};"
+            "    Write-Output ('ERR|' + $_.Exception.Message);"
+            "  };"
+            "  [Console]::Out.Flush()"
+            "};"
+            "try{$a.Quit()}catch{}"
+        )
+
+    def _pump(self):
+        try:
+            for line in self.proc.stdout:
+                self.lines.put(line.strip())
+        except Exception:  # noqa: BLE001
+            pass
+        self.lines.put(None)
+
+    def _read(self, timeout):
+        try:
+            return self.lines.get(timeout=timeout)
+        except queue.Empty:
+            return None
+
+    def start(self):
+        with self.boot:                 # 预热线程 + 第一个请求同时到也只起一份
+            if self.proc is not None:
+                return True
+            if self.broken:
+                return False
+            try:
+                self.proc = subprocess.Popen(
+                    ['powershell', '-NoProfile', '-NonInteractive', '-Command', self.script()],
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                    text=True, encoding='utf-8', errors='replace', bufsize=1,
+                )
+            except Exception:  # noqa: BLE001
+                self.broken = True
+                self.proc = None
+                return False
+            threading.Thread(target=self._pump, daemon=True).start()
+            if self._read(timeout=60) != 'READY':
+                self.stop()
+                self.broken = True
+                return False
+            return True
+
+    def stop(self):
+        proc, self.proc = self.proc, None
+        if proc is None:
+            return
+        try:
+            if proc.poll() is None:
+                proc.stdin.write('QUIT\n')
+                proc.stdin.flush()
+                proc.wait(timeout=8)
+        except Exception:  # noqa: BLE001
+            try:
+                proc.kill()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def export(self, deck, page, out, width=1280, height=720, timeout=45):
+        """把 deck 的第 page 页导成 <out>；实例坏了就返回 False（调用方回退一次性渲染）。"""
+        with self.lock:
+            if not self.start():
+                return False
+            line = 'EXPORT|%s|%d|%s|%d|%d' % (str(deck).replace('\n', ' '), int(page),
+                                               str(out), int(width), int(height))
+            try:
+                self.proc.stdin.write(line + '\n')
+                self.proc.stdin.flush()
+            except Exception:  # noqa: BLE001
+                self.stop()
+                self.broken = True
+                return False
+            answer = self._read(timeout)
+            if answer is None or not answer.startswith('OK'):
+                if answer is None:          # 卡死：这个实例不能再用
+                    self.stop()
+                    self.broken = True
+                return False
+            target = Path(out)
+            return target.exists() and target.stat().st_size > 0
+
+    def export_pdf(self, deck, out, timeout=300):
+        """整册导 PDF（还走同一个常驻实例，省掉再起一个 PowerPoint 的 2.5 秒）。"""
+        with self.lock:
+            if not self.start():
+                return False
+            line = 'PDF|%s|%s' % (str(deck).replace('\n', ' '), str(out))
+            try:
+                self.proc.stdin.write(line + '\n')
+                self.proc.stdin.flush()
+            except Exception:  # noqa: BLE001
+                self.stop()
+                self.broken = True
+                return False
+            answer = self._read(timeout)
+            if answer is None:
+                self.stop()
+                self.broken = True
+                return False
+            if not answer.startswith('OK'):
+                return False
+            target = Path(out)
+            return target.exists() and target.stat().st_size > 0
+
+    def warm(self):
+        """后台预热：先把 PowerPoint 拉起来，第一次改字就不用等这 2.5 秒。"""
+        try:
+            self.start()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+RENDER = ComRender()
+atexit.register(RENDER.stop)
+
+
 class Handler(BaseHTTPRequestHandler):
     deck = None
     tmp = None
@@ -63,6 +235,7 @@ class Handler(BaseHTTPRequestHandler):
     busy = threading.Event()         # 有页操作在跑：后台预渲染暂停
     prefetch_active = False          # 是否已有一轮后台预渲染在跑
     stale_pages = set()              # 这些页的 PDF 已过期，必须单页重渲
+    refresh_active = 0               # 正在后台重渲的脏页批次数（>0 表示还没干净）
     compose = None       # 组合模式状态（dict）或 None
     materials = None     # 素材索引（list）或 None
     workspace = None     # 工作区根（组合模式用）
@@ -105,6 +278,116 @@ class Handler(BaseHTTPRequestHandler):
                 Handler.prefetch_active = False
 
         threading.Thread(target=work, daemon=True).start()
+
+    def refresh_pages(self, pages, reason=''):
+        """只重渲脏页：删掉这几页的图，后台单页重渲（常驻 PowerPoint，约 0.5 秒/页）。
+
+        改字 / 换图 / 自动填文本都走这里 —— 别页的 png 保持不动，所以只等自己这一页；
+        整册 PDF 的戳同步作废（下次预渲染会重导），但**不再删所有页**。
+        """
+        wanted = sorted({int(page) for page in (pages or []) if int(page) > 0})
+        if not wanted:
+            return []
+        tmp = Path(self.tmp)
+        for page in wanted:
+            for name in ('p%02d.png' % page, 't%02d.png' % page):
+                try:
+                    (tmp / name).unlink()
+                except Exception:  # noqa: BLE001
+                    pass
+            self.stale_pages.add(page)
+        try:
+            (tmp / 'deck.pdf.stamp').unlink()
+        except Exception:  # noqa: BLE001
+            pass
+        Handler.refresh_active = int(Handler.refresh_active or 0) + 1
+        started = time.time()
+
+        def work():
+            try:
+                # 渲染用副本：不卡住工作稿，也不怕路径里有中文（PowerPoint 只认 ANSI 那条老路）
+                src = tmp / 'deck-render.pptx'
+                try:
+                    shutil.copy2(self.deck, src)
+                except Exception:  # noqa: BLE001
+                    src = Path(self.deck)
+                with self.render_lock:
+                    for page in wanted:
+                        target = tmp / ('p%02d.png' % page)
+                        scratch = target.with_name(target.name + '.render')
+                        ok = RENDER.export(src, page, scratch)
+                        if ok:
+                            try:                    # 原子替换：读端永远看到完整文件
+                                os.replace(scratch, target)
+                                ok = True
+                            except Exception:       # noqa: BLE001
+                                ok = target.exists()
+                        if not ok:      # 常驻实例不可用：回退一次性 PowerShell（约 4 秒）
+                            try:
+                                subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(src),
+                                                str(tmp), str(page), '--force', '--no-compare'],
+                                               capture_output=True, timeout=300)
+                            except Exception:  # noqa: BLE001
+                                pass
+                        self.stale_pages.discard(page)
+            finally:
+                Handler.refresh_active = max(0, int(Handler.refresh_active or 1) - 1)
+                print('[refresh] %s %s %.2fs' % (reason or 'dirty', wanted,
+                                                 time.time() - started), flush=True)
+
+        threading.Thread(target=work, daemon=True).start()
+        return wanted
+
+    def kick_render(self, page):
+        """缩略图缺失时排一次后台单页渲染；同一页不重复排。"""
+        page = int(page)
+        if page in self.rendering or page in self.stale_pages:
+            return False
+        self.rendering.add(page)
+
+        def work():
+            try:
+                self.refresh_pages([page], reason='thumb')
+            finally:
+                self.rendering.discard(page)
+
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def ensure_render(self, page, width=1280, height=720):
+        """同步渲染一页（看点开的大图时用）；失败返回 False。"""
+        page = int(page)
+        tmp = Path(self.tmp)
+        target = tmp / ('p%02d.png' % page)
+        if target.exists():
+            return True
+        src = tmp / 'deck-render.pptx'
+        try:
+            shutil.copy2(self.deck, src)
+        except Exception:  # noqa: BLE001
+            src = Path(self.deck)
+        ok = False
+        with self.render_lock:
+            if target.exists():
+                return True
+            scratch = target.with_name(target.name + '.render')
+            ok = RENDER.export(src, page, scratch, width, height)
+            if ok:
+                try:
+                    os.replace(scratch, target)
+                except Exception:  # noqa: BLE001
+                    ok = target.exists()
+            if not ok:
+                try:
+                    proc = subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(src),
+                                           str(tmp), str(page), '--force', '--no-compare'],
+                                          capture_output=True, timeout=300)
+                    ok = proc.returncode == 0
+                except Exception:  # noqa: BLE001
+                    ok = False
+        if ok:
+            self.stale_pages.discard(page)
+        return bool(ok and target.exists())
 
     def snapshot(self):
         """快照：内容没变就跳；复制丢后台，绝不让请求等 30MB 的拷贝。"""
@@ -157,6 +440,30 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):  # 静音
         pass
 
+    # ---------- 跨源（工作台第 3 步直接调 /api/fill） ----------
+    # 只放行本机来源：工作台跑在 http://127.0.0.1:<端口>，编辑器在另一个端口。
+    @staticmethod
+    def local_origin(origin):
+        try:
+            return (urlparse(origin).hostname or '') in ('127.0.0.1', 'localhost')
+        except Exception:  # noqa: BLE001
+            return False
+
+    def end_headers(self):
+        origin = (self.headers.get('origin') if self.headers else '') or ''
+        if origin and self.local_origin(origin):
+            self.send_header('access-control-allow-origin', origin)
+            self.send_header('access-control-allow-methods', 'GET, POST, OPTIONS')
+            self.send_header('access-control-allow-headers', 'content-type')
+            self.send_header('access-control-allow-private-network', 'true')
+            self.send_header('vary', 'origin')
+        BaseHTTPRequestHandler.end_headers(self)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header('content-length', '0')
+        self.end_headers()
+
     def send_json(self, payload, code=200):
         body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
         self.send_response(code)
@@ -174,7 +481,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
         if url.path == '/':
-            body = HTML.encode('utf-8')
+            try:      # 每次现读：改了 page_editor.html 刷新浏览器就能看到，不用重启服务
+                body = (HERE / 'page_editor.html').read_text(encoding='utf-8').encode('utf-8')
+            except Exception:  # noqa: BLE001
+                body = HTML.encode('utf-8')
             self.send_response(200)
             self.send_header('content-type', 'text/html; charset=utf-8')
             self.send_header('content-length', str(len(body)))
@@ -198,9 +508,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({'ok': True, 'compose': self.compose})
             return
         if url.path == '/api/render-status':
-            done = len(list(Path(self.tmp).glob('p*.png')))
+            done = len(list(Path(self.tmp).glob('p[0-9][0-9].png')))
             total = int(getattr(self, 'total_pages', 0) or 0)
-            self.send_json({'ok': True, 'done': done, 'total': total, 'busy': self.busy.is_set()})
+            self.send_json({'ok': True, 'done': done, 'total': total, 'busy': self.busy.is_set(),
+                            'dirty': sorted(self.stale_pages),
+                            'refreshing': int(self.refresh_active or 0)})
             return
         if url.path == '/api/palettes':
             self.send_json({'ok': True, 'palettes': palettes_of(self.workspace)})
@@ -275,8 +587,9 @@ class Handler(BaseHTTPRequestHandler):
             thumb = query.get('thumb', ['0'])[0] == '1'
             out = Path(self.tmp) / ('p%02d.png' % page)
             if not out.exists():
-                # 后台正在重渲：最多等 2 秒，拿不到锁就先给占位图，不阻塞请求
-                got = self.render_lock.acquire(timeout=2.0)
+                # 后台正在重渲：缩略图最多等 2 秒（拿不到先给占位图，不拖住翻页）；
+                # 大图（舞台）多等一会儿，冷启动时别把灰占位图当成这一页。
+                got = self.render_lock.acquire(timeout=2.0 if thumb else 20.0)
                 if not got:
                     body = placeholder_png()
                     self.send_response(200)
@@ -307,11 +620,16 @@ class Handler(BaseHTTPRequestHandler):
                         image = Image.open(out)
                         ratio = 480 / image.width
                         image = image.resize((480, max(1, int(image.height * ratio))), Image.LANCZOS)
-                        image.save(small, optimize=True)
+                        scratch = small.with_name(small.name + '.tmp')
+                        image.save(scratch, optimize=True)
+                        os.replace(scratch, small)
                     except Exception:  # noqa: BLE001
                         small = out
                 out = small
-            body = out.read_bytes()
+            try:
+                body = out.read_bytes()
+            except OSError:      # 正被别的进程写（重渲中）：先给占位图，别把请求打崩
+                body = placeholder_png()
             self.send_response(200)
             self.send_header('content-type', 'image/png')
             self.send_header('content-length', str(len(body)))
@@ -327,20 +645,38 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         if path not in ('/api/apply', '/api/page/insert', '/api/page/delete', '/api/page/move',
-                        '/api/page/duplicate', '/api/submit', '/api/palette', '/api/images', '/api/box'):
+                        '/api/page/duplicate', '/api/submit', '/api/palette', '/api/images', '/api/box',
+                        '/api/fill'):
             self.send_json({'ok': False, 'error': 'not found'}, 404)
             return
         length = int(self.headers.get('content-length', '0'))
         payload = json.loads(self.rfile.read(length).decode('utf-8') or '{}')
         if path == '/api/apply':
             out = Path(self.deck) if self.compose else Path(self.deck).with_name(Path(self.deck).stem + '.edited.pptx')
+            dirty = sorted({int(op.get('page') or 0) for group in ('text', 'images')
+                            for op in (payload.get(group) or [])})
+            marks = []
+            started = time.time()
+
+            def mark(name):
+                marks.append('%s=%.0fms' % (name, (time.time() - started) * 1000))
+
             try:
                 with self.lock:
                     if self.compose:
                         self.snapshot()
+                    mark('snapshot')
                     result = apply(str(self.deck), payload, str(out), in_place=bool(self.compose))
-                self.invalidate_previews()
+                mark('apply')
+                if dirty:
+                    # 只重渲动过的页（19 页稿原来要等整册 19 秒，现在一页 ~0.5 秒）
+                    result['rendered'] = self.refresh_pages(dirty, reason='apply')
+                else:
+                    self.invalidate_previews()
+                mark('refresh-kick')
                 result['checks'] = self.run_checks(str(out))
+                mark('checks')
+                print('[apply]', ' '.join(marks), flush=True)
                 self.send_json({'ok': True, **result})
             except SystemExit as error:
                 self.send_json({'ok': False, 'error': str(error)}, 400)
@@ -380,6 +716,107 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/page/duplicate':
                     result = deck_duplicate(self.deck, int(payload.get('page')),
                                             payload.get('index'))
+                elif path == '/api/fill':
+                    # 自动填文本：三种入参 —— 单页 / 批量 items / 拆文档 split
+                    from pptx import Presentation
+                    from safe_export import save_pptx_inplace
+                    dry = bool(payload.get('dry'))
+                    prs = Presentation(str(self.deck))
+                    total = len(prs.slides)
+                    requests = []
+                    split_info = None
+                    if payload.get('split'):
+                        split = payload.get('split') or {}
+                        file = str(split.get('file') or '').strip()
+                        start = int(split.get('start') or payload.get('start') or 1)
+                        count = payload.get('count') or split.get('count')
+                        if not count:
+                            count = max(1, total - start + 1)
+                        count = max(1, min(int(count), 80))
+                        split_info = {'file': file, 'start': start, 'count': int(count)}
+                        requests = split_for_pages(file, start, int(count))
+                    elif payload.get('items'):
+                        for item in payload.get('items') or []:
+                            requests.append({
+                                'page': int(item.get('page') or 1),
+                                'title': str(item.get('title') or '').strip(),
+                                'texts': [str(t).strip() for t in (item.get('texts') or []) if str(t).strip()],
+                            })
+                    else:
+                        requests = [{
+                            'page': int(payload.get('page') or 1),
+                            'title': str(payload.get('title') or '').strip(),
+                            'texts': [str(line).strip() for line in (payload.get('texts') or []) if str(line).strip()],
+                        }]
+                    if not requests:
+                        raise ValueError('没有要写的内容')
+
+                    rows = []
+                    planned = []
+                    for item in requests:
+                        page = item['page']
+                        if not 1 <= page <= total:
+                            raise ValueError('页号越界：%s（共 %d 页）' % (page, total))
+                        if not item['title'] and not item['texts']:
+                            rows.append({'page': page, 'title': '', 'boxes': 0, 'existing': 0,
+                                         'empty': True, 'items': []})
+                            continue
+                        slide = prs.slides[page - 1]
+                        plan, ops = fill_ops(slide, item['title'], item['texts'])
+                        existing = sum(1 for shape, _t, _k in ops if str(shape.text_frame.text).strip())
+                        rows.append({
+                            'page': page,
+                            'title': item['title'],
+                            'boxes': len(plan['rows']),
+                            'existing': existing,
+                            'empty': False,
+                            'items': [{'shape': shape.name, 'kind': kind, 'text': text,
+                                       'before': str(shape.text_frame.text).strip()[:60]}
+                                      for shape, text, kind in ops],
+                        })
+                        if ops:
+                            planned.append((page, ops))
+
+                    pages_used = [page for page, _ops in planned]
+                    summary = {
+                        'ok': True, 'dry': dry,
+                        'rows': rows, 'pages': pages_used,
+                        'hasText': any(row['existing'] for row in rows),
+                        'boxes': sum(len(row['items']) for row in rows),
+                        'split': split_info,
+                        'filled': [], 'written': 0, 'rendered': [],
+                    }
+                    # 兼容老调用方（工作台第 3 步那块）：单页时仍给 titleShape / bodies / page
+                    if len(rows) == 1:
+                        row = rows[0]
+                        title_row = next((item for item in row['items'] if item['kind'] == 'title'), None)
+                        summary['page'] = row['page']
+                        summary['titleShape'] = title_row['shape'] if title_row else ''
+                        summary['bodies'] = [item['shape'] for item in row['items'] if item['kind'] == 'body']
+                        summary['before'] = [item['before'] for item in row['items'] if item['kind'] == 'body'][:4]
+                    if dry:
+                        self.send_json(summary)
+                        return
+                    if not planned:
+                        raise ValueError('这些页没有能写进去的文本框')
+                    written = 0
+                    names = []
+                    for page, ops in planned:
+                        for shape, text, _kind in ops:
+                            set_text_keep_format(shape, text)
+                            written += 1
+                            if shape.name not in names:
+                                names.append(shape.name)
+                    save_pptx_inplace(prs, str(self.deck), notes='page_editor.fill')
+                    summary['written'] = written
+                    summary['filled'] = names
+                    summary['rendered'] = self.refresh_pages(pages_used, reason='fill')
+                    note = ('第 %s 页自动填文本' % '、'.join(str(n) for n in pages_used)
+                            if len(pages_used) <= 3 else '第 %d 页自动填文本（%d 页）' % (pages_used[0], len(pages_used)))
+                    self.compose['notes'] = ('%s；%s' % (self.compose.get('notes') or '', note)).strip('；')
+                    self.save_compose()
+                    self.send_json(summary)
+                    return
                 elif path == '/api/box':
                     # 分段计时：卡在哪一步一眼能看出来（之前的 300s 超时定位不到行）
                     marks = []
@@ -419,31 +856,7 @@ class Handler(BaseHTTPRequestHandler):
                     mark('setbox')
                     save_pptx_inplace(prs, str(self.deck), notes='page_editor.box')
                     mark('save')
-                    self.stale_pages.add(page)
-                    for pattern in ('p%02d.png' % page, 't%02d.png' % page):
-                        try:
-                            (Path(self.tmp) / pattern).unlink()
-                        except Exception:  # noqa: BLE001
-                            pass
-                    def _rerender(target_page=page):
-                        png = Path(self.tmp) / ('p%02d.png' % target_page)
-                        try:
-                            png.unlink()
-                        except Exception:  # noqa: BLE001
-                            pass
-                        got = self.render_lock.acquire(timeout=30)
-                        try:
-                            subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(self.deck),
-                                            str(self.tmp), str(target_page), '--force', '--no-compare'],
-                                           capture_output=True, timeout=300)
-                        except Exception:  # noqa: BLE001
-                            pass
-                        finally:
-                            if got:
-                                self.render_lock.release()
-                        self.stale_pages.discard(target_page)
-
-                    threading.Thread(target=_rerender, daemon=True).start()
+                    self.refresh_pages([page], reason='box')
                     mark('kick')
                     self.save_compose()
                     mark('json')
@@ -461,7 +874,7 @@ class Handler(BaseHTTPRequestHandler):
                     if assign and not only:
                         only = [int(key) for key in assign.keys()]
                     result = apply_images(self.deck, files, only, assign)
-                    self.invalidate_previews()
+                    self.refresh_pages(result['pages'], reason='images')
                     self.save_compose()
                     self.send_json({'ok': True, 'replaced': result['replaced'],
                                     'slots': result['slots'], 'images': len(files),
@@ -611,6 +1024,21 @@ def ensure_pdf(deck, tmp, lock=None, timeout=420):
     mark = Path(tmp) / 'deck.pdf.stamp'
     stamp = _pdf_stamp(deck)
     if pdf.exists() and mark.exists() and mark.read_text(encoding='ascii', errors='ignore').strip() == stamp:
+        return pdf
+    # 先走常驻实例：整册 PDF 不用再起一个 PowerPoint（省 2.5 秒，也不和预览抢实例）
+    try:
+        if lock is not None:
+            with lock:
+                quick = RENDER.export_pdf(deck, pdf, timeout)
+        else:
+            quick = RENDER.export_pdf(deck, pdf, timeout)
+    except Exception:  # noqa: BLE001
+        quick = False
+    if quick:
+        try:
+            mark.write_text(stamp, encoding='ascii')
+        except Exception:  # noqa: BLE001
+            pass
         return pdf
     script = ("$ErrorActionPreference='Stop';"
               "$a=New-Object -ComObject PowerPoint.Application;"
@@ -771,6 +1199,122 @@ def apply_images(deck, files, only_pages=None, assign=None):
     return {'replaced': replaced, 'slots': len(targets), 'pages': sorted({row[0] for row in targets})}
 
 
+def text_shapes(slide):
+    """这一页的文本框，按阅读顺序（上→下、左→右）；组合里的子形状也算。"""
+    rows = []
+
+    def walk(shapes):
+        for shape in shapes:
+            if getattr(shape, 'shape_type', None) == 6 and hasattr(shape, 'shapes'):
+                walk(shape.shapes)
+                continue
+            if getattr(shape, 'has_text_frame', False):
+                rows.append(shape)
+
+    walk(slide.shapes)
+    rows.sort(key=lambda shape: (round((shape.top or 0) / EMU_PER_PT),
+                                 round((shape.left or 0) / EMU_PER_PT)))
+    return rows
+
+
+def fill_plan(slide):
+    """猜标题框 / 正文框：名字像「标题」的优先，其次字号最大的，再次最上面的。"""
+    rows = text_shapes(slide)
+    title = None
+    for shape in rows:
+        if re.search(r'标题|title', shape.name or '', re.I):
+            title = shape
+            break
+    if title is None:
+        ranked = sorted(rows, key=lambda shape: -(shape_font_pt(shape) or 0))
+        if ranked and (shape_font_pt(ranked[0]) or 0) > 0:
+            title = ranked[0]
+    if title is None and rows:
+        title = rows[0]
+    bodies = [shape for shape in rows if shape is not title]
+    has_text = any(str(shape.text_frame.text).strip() for shape in rows)
+    return {'rows': rows, 'title': title, 'bodies': bodies, 'hasText': has_text}
+
+
+def fill_ops(slide, title, texts):
+    """算出「哪个框写什么」但先不落盘：[(shape, text, 'title'|'body'), ...]。
+
+    规则：标题 → 标题框；正文一行一段 → 正文框（按阅读顺序）；正文比框多时
+    剩下的并进最后一个框（保留它原来的字，用换行接在后面）。
+    """
+    plan = fill_plan(slide)
+    target = plan['title']
+    bodies = plan['bodies']
+    ops = []
+    if title and target is not None:
+        ops.append((target, title, 'title'))
+    remaining = list(texts)
+    for shape in bodies:
+        if not remaining:
+            break
+        ops.append((shape, remaining.pop(0), 'body'))
+    if remaining:
+        host = bodies[-1] if bodies else (target if title else None)
+        if host is not None:
+            current = str(host.text_frame.text).strip()
+            merged = (current + '\n' if current else '') + '\n'.join(remaining)
+            replaced = False
+            for index, (shape, _text, _kind) in enumerate(ops):
+                if shape is host:
+                    ops[index] = (shape, merged, 'body')
+                    replaced = True
+                    break
+            if not replaced:
+                ops.append((host, merged, 'body'))
+    return plan, ops
+
+
+def fill_slide(slide, title, texts):
+    """把标题写进标题框、正文一行一段写进正文框（保留每个框原格式）；返回写过的形状名。"""
+    _plan, ops = fill_ops(slide, title, texts)
+    done = []
+    for shape, text, _kind in ops:
+        set_text_keep_format(shape, text)
+        if shape.name not in done:
+            done.append(shape.name)
+    return done
+
+
+def split_for_pages(file, start, count):
+    """把一份 docx / txt / md 按页拆：返回 [{page, title, texts}]。
+
+    标题取该页第一个「小标题」段（docx 的 Heading / md 的 #）；没有小标题就用第一段。
+    """
+    from split_text import read_docx, read_plain, split_blocks  # 同目录
+
+    path = Path(str(file))
+    if not path.is_file():
+        raise ValueError('文档不存在：%s' % path)
+    suffix = path.suffix.lower()
+    if suffix == '.docx':
+        blocks = read_docx(path)
+    elif suffix in ('.txt', '.md', '.markdown'):
+        blocks = read_plain(path)
+    elif suffix == '.doc':
+        raise ValueError('.doc 读不了，先另存为 .docx 或 .txt')
+    else:
+        raise ValueError('只支持 docx / txt / md，收到：%s' % suffix)
+    if not blocks:
+        raise ValueError('文档里没有可读的正文')
+    chunks = split_blocks(blocks, max(1, int(count)))
+    rows = []
+    for index, chunk in enumerate(chunks):
+        # md 的小标题带 #，写进框里要去掉（docx 的 Heading 本来就没有）
+        clean = lambda line: re.sub(r'^\s*#{1,6}\s+', '', line).strip()  # noqa: E731
+        lines = [clean(block['text']) for block in chunk if block['text'].strip()]
+        heads = [clean(block['text']) for block in chunk if block.get('heading')]
+        title = heads[0] if heads else (lines[0] if lines else '')
+        texts = [line for line in lines if line != title]
+        rows.append({'page': int(start) + index, 'title': title, 'texts': texts})
+    return rows
+
+
+
 def compose_setup(workspace, run_id, source, mode_name, effect=''):
     """准备组合稿目录与空白/副本工作稿。"""
     compose_dir = Path(workspace) / 'free' / 'compose' / run_id
@@ -845,15 +1389,16 @@ def prefetch_previews(handler_cls, deck, pages, chunk=8):
     except Exception:  # noqa: BLE001
         source = Path(deck)
     first = tmp / 'p01.png'
-    if total and not first.exists():          # 先给首屏（约 4s），PDF 后面慢慢导
-        with handler_cls.render_lock:
-            if not first.exists():
-                try:
-                    subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(source),
-                                    str(tmp), '1', '--force', '--no-compare'],
-                                   capture_output=True, timeout=300)
-                except Exception:  # noqa: BLE001
-                    pass
+    if total and not first.exists():          # 先给首屏（走常驻实例，约 0.5s），PDF 后面慢慢导
+        if not handler_cls.ensure_render(handler_cls, 1):
+            with handler_cls.render_lock:
+                if not first.exists():
+                    try:
+                        subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(source),
+                                        str(tmp), '1', '--force', '--no-compare'],
+                                       capture_output=True, timeout=300)
+                    except Exception:  # noqa: BLE001
+                        pass
     pdf = ensure_pdf(source, tmp, handler_cls.render_lock)
     if pdf is None:
         page = 1
@@ -883,7 +1428,7 @@ def prefetch_previews(handler_cls, deck, pages, chunk=8):
         while handler_cls.busy.is_set():
             time.sleep(0.4)
         try:
-            target.write_bytes(pdf_png(pdf, page, 1280))
+            write_atomic(target, pdf_png(pdf, page, 1280))
         except Exception:  # noqa: BLE001
             pass
     handler_cls.prefetch_active = False
@@ -910,6 +1455,9 @@ def main() -> int:
         except Exception:  # noqa: BLE001
             workspace = None
 
+    # 预热常驻 PowerPoint：第一次改字不用再等 2.5 秒拉起实例
+    threading.Thread(target=RENDER.warm, daemon=True).start()
+
     if args.compose:
         if not args.run or workspace is None:
             print('组合模式需要 --run 与 --workspace（或本机配置）', file=sys.stderr)
@@ -933,13 +1481,24 @@ def main() -> int:
         if deck_info:
             count = deck_info(str(deck)).get('pages', 0)
             Handler.prefetch_active = True
-            threading.Thread(target=prefetch_previews, args=(Handler, deck, count), daemon=True).start()
+
+            def _prefetch():
+                try:
+                    prefetch_previews(Handler, deck, count)
+                except Exception as error:  # noqa: BLE001
+                    print('[prefetch] 失败：%s' % error, flush=True)
+                finally:
+                    Handler.prefetch_active = False
+
+            threading.Thread(target=_prefetch, daemon=True).start()
         if not args.no_open:
             threading.Timer(0.3, lambda: webbrowser.open(url)).start()
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            RENDER.stop()          # 别留一个看不见的 POWERPNT.EXE 在后台
         return 0
 
     if not args.pptx:
@@ -973,13 +1532,22 @@ def main() -> int:
     print('文件：%s' % deck)
     if deck_info:
         count = deck_info(str(deck)).get('pages', 0)
-        threading.Thread(target=prefetch_previews, args=(Handler, deck, count), daemon=True).start()
+
+        def _prefetch2():
+            try:
+                prefetch_previews(Handler, deck, count)
+            except Exception as error:  # noqa: BLE001
+                print('[prefetch] 失败：%s' % error, flush=True)
+
+        threading.Thread(target=_prefetch2, daemon=True).start()
     if not args.no_open:
         threading.Timer(0.3, lambda: webbrowser.open(url)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        RENDER.stop()
     return 0
 
 

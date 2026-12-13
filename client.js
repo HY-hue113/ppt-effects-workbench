@@ -3353,6 +3353,9 @@ async function readJsonResponse(response, label) {
     const [composeBusy, setComposeBusy] = React.useState(false)
     const [composeNote, setComposeNote] = React.useState('')
     const [composeEffect, setComposeEffect] = React.useState('')
+    const [composeUrl, setComposeUrl] = React.useState('')
+    const [fillBusy, setFillBusy] = React.useState(false)
+    const [fillNote, setFillNote] = React.useState('')
     const [specOpen, setSpecOpen] = React.useState(false)
     const [refillOpen, setRefillOpen] = React.useState(false)
     const [origPath, setOrigPath] = React.useState(() => String(freeRestore.origPath || ''))
@@ -4134,6 +4137,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             clearTimeout(timer)
           }
           if (data && data.ok && data.url) {
+            setComposeUrl(data.url)
             window.open(data.url, '_blank', 'noopener')
             setComposeNote('编辑器已打开；排好后点「提交组合稿」，再回来点「刷新状态」。')
             setTimeout(() => { refreshCompose(run) }, 5000)
@@ -4146,6 +4150,95 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           setComposeBusy(false)
         }
       }
+      // 自动填文本（第 3 步）：参数复用 fillPage / fillTitle / fillTexts，写入走编辑器 /api/fill
+      const composeBaseUrl = async () => {
+        if (composeUrl) return String(composeUrl).replace(/\/?$/, '/')
+        let run = composeRun
+        if (!run) {
+          const now = new Date()
+          const pad = (n) => String(n).padStart(2, '0')
+          run = 'c' + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '-'
+            + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds())
+            + '-' + Math.random().toString(16).slice(2, 6)
+          setComposeRun(run)
+          try { window.localStorage.setItem('ppt-workbench-compose-run', run) } catch (_error) { /* ignore */ }
+        }
+        const source = String(origPath || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean)[0] || ''
+        if (freePath === '修改' && !source) {
+          setFillNote('修改模式要先填原稿（上面那个输入框）；想从零开始就回第 2 步选「创制」。')
+          return ''
+        }
+        const query = '/ppt-workbench/compose-open?run=' + encodeURIComponent(run)
+          + '&mode=' + encodeURIComponent(freePath)
+          + (source ? '&source=' + encodeURIComponent(source) : '')
+          + (composeEffect.trim() ? '&effect=' + encodeURIComponent(composeEffect.trim()) : '')
+        try {
+          const response = await fetch(query)
+          const data = await response.json()
+          if (data && data.ok && data.url) {
+            setComposeUrl(data.url)
+            return String(data.url).replace(/\/?$/, '/')
+          }
+          setFillNote('起不来编辑器：' + ((data && data.error) || '未知错误'))
+        } catch (error) {
+          setFillNote('起不来编辑器：' + (error && error.message ? error.message : String(error)))
+        }
+        return ''
+      }
+
+      const applyFill = async (base, page, title, texts) => {
+        setFillBusy(true)
+        setFillNote('正在写第 ' + page + ' 页…')
+        try {
+          const out = await (await fetch(base + 'api/fill', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ page, title, texts }),
+          })).json()
+          if (!out || !out.ok) {
+            setFillNote('写入失败：' + ((out && out.error) || '未知错误'))
+            return
+          }
+          setFillNote('已写进第 ' + page + ' 页（' + (out.filled || []).join(' / ') + '）；只重渲了这一页')
+          await refreshCompose()
+        } catch (error) {
+          setFillNote('写入失败：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setFillBusy(false)
+        }
+      }
+
+      const requestFill = async () => {
+        if (fillBusy) return
+        const page = Math.max(1, Number(String(fkFields.fillPage || '1').replace(/[^0-9]/g, '')) || 1)
+        const title = String(fkFields.fillTitle || '').trim()
+        const texts = String(fkFields.fillTexts || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+        if (!title && texts.length === 0) { setFillNote('先填标题或正文'); return }
+        setFillBusy(true)
+        setFillNote('检查第 ' + page + ' 页…')
+        try {
+          const base = await composeBaseUrl()
+          if (!base) return
+          const dry = await (await fetch(base + 'api/fill', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ page, title, texts, dry: true }),
+          })).json()
+          if (!dry || !dry.ok) { setFillNote('检查失败：' + ((dry && dry.error) || '未知错误')); return }
+          const targets = [dry.titleShape].concat(dry.bodies || []).filter(Boolean)
+          if (targets.length === 0) { setFillNote('第 ' + page + ' 页没有能写的文本框'); return }
+          const action = () => applyFill(base, page, title, texts)
+          const where = '第 ' + page + ' 页：' + (dry.titleShape ? '标题 → ' + dry.titleShape + '；' : '')
+            + '正文 → ' + (dry.bodies || []).join('、')
+          // 和旧流程同一道门禁：本页已有文字 / 猜不准位置，都必须先弹确认
+          if (dry.hasText) { setFillNote(''); setTextGate({ kind: 'overwrite', detail: where, action }); return }
+          if (!dry.titleShape) { setFillNote(''); setTextGate({ kind: 'guess', detail: where, action }); return }
+          await action()
+        } catch (error) {
+          setFillNote('检查失败：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setFillBusy(false)
+        }
+      }
+
       React.useEffect(() => {
         if (view === 'new' && mode === 'free' && !freeLegacy) refreshCompose()
       }, [view, mode, freeLegacy])
@@ -7449,12 +7542,17 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             text: textGate.kind === 'overwrite'
               ? '自动填写可能会覆盖原有文字，确定继续吗？'
               : '自动填写存在一定误差，确定继续吗？',
-            detail: textGate.kind === 'overwrite'
+            detail: textGate.detail || (textGate.kind === 'overwrite'
               ? '原稿里已经有文字，提交的文本会覆盖它们。'
-              : '这份文本没有原稿文字可对照，填进去的位置可能有偏差。',
+              : '这份文本没有原稿文字可对照，填进去的位置可能有偏差。'),
             okLabel: '确定',
             cancelLabel: '取消',
-            onOk: () => { setTextGate(null); startNow() },
+            onOk: () => {
+              const action = textGate.action
+              setTextGate(null)
+              if (typeof action === 'function') action()
+              else startNow()
+            },
             onCancel: () => setTextGate(null),
           }) : null,
         ) : null,
@@ -7613,6 +7711,41 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             h('span', { style: S.chip }, compose.submittedAt ? '已提交' : '还没提交'),
           ) : h('p', { style: S.hint }, '还没建组合稿：点「打开编辑器」，排好后点编辑器里的「提交组合稿」。'),
           composeRun ? h('p', { style: S.hint }, '组合稿编号：' + composeRun) : null,
+          h('div', { style: { marginTop: 12, paddingTop: 10, borderTop: '1px dashed var(--dsw-alias-border-l2)' } },
+            h('div', { style: { ...S.fieldLabel, fontSize: 14 } }, '自动填文本（可选，直接写进组合稿）'),
+            h('p', { style: S.hint }, '页 / 标题 / 正文与「高级工具 → free_kit 填充」共用同一份参数；这一页本来有字会先问你。'),
+            h('p', { style: S.hint }, '整份文档按页拆、写入前逐框预览在编辑器右侧「填文本」页签里（那边还能改起始页与页数）。'),
+            h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 } },
+              h('span', { style: S.hint }, '第'),
+              h('input', {
+                value: fkFields.fillPage,
+                style: { ...S.input, width: 72, height: 36, textAlign: 'center' },
+                placeholder: '1',
+                onChange: (event) => fkSet('fillPage', event.target.value),
+              }),
+              h('span', { style: S.hint }, '页'),
+              h('input', {
+                value: fkFields.fillTitle,
+                style: { ...S.input, flex: 1, minWidth: 160, height: 36 },
+                placeholder: '标题（留空就只填正文）',
+                onChange: (event) => fkSet('fillTitle', event.target.value),
+              }),
+            ),
+            h('textarea', {
+              value: fkFields.fillTexts,
+              style: { ...S.textarea, minHeight: 62, marginTop: 6 },
+              placeholder: '正文，一行一段；正文比文本框多时，剩下的并进最后一个框',
+              onChange: (event) => fkSet('fillTexts', event.target.value),
+            }),
+            h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' } },
+              h('button', {
+                type: 'button', style: { ...S.button, height: 36 },
+                disabled: fillBusy || composeBusy,
+                onClick: requestFill,
+              }, fillBusy ? '写入中…' : '写进组合稿'),
+              fillNote ? h('span', { style: S.hint }, fillNote) : null,
+            ),
+          ),
         ) : null,
         h('div', { id: 'stage-run', style: S.card },
           h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark w-k-confirm' }, '确认发起') ),
