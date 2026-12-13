@@ -25,6 +25,16 @@
   #stageWrap { overflow: auto; padding: 12px; display: flex; align-items: flex-start; justify-content: center; }
   #stage { position: relative; max-width: 100%; line-height: 0; }
   #stage img { width: 100%; display: block; border-radius: 6px; border: 1px solid #dbe3ee; }
+  #insTabs { display: flex; gap: 6px; padding: 10px 12px 0; }
+  .insTab { font: inherit; font-size: 13px; padding: 7px 18px; border-radius: 8px;
+    border: 1px solid #dbe3ee; background: #fff; color: #445; cursor: pointer; }
+  .insTab.on { background: #1d5fa7; border-color: #1d5fa7; color: #fff; }
+  #insBody { padding: 0 0 10px; }
+  .insBtn { font: inherit; font-size: 13px; padding: 8px 14px; border-radius: 8px;
+    border: 1px solid #cfd9e6; background: #fff; color: #223; cursor: pointer; display: inline-block; }
+  .insBtn.primary { background: #1d5fa7; border-color: #1d5fa7; color: #fff; }
+  .insRow { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .insRow.on { background: #eaf1fb; }
   .hot { position: absolute; border: 1px dashed rgba(29,95,167,.22); border-radius: 3px; cursor: pointer; }
   .hot:hover { border-color: rgba(29,95,167,.55); background: rgba(29,95,167,.06); }
   .hide-hot .hot { border-color: transparent !important; }
@@ -82,40 +92,6 @@
   <button id="undo">撤销修改</button>
   <button id="show">放映本页</button>
 </header>
-<div id="imgDrawer" style="display:none; position:fixed; inset:0; background:rgba(10,20,35,.38); z-index:61">
-  <div style="position:absolute; right:0; top:0; bottom:0; width:min(520px,94vw); background:#fff; padding:14px 16px; overflow:auto; box-shadow:-8px 0 24px rgba(0,0,0,.18)">
-    <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px">
-      <b style="font-size:15px">换图</b>
-      <span style="font-size:12px;color:#667">按素材页的图片槽顺序换，版式/裁切不动</span>
-      <span style="flex:1"></span>
-      <button id="imgClose">关闭</button>
-    </div>
-    <p id="imgNeed" style="font-size:13px;color:#334;margin:0 0 10px">正在统计图片槽…</p>
-    <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;margin-bottom:10px">
-      选本地图片（可多选）
-      <input type="file" id="imgFiles" accept="image/*" multiple style="font-size:12px">
-    </label>
-    <div id="imgPicked" style="font-size:12px;color:#556;margin-bottom:10px">还没选图片</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="primary" id="imgAll">一键换图（全册）</button>
-      <button id="imgPage">只换当前页</button>
-    </div>
-    <div style="margin-top:14px;border-top:1px solid #e6ebf2;padding-top:10px">
-      <b style="font-size:13px">按页分配</b>
-      <span style="font-size:12px;color:#667;margin-left:6px">点一行页 → 再点下面的图，按点击顺序填这页的槽</span>
-      <div id="assignPages" style="max-height:170px;overflow:auto;margin:8px 0;font-size:12px"></div>
-      <div id="assignPool" style="display:flex;flex-wrap:wrap;gap:6px"></div>
-      <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
-        <button id="assignApply">应用分配</button>
-        <button id="assignClear">清空分配</button>
-        <span id="assignMsg" style="font-size:12px;color:#667"></span>
-      </div>
-    </div>
-    <p id="imgMsg" style="font-size:12px;color:#667;margin-top:10px;line-height:1.7">
-      说明：按页序 + 页内从左到右填；图片不够会循环用，多的忽略。换完会自动重渲染。
-    </p>
-  </div>
-</div>
 <div id="drawer" style="display:none; position:fixed; inset:0; background:rgba(10,20,35,.38); z-index:60">
   <div style="position:absolute; right:0; top:0; bottom:0; width:min(620px,94vw); background:#fff; padding:14px 16px; overflow:auto; box-shadow:-8px 0 24px rgba(0,0,0,.18)">
     <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px">
@@ -133,7 +109,13 @@
   <section class="pane" id="stageWrap">
     <div id="stage"><div id="stageHint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8a94a2;font-size:13px">预览渲染中…</div><img id="shot" alt="当前页"></div>
   </section>
-  <aside class="pane" id="inspector"><div class="empty">点画面上的文字或图片开始编辑。</div></aside>
+  <aside class="pane" id="inspector">
+    <div id="insTabs">
+      <button class="insTab on" id="tabObject" data-mode="object">对象</button>
+      <button class="insTab" id="tabImage" data-mode="image">换图</button>
+    </div>
+    <div id="insBody"></div>
+  </aside>
 </main>
 <footer>
   <span id="counts"></span>
@@ -141,7 +123,8 @@
   <span id="msg"></span>
 </footer>
 <script>
-  const state = { data: null, page: 1, selected: null, pendingText: new Map(), pendingImage: new Map() };
+  const state = {
+    insMode: 'object', data: null, page: 1, selected: null, pendingText: new Map(), pendingImage: new Map() };
   const $ = (id) => document.getElementById(id);
   const key = (page, shape) => page + '::' + shape;
 
@@ -297,7 +280,7 @@
     $('stageHint').textContent = '预览渲染中…';
     $('shot').src = '/api/preview?page=' + state.page + '&t=' + Date.now();
     drawHotspots();
-    inspect(null);
+    renderObject(null);
     updateCounts();
   }
 
@@ -408,13 +391,13 @@
         el.appendChild(dot);
       });
     }
-    inspect(shape);
+    renderObject(shape);
   }
 
-  function inspect(shape) {
-    const box = $('inspector');
+  function renderObject(shape) {
+    const box = $('insBody');
     if (!shape) {
-      box.innerHTML = '<div class="empty">点画面上的文字或图片开始编辑。</div>';
+      box.innerHTML = '<div class="empty" style="padding:14px">点画面上的文字或图片开始编辑。</div>';
       return;
     }
     const k = key(state.page, shape.shape);
@@ -456,7 +439,7 @@
     const reset = document.createElement('button');
     reset.textContent = '恢复此框';
     reset.onclick = () => {
-      state.pendingText.delete(k); state.pendingImage.delete(k); inspect(shape);
+      state.pendingText.delete(k); state.pendingImage.delete(k); renderObject(shape);
     };
     box.appendChild(reset);
   }
@@ -510,6 +493,11 @@
     pageOp('move', { from: state.page, to: state.page + 1 });
   };
   let imgFiles = [];
+  let imgAssign = {};
+  let assignTarget = 1;
+  let lastSlots = [];
+  let assignOpen = false;
+
   const readAsDataUrl = (file) => new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
@@ -517,59 +505,139 @@
     reader.readAsDataURL(file);
   });
 
-  async function refreshImgNeed() {
-    try {
-      const out = await (await fetch('/api/images')).json();
-      if (!out.ok) { $('imgNeed').textContent = '统计失败：' + out.error; return; }
-      const rows = (out.pages || []).filter((row) => row.slots.length);
-      const groups = [];
-      rows.forEach((row) => {
-        const last = groups[groups.length - 1];
-        if (last && last.n === row.slots.length && row.page === last.to + 1) last.to = row.page;
-        else groups.push({ from: row.page, to: row.page, n: row.slots.length });
-      });
-      const pages = out.pages || [];
-      const current = pages.find((row) => row.page === state.page) || { slots: [] };
-      const offNow = (current.refs || []).filter((ref) => ref.offscreen).length;
-      const list = groups.map((g) => (g.from === g.to ? '第 ' + g.from + ' 页' : '第 ' + g.from + '–' + g.to + ' 页')
-        + ' 每页 ' + g.n + ' 张').join('；');
-      $('imgNeed').innerHTML = '整册共 <b>' + out.total + '</b> 个图片槽'
-        + (list ? '（按页：' + list + '）' : '')
-        + '；当前第 ' + state.page + ' 页 ' + current.slots.length + ' 张'
-        + (offNow ? '（其中 ' + offNow + ' 张停在画布外，轮播类素材放映才看见）' : '');
-      const byPart = (out.parts || []).filter((row) => row.name).map((row) => {
-        const n = (out.pages || [])
-          .filter((page) => page.page >= row.from && page.page <= row.to)
-          .reduce((sum, page) => sum + page.slots.length, 0);
-        return row.name + ' ' + n + ' 张';
-      });
-      if (byPart.length) {
-        $('imgNeed').innerHTML += '<br><span style="font-size:12px;color:#556">素材：' + byPart.join(' / ') + '</span>';
-      }
-    } catch (error) {
-      $('imgNeed').textContent = '统计失败：' + error.message;
-    }
+  function setInsMode(mode) {
+    state.insMode = mode;
+    document.getElementById('tabObject').classList.toggle('on', mode === 'object');
+    document.getElementById('tabImage').classList.toggle('on', mode === 'image');
+    renderPanel();
   }
 
-  $('openImg').onclick = async () => {
-    $('imgDrawer').style.display = 'block';
-    $('imgMsg').textContent = '说明：按页序 + 页内从左到右填；图片不够会循环用，多的忽略。换完会自动重渲染。';
-    await refreshImgNeed();
-    await renderAssign();
-  };
-  $('imgClose').onclick = () => { $('imgDrawer').style.display = 'none'; };
+  function renderPanel() {
+    if (state.insMode === 'image') { renderImagePanel(); return; }
+    renderObject(state.selected);
+  }
 
-  $('imgFiles').onchange = (event) => {
-    imgFiles = Array.from(event.target.files || []);
-    $('imgPicked').textContent = imgFiles.length
-      ? '已选 ' + imgFiles.length + ' 张：' + imgFiles.map((file) => file.name).join('、')
-      : '还没选图片';
-    renderAssign();
+  const groupPages = (rows) => {
+    const groups = [];
+    rows.forEach((row) => {
+      const last = groups[groups.length - 1];
+      if (last && last.n === row.slots.length && row.page === last.to + 1) last.to = row.page;
+      else groups.push({ from: row.page, to: row.page, n: row.slots.length });
+    });
+    return groups;
   };
+
+  async function renderImagePanel() {
+    if (!lastSlots.length) {
+      try {
+        const out = await (await fetch('/api/images')).json();
+        if (out && out.ok) lastSlots = out.pages || [];
+      } catch (_error) { /* 忽略 */ }
+    }
+    const rows = lastSlots.filter((row) => row.slots.length);
+    const total = rows.reduce((sum, row) => sum + row.slots.length, 0);
+    const current = rows.find((row) => row.page === state.page) || { slots: [] };
+    const offNow = (current.refs || []).filter((ref) => ref.offscreen).length;
+    const groups = groupPages(rows).sort((a, b) => (b.to - b.from + 1) * b.n - (a.to - a.from + 1) * a.n);
+    const phrase = (g) => (g.from === g.to ? '第 ' + g.from + ' 页' : '第 ' + g.from + '–' + g.to + ' 页') + ' 每页 ' + g.n + ' 张';
+    const others = groups.slice(1);
+    const spread = others.length
+      ? Math.min(...others.map((g) => g.n)) + '–' + Math.max(...others.map((g) => g.n))
+      : '';
+    const summary = groups.length
+      ? phrase(groups[0]) + (others.length ? '；其余页 ' + (spread.split('–')[0] === spread.split('–')[1] ? spread.split('–')[0] : spread) + ' 张/页' : '')
+      : '这册没有图片槽';
+    const body = $('insBody');
+    body.innerHTML = `
+      <div style="padding:12px 14px">
+        <div style="display:flex;align-items:baseline;gap:6px">
+          <b style="font-size:32px;line-height:1">${total}</b>
+          <span style="font-size:13px;color:#667">张图</span>
+          <span style="margin-left:auto;font-size:13px;color:#334">本页 ${current.slots.length} 张</span>
+        </div>
+        <div style="font-size:12px;color:#99a;margin-top:4px">${summary || '这册没有图片槽'}</div>
+        ${offNow ? '<div style="font-size:12px;color:#b26a00;margin-top:4px">本页 ' + offNow + ' 张在画布外，放映才见</div>' : ''}
+        <div style="display:flex;gap:8px;margin:14px 0 10px;flex-wrap:wrap">
+          <label class="insBtn">选图片<input type="file" id="imgFiles" accept="image/*" multiple style="display:none"></label>
+          <button class="insBtn primary" id="imgAll">一键换图</button>
+          <button class="insBtn" id="imgAssignToggle">按页分配</button>
+        </div>
+        <div id="imgPicked" style="font-size:13px;color:${imgFiles.length ? '#2a7' : '#889'}">${imgFiles.length ? '已选 ' + imgFiles.length + ' 张' : '还没选图片'}</div>
+        <div id="imgPool" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
+        <div id="assignBox" style="display:${assignOpen ? 'block' : 'none'};margin-top:12px;border-top:1px solid #eef2f7;padding-top:10px"></div>
+        <div id="imgMsg" style="font-size:12px;color:#667;margin-top:8px"></div>
+      </div>`;
+    $('imgFiles').onchange = (event) => {
+      imgFiles = Array.from(event.target.files || []);
+      imgAssign = {};
+      renderImagePanel();
+    };
+    $('imgAll').onclick = () => runImageFill(null);
+    $('imgAssignToggle').onclick = () => { assignOpen = !assignOpen; renderImagePanel(); };
+    renderPool();
+    renderAssignBox();
+  }
+
+  function renderPool() {
+    const pool = $('imgPool');
+    if (!pool) return;
+    pool.innerHTML = '';
+    imgFiles.forEach((file, index) => {
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'position:relative';
+      const img = document.createElement('img');
+      img.src = URL.createObjectURL(file);
+      img.style.cssText = 'width:64px;height:36px;object-fit:cover;border-radius:4px;border:1px solid #dbe3ee';
+      const badge = document.createElement('span');
+      badge.textContent = '#' + (index + 1);
+      badge.style.cssText = 'position:absolute;left:2px;top:2px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:0 4px;border-radius:3px';
+      wrap.append(img, badge);
+      pool.appendChild(wrap);
+    });
+  }
+
+  function renderAssignBox() {
+    const box = $('assignBox');
+    if (!box || !assignOpen) return;
+    const rows = lastSlots.filter((row) => row.slots.length);
+    if (rows.some((row) => row.page === assignTarget) === false) assignTarget = rows[0] ? rows[0].page : state.page;
+    box.innerHTML = '<div style="font-size:12px;color:#889;margin-bottom:6px">点一行页，再点下面的图，按顺序填</div>';
+    rows.forEach((row) => {
+      const picked = imgAssign[row.page] || [];
+      const line = document.createElement('div');
+      line.className = 'insRow' + (row.page === assignTarget ? ' on' : '');
+      const done = picked.length >= row.slots.length;
+      line.innerHTML = '<b style="min-width:58px">第 ' + row.page + ' 页</b>'
+        + '<span style="color:' + (done ? '#2a7' : '#b26a00') + '">' + row.slots.length + ' 张</span>'
+        + '<span style="color:#667;margin-left:auto">' + (picked.length ? picked.map((i) => '#' + (i + 1)).join(' ') : '未分配') + '</span>';
+      line.onclick = () => { assignTarget = row.page; renderAssignBox(); };
+      box.appendChild(line);
+    });
+    const pool = document.createElement('div');
+    pool.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px';
+    imgFiles.forEach((file, index) => {
+      const img = document.createElement('img');
+      img.src = URL.createObjectURL(file);
+      img.style.cssText = 'width:52px;height:30px;object-fit:cover;border-radius:4px;border:1px solid #dbe3ee;cursor:pointer';
+      img.onclick = () => {
+        const list = imgAssign[assignTarget] || (imgAssign[assignTarget] = []);
+        list.push(index);
+        renderAssignBox();
+      };
+      pool.appendChild(img);
+    });
+    box.appendChild(pool);
+    const apply = document.createElement('button');
+    apply.className = 'insBtn primary';
+    apply.style.marginTop = '10px';
+    apply.textContent = '应用分配';
+    apply.onclick = () => runAssign();
+    box.appendChild(apply);
+  }
 
   async function runImageFill(pages) {
-    if (!imgFiles.length) { $('imgMsg').textContent = '先选图片再换。'; return; }
-    $('imgMsg').textContent = '正在换图…（改完会重新渲染）';
+    if (!imgFiles.length) { if ($('imgMsg')) $('imgMsg').textContent = '先选图片'; return; }
+    if ($('imgMsg')) $('imgMsg').textContent = '正在换图…';
     try {
       const files = [];
       for (const file of imgFiles) files.push(await readAsDataUrl(file));
@@ -577,83 +645,20 @@
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ files, pages: pages || null }),
       })).json();
-      if (!out.ok) { $('imgMsg').textContent = '换图失败：' + out.error; return; }
-      $('imgMsg').textContent = '换好了：' + out.replaced + ' 个槽（页 ' + (out.pages || []).join(',') + '），正在重渲染…';
+      if (!out.ok) { if ($('imgMsg')) $('imgMsg').textContent = '失败：' + out.error; return; }
+      if ($('imgMsg')) $('imgMsg').textContent = '换好 ' + out.replaced + ' 张，重渲染中…';
+      lastSlots = [];
       await load();
     } catch (error) {
-      $('imgMsg').textContent = '换图失败：' + error.message;
+      if ($('imgMsg')) $('imgMsg').textContent = '失败：' + error.message;
     }
   }
 
-  $('imgAll').onclick = () => runImageFill(null);
-  $('imgPage').onclick = () => runImageFill([state.page]);
-
-  // ---- 按页分配 ----
-  let imgAssign = {};
-  let assignTarget = 1;
-  let lastSlots = [];
-
-  async function renderAssign() {
-    if (!lastSlots.length) {
-      try {
-        const out = await (await fetch('/api/images')).json();
-        if (out && out.ok) lastSlots = out.pages || [];
-      } catch (_error) { /* 忽略 */ }
-    }
-    const rows = (lastSlots || []).filter((row) => row.slots.length);
-    assignTarget = rows.some((row) => row.page === assignTarget) ? assignTarget : (rows[0] ? rows[0].page : 1);
-    const box = $('assignPages');
-    box.innerHTML = '';
-    rows.forEach((row) => {
-      const picked = imgAssign[row.page] || [];
-      const line = document.createElement('div');
-      line.style.cssText = 'display:flex;gap:6px;align-items:center;padding:2px 4px;border-radius:4px;cursor:pointer;'
-        + (row.page === assignTarget ? 'background:#eaf1fb;' : '');
-      const name = document.createElement('b');
-      name.textContent = '第 ' + row.page + ' 页';
-      name.style.minWidth = '62px';
-      const need = document.createElement('span');
-      need.textContent = '需 ' + row.slots.length + ' 张';
-      need.style.color = picked.length >= row.slots.length ? '#2a7' : '#9a6a00';
-      const chips = document.createElement('span');
-      chips.textContent = picked.length ? '已排：' + picked.map((idx) => '#' + (idx + 1)).join(' ') : '（未分配）';
-      chips.style.color = '#556';
-      line.append(name, need, chips);
-      line.onclick = () => { assignTarget = row.page; renderAssign(); };
-      box.appendChild(line);
-    });
-    const pool = $('assignPool');
-    pool.innerHTML = '';
-    imgFiles.forEach((file, index) => {
-      const url = URL.createObjectURL(file);
-      const wrap = document.createElement('div');
-      wrap.style.cssText = 'position:relative;cursor:pointer';
-      const img = document.createElement('img');
-      img.src = url;
-      img.style.cssText = 'width:78px;height:44px;object-fit:cover;border-radius:4px;border:1px solid #dbe3ee';
-      const badge = document.createElement('span');
-      badge.textContent = '#' + (index + 1);
-      badge.style.cssText = 'position:absolute;left:2px;top:2px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:0 4px;border-radius:3px';
-      wrap.append(img, badge);
-      wrap.onclick = () => {
-        const list = imgAssign[assignTarget] || (imgAssign[assignTarget] = []);
-        list.push(index);
-        renderAssign();
-      };
-      pool.appendChild(wrap);
-    });
-    const missing = rows.filter((row) => (imgAssign[row.page] || []).length < row.slots.length);
-    $('assignMsg').textContent = imgFiles.length
-      ? (missing.length ? missing.length + ' 页还没排满（会循环用已排的图）' : '都排满了，可以应用')
-      : '先从上面选图片';
-  }
-
-  $('assignClear').onclick = () => { imgAssign = {}; renderAssign(); };
-  $('assignApply').onclick = async () => {
+  async function runAssign() {
     const pages = Object.keys(imgAssign).map((key) => Number(key));
-    if (!imgFiles.length) { $('assignMsg').textContent = '先选图片'; return; }
-    if (!pages.length) { $('assignMsg').textContent = '先给页面排图'; return; }
-    $('assignMsg').textContent = '正在按页换图…';
+    if (!imgFiles.length) { $('imgMsg').textContent = '先选图片'; return; }
+    if (!pages.length) { $('imgMsg').textContent = '先给页面排图'; return; }
+    $('imgMsg').textContent = '正在换图…';
     try {
       const files = [];
       for (const file of imgFiles) files.push(await readAsDataUrl(file));
@@ -661,15 +666,20 @@
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ files, pages, assign: imgAssign }),
       })).json();
-      if (!out.ok) { $('assignMsg').textContent = '失败：' + out.error; return; }
-      $('assignMsg').textContent = '换好了 ' + out.replaced + ' 个槽（页 ' + (out.pages || []).join(',') + '），正在重渲染…';
+      if (!out.ok) { $('imgMsg').textContent = '失败：' + out.error; return; }
+      $('imgMsg').textContent = '换好 ' + out.replaced + ' 张（页 ' + (out.pages || []).join(',') + '），重渲染中…';
+      imgAssign = {};
       lastSlots = [];
       await load();
     } catch (error) {
-      $('assignMsg').textContent = '失败：' + error.message;
+      $('imgMsg').textContent = '失败：' + error.message;
     }
-  };
+  }
 
+  $('openImg').onclick = () => setInsMode('image');
+  document.querySelectorAll('.insTab').forEach((tab) => {
+    tab.onclick = () => setInsMode(tab.dataset.mode);
+  });
   $('paletteSel').onchange = async (event) => {
     const name = event.target.value;
     if (!name) return;
