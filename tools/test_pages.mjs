@@ -362,5 +362,13 @@ check(source.includes('自动填文本（单页快填）') && source.includes('s
 check(serverSrc.includes('def run_prefetch') && serverSrc.includes('Handler.prefetch_again = True'),
   '页操作撞上整册预渲染时，跑完会再补一轮（不再靠缩略图逐页补）')
 
+// 第三批：真撤销
+check(serverSrc.includes("'/api/undo'") && serverSrc.includes('def undo_once'), '服务端有撤销（/api/undo + undo_once）')
+check(serverSrc.includes("if not path.name.startswith('redo-')"), '撤销列表排除 redo 备份（否则会原地打转）')
+check(serverSrc.includes("'-%06d'"), '快照文件名带微秒，同一秒两次操作不互相覆盖')
+check(serverSrc.includes('os.replace(temp, deck)'), '恢复快照先写临时文件再替换（读不到半个文件）')
+check(editorHtmlSrc.includes("fetch('/api/undo'") && editorHtmlSrc.includes('已撤销「'), '编辑器「撤销」按钮调 /api/undo')
+check(editorHtmlSrc.includes('想回退点「撤销」'), '换色后提示可以撤销回退')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

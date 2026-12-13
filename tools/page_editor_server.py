@@ -240,6 +240,18 @@ class Handler(BaseHTTPRequestHandler):
     compose = None       # 组合模式状态（dict）或 None
     materials = None     # 素材索引（list）或 None
     workspace = None     # 工作区根（组合模式用）
+    # 操作 → 中文标签：快照和「撤销」按钮都显示它
+    OP_LABELS = {
+        '/api/page/insert': '插入素材页',
+        '/api/page/delete': '删除页',
+        '/api/page/move': '移动页',
+        '/api/page/duplicate': '复制页',
+        '/api/fill': '自动填文本',
+        '/api/images': '换图',
+        '/api/box': '拖框',
+        '/api/palette': '整册换色',
+        '/api/apply': '改字 / 换图',
+    }
 
     # ---------- 组合模式小工具 ----------
     def compose_dir(self):
@@ -433,43 +445,109 @@ class Handler(BaseHTTPRequestHandler):
             self.stale_pages.discard(page)
         return bool(ok and target.exists())
 
-    def snapshot(self):
-        """快照：内容没变就跳；复制丢后台，绝不让请求等 30MB 的拷贝。"""
+    def snapshot(self, label=''):
+        """快照：内容没变就跳；复制丢后台，绝不让请求等 30MB 的拷贝。
+
+        - 文件名带微秒：同一秒连做两次操作不会互相覆盖（撤销才能一步一退）
+        - 先写 .tmp 再 os.replace：文件存在 = 内容完整，撤销可以放心拿
+        - 旁边放一份 .json 记「哪一步操作 / 几点」，撤销按钮上要显示
+        """
         if not self.compose:
-            return
+            return None
         snaps = self.compose_dir() / 'snapshots'
         snaps.mkdir(parents=True, exist_ok=True)
-        keep = sorted(snaps.glob('*.pptx'))
+        keep = sorted([path for path in snaps.glob('*.pptx') if not path.name.startswith('redo-')])
         while len(keep) >= 20:            # 先删最旧的（快），再考虑复制
+            old = keep.pop(0)
             try:
-                keep.pop(0).unlink()
+                old.unlink()
+                old.with_suffix('.json').unlink()
             except Exception:  # noqa: BLE001
-                break
+                pass
         deck = Path(self.compose['deck'])
         try:
             st = deck.stat()
         except Exception:  # noqa: BLE001
-            return
+            return None
         token = '%d-%d' % (int(st.st_mtime), st.st_size)
         stamp_file = snaps / 'last-token.txt'
         try:
             if stamp_file.exists() and stamp_file.read_text(encoding='ascii').strip() == token:
-                return                    # 这份内容已经存过，别重复拷
+                return None                    # 这份内容已经存过，别重复拷
         except Exception:  # noqa: BLE001
             pass
         try:
             stamp_file.write_text(token, encoding='ascii')
         except Exception:  # noqa: BLE001
             pass
-        target = snaps / ('%s.pptx' % time.strftime('%H%M%S'))
+        name = time.strftime('%H%M%S') + '-%06d' % (int(time.time() * 1000000) % 1000000)
+        target = snaps / (name + '.pptx')
+        sidecar = snaps / (name + '.json')
 
         def work():
             try:
-                shutil.copy2(deck, target)
+                temp = target.with_suffix('.tmp')
+                shutil.copy2(deck, temp)
+                os.replace(temp, target)
+                sidecar.write_text(json.dumps({'label': label or '操作', 'at': time.strftime('%H:%M:%S')},
+                                              ensure_ascii=False), encoding='utf-8')
             except Exception:  # noqa: BLE001
                 pass
 
         threading.Thread(target=work, daemon=True).start()
+        return target
+
+    def snapshot_files(self):
+        """可撤销的快照，新的在前。
+
+        used/ 里的是已经撤过的；redo-* 是「撤销前留的备份」，都不是撤销目标
+        （踩过：一开始用 *.pptx 通配，结果第二次撤销把 redo 备份当成了上一步，原地打转）。
+        """
+        if not self.compose:
+            return []
+        snaps = self.compose_dir() / 'snapshots'
+        if not snaps.exists():
+            return []
+        return sorted([path for path in snaps.glob('*.pptx') if not path.name.startswith('redo-')],
+                      key=lambda path: path.name, reverse=True)
+
+    def undo_once(self):
+        """恢复到最近一次操作之前；用掉的快照挪进 used/，再点一次继续往前退。"""
+        files = self.snapshot_files()
+        if not files:
+            return None
+        newest = files[0]
+        meta = {}
+        sidecar = newest.with_suffix('.json')
+        try:
+            if sidecar.exists():
+                meta = json.loads(sidecar.read_text(encoding='utf-8'))
+        except Exception:  # noqa: BLE001
+            meta = {}
+        deck = Path(self.compose['deck'])
+        snaps = newest.parent
+        used = snaps / 'used'
+        used.mkdir(exist_ok=True)
+        try:                      # 撤销前留一份当前状态（手工回退用，不进可撤销列表）
+            keep = snaps / ('redo-' + time.strftime('%H%M%S') + '-%06d.pptx'
+                            % (int(time.time() * 1000000) % 1000000))
+            temp = keep.with_suffix('.tmp')
+            shutil.copy2(deck, temp)
+            os.replace(temp, keep)
+        except Exception:  # noqa: BLE001
+            pass
+        temp = deck.with_name(deck.name + '.restoring')
+        shutil.copy2(newest, temp)      # 先拷到旁边再替换：渲染线程读不到半个文件
+        os.replace(temp, deck)
+        try:
+            os.replace(newest, used / newest.name)
+            if sidecar.exists():
+                os.replace(sidecar, used / sidecar.name)
+        except Exception:  # noqa: BLE001
+            pass
+        return {'label': meta.get('label') or '上一次操作',
+                'remaining': max(0, len(files) - 1),
+                'file': newest.name}
 
     def material_item(self, name):
         for item in self.materials or []:
@@ -690,11 +768,31 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path not in ('/api/apply', '/api/page/insert', '/api/page/delete', '/api/page/move',
                         '/api/page/duplicate', '/api/submit', '/api/palette', '/api/images', '/api/box',
-                        '/api/fill'):
+                        '/api/fill', '/api/undo'):
             self.send_json({'ok': False, 'error': 'not found'}, 404)
             return
         length = int(self.headers.get('content-length', '0'))
         payload = json.loads(self.rfile.read(length).decode('utf-8') or '{}')
+        if path == '/api/undo':
+            # 撤销：恢复到最近一次操作之前（撤销自己不进快照列表，否则会来回跳）
+            if self.compose is None:
+                self.send_json({'ok': False, 'error': '单文件模式没有撤销'}, 400)
+                return
+            try:
+                with self.lock:
+                    result = self.undo_once()
+                if not result:
+                    self.send_json({'ok': False, 'error': '没有可撤销的操作（快照用完了）'}, 400)
+                    return
+                self.save_compose()                     # 按 deck_info 重算页数/页表
+                Handler.total_pages = int(self.compose.get('pageCount') or Handler.total_pages or 0)
+                self.stale_pages.clear()
+                self.invalidate_previews()
+                print('[undo]', result.get('label'), '剩', result.get('remaining'), flush=True)
+                self.send_json({'ok': True, **result, 'pages': Handler.total_pages})
+            except Exception as error:  # noqa: BLE001
+                self.send_json({'ok': False, 'error': str(error)}, 500)
+            return
         if path == '/api/apply':
             out = Path(self.deck) if self.compose else Path(self.deck).with_name(Path(self.deck).stem + '.edited.pptx')
             dirty = sorted({int(op.get('page') or 0) for group in ('text', 'images')
@@ -708,7 +806,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 with self.lock:
                     if self.compose:
-                        self.snapshot()
+                        self.snapshot('改字 / 换图')
                     mark('snapshot')
                     result = apply(str(self.deck), payload, str(out), in_place=bool(self.compose))
                 mark('apply')
@@ -734,7 +832,7 @@ class Handler(BaseHTTPRequestHandler):
             # 不再设置 busy：页操作和后台渲染互不等待（之前 busy 与渲染线程互等，/api/box 会挂死）
             # 只拿状态锁：COM/渲染锁交给后台，页操作拿不到锁会挂死（实测 /api/box 300s 超时）
             with self.lock:
-                self.snapshot()
+                self.snapshot(Handler.OP_LABELS.get(path, ''))
                 if path == '/api/page/insert':
                     material = str(payload.get('material') or '')
                     folder = self.material_dir(material)

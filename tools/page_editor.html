@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -102,7 +102,7 @@
   </span>
   <label style="font-size:12px;display:flex;align-items:center;gap:5px;white-space:nowrap;flex:0 0 auto"><input type="checkbox" id="showHot" checked>显示热区</label>
   <button class="primary" id="save">保存为新文件</button>
-  <button id="undo">撤销修改</button>
+  <button id="undo" title="有未保存的改字/换图时＝放弃它们；没有时＝撤销上一次写盘的操作（页操作 / 填文本 / 换图 / 换色）">撤销</button>
   <button id="show" title="在 PowerPoint 里放映本页（会抢焦点，快捷键 Shift+F5）">▶</button>
 </header>
 <div id="drawer" style="display:none; position:fixed; inset:0; background:rgba(10,20,35,.38); z-index:60">
@@ -663,7 +663,31 @@
     await load();
   };
 
-  $('undo').onclick = async () => { state.pendingText.clear(); state.pendingImage.clear(); $('msg').textContent = '已撤销未保存修改'; await load(); };
+  $('undo').onclick = async () => {
+    const pending = state.pendingText.size + state.pendingImage.size;
+    if (pending) {                       // 还有没保存的：先放弃它们（不碰盘）
+      state.pendingText.clear();
+      state.pendingImage.clear();
+      $('msg').textContent = '已放弃 ' + pending + ' 处未保存的修改';
+      await load();
+      return;
+    }
+    if (!(state.data && state.data.compose)) { $('msg').textContent = '单文件模式没有撤销'; return; }
+    if (!window.confirm('撤销上一次写盘的操作？\n组合稿会恢复到那一步之前（换色、填文本、页操作都会回退）。')) return;
+    $('msg').textContent = '正在撤销…';
+    try {
+      const out = await (await fetch('/api/undo', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
+      })).json();
+      if (!out.ok) { $('msg').textContent = '撤销失败：' + out.error; return; }
+      state.stamp = Date.now();
+      await load();
+      $('msg').textContent = '已撤销「' + out.label + '」'
+        + (out.remaining ? '（还能再撤 ' + out.remaining + ' 步）' : '（没有更早的快照了）');
+    } catch (error) {
+      $('msg').textContent = '撤销失败：' + error.message;
+    }
+  };
   $('show').onclick = async () => {
     $('msg').textContent = '正在打开 PowerPoint…';
     const out = await (await fetch('/api/show?page=' + state.page)).json();
@@ -1122,7 +1146,7 @@
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }),
       })).json();
       if (!out.ok) { $('msg').textContent = '换色失败：' + out.error; return; }
-      $('msg').textContent = '已换色：' + name;
+      $('msg').textContent = '已换色：' + name + '（想回退点「撤销」）';
       await load();
     } catch (error) {
       $('msg').textContent = '换色失败：' + error.message;
