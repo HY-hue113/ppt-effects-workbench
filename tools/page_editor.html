@@ -95,6 +95,26 @@
   #flowBar .fstep.on { background: #1d5fa7; border-color: #1d5fa7; color: #fff; }
   #flowBar .fstep.on b { color: #fff; }
   #flowBar .farrow { color: #9fb3cc; }
+  /* 等待弹窗：中心 + 背景压暗，等待期间挡住误点 */
+  #busy { position: fixed; inset: 0; background: rgba(10, 20, 35, .48); display: none;
+    align-items: center; justify-content: center; z-index: 90; }
+  #busy.on { display: flex; }
+  #busy .card { background: #fff; border-radius: 14px; padding: 26px 32px; min-width: 260px;
+    box-shadow: 0 18px 50px rgba(10,20,35,.35); text-align: center; }
+  #busy .spin { width: 34px; height: 34px; margin: 0 auto 14px; border-radius: 50%;
+    border: 3px solid #dbe3ee; border-top-color: #1d5fa7; animation: spin 900ms linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #busy .t { font-size: 15px; font-weight: 600; color: #1b2430; }
+  #busy .s { font-size: 12.5px; color: #667; margin-top: 6px; line-height: 1.5; }
+  /* 确认弹窗（例如提交前有未保存改动） */
+  #guard { position: fixed; inset: 0; background: rgba(10, 20, 35, .48); display: none;
+    align-items: center; justify-content: center; z-index: 91; }
+  #guard.on { display: flex; }
+  #guard .card { background: #fff; border-radius: 14px; padding: 22px 24px; max-width: 420px;
+    box-shadow: 0 18px 50px rgba(10,20,35,.35); }
+  #guard .card h3 { margin: 0 0 8px; font-size: 16px; }
+  #guard .card p { margin: 0 0 16px; font-size: 13px; color: #445; line-height: 1.6; }
+  #guard .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -120,6 +140,10 @@
 </header>
 <div id="flowBar" style="display:none; align-items:center; gap:6px; padding:6px 14px; background:#f2f6fc;
      border-bottom:1px solid #dbe3ee; font-size:12px; color:#334; flex-wrap:wrap"></div>
+<div id="busy"><div class="card"><div class="spin"></div>
+  <div class="t" id="busyText">处理中…</div><div class="s" id="busySub"></div></div></div>
+<div id="guard"><div class="card"><h3 id="guardTitle">提示</h3><p id="guardText"></p>
+  <div class="row" id="guardRow"></div></div></div>
 <div id="drawer" style="display:none; position:fixed; inset:0; background:rgba(10,20,35,.38); z-index:60">
   <div style="position:absolute; right:0; top:0; bottom:0; width:min(620px,94vw); background:#fff; padding:14px 16px; overflow:auto; box-shadow:-8px 0 24px rgba(0,0,0,.18)">
     <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px">
@@ -497,10 +521,40 @@
     });
   }
 
+  // 等待弹窗：中心显示 + 背景压暗，避免等待期间误点
+  function busyShow(text, sub) {
+    const box = $('busy');
+    if (!box) return;
+    $('busyText').textContent = text || '处理中…';
+    $('busySub').textContent = sub || '';
+    box.classList.add('on');
+  }
+  function busyHide() {
+    const box = $('busy');
+    if (box) box.classList.remove('on');
+  }
+  // 通用确认弹窗（按钮自定）
+  function guardAsk(title, text, buttons) {
+    const box = $('guard');
+    $('guardTitle').textContent = title;
+    $('guardText').textContent = text;
+    const row = $('guardRow');
+    row.innerHTML = '';
+    (buttons || []).forEach((item) => {
+      const b = document.createElement('button');
+      b.textContent = item.label;
+      if (item.primary) b.className = 'primary';
+      b.onclick = () => { box.classList.remove('on'); if (item.onClick) item.onClick(); };
+      row.appendChild(b);
+    });
+    box.classList.add('on');
+  }
+
   let opBusy = false;
   async function pageOp(action, payload, label) {
     if (opBusy) return null;
     opBusy = true;
+    busyShow(label || '处理中…', '要开 PowerPoint，一般 10–30 秒');
     $('msg').textContent = (label || '处理中') + '…（要开 PowerPoint，一般 10–30 秒）';
     try {
       const res = await fetch('/api/page/' + action, {
@@ -522,6 +576,7 @@
       $('msg').textContent = '失败：' + error.message;
       return null;
     } finally {
+      busyHide();
       opBusy = false;
     }
   }
@@ -826,15 +881,20 @@
     renderFlow();
   }
 
-  $('save').onclick = async () => {
+  async function savePending() {
     const text = [], images = [];
     state.pendingText.forEach((value, k) => { const [page, shape] = k.split('::'); text.push({ page: Number(page), shape, text: value }); });
     state.pendingImage.forEach((value, k) => { const [page, shape] = k.split('::'); images.push({ page: Number(page), shape, data: value.data, name: value.name }); });
-    if (!text.length && !images.length) { $('msg').textContent = '没有未保存的改字/换图（其它操作点下去就已经写盘了）'; return; }
+    if (!text.length && !images.length) {
+      $('msg').textContent = '没有未保存的改字/换图（其它操作点下去就已经写盘了）';
+      return true;
+    }
+    busyShow('保存中…', '写回组合稿，只重渲动过的页');
     $('msg').textContent = '保存中…';
     const res = await fetch('/api/apply', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, images }) });
     const out = await res.json();
-    if (!out.ok) { $('msg').textContent = '失败：' + out.error; return; }
+    busyHide();
+    if (!out.ok) { $('msg').textContent = '失败：' + out.error; return false; }
     const c = out.checks || {};
     $('checks').innerHTML = `检查：残留 <b class="${c.residue && c.residue.high ? 'bad' : 'ok'}">${c.residue ? c.residue.high : '?'}</b> · 溢出 <b class="${c.fit && c.fit.fail ? 'bad' : 'ok'}">${c.fit ? c.fit.fail : '?'}</b>`;
     const dirty = out.rendered && out.rendered.length ? out.rendered : [];
@@ -842,19 +902,27 @@
     state.pendingText.clear(); state.pendingImage.clear();
     if (dirty.length) await waitDirty(dirty, 15000);
     await load();
-  };
+    return true;
+  }
+  $('save').onclick = () => savePending();
 
   $('undo').onclick = async () => {
     const pending = state.pendingText.size + state.pendingImage.size;
     if (pending) {                       // 还有没保存的：先放弃它们（不碰盘）
-      state.pendingText.clear();
-      state.pendingImage.clear();
-      $('msg').textContent = '已放弃 ' + pending + ' 处未保存的修改';
-      await load();
+      guardAsk('放弃未保存的改动？', '现在有 ' + pending + ' 处改字/换图还没写进组合稿。撤销会先把它们丢掉。', [
+        { label: '取消', onClick: () => {} },
+        { label: '放弃这 ' + pending + ' 处', primary: true, onClick: async () => {
+          state.pendingText.clear();
+          state.pendingImage.clear();
+          $('msg').textContent = '已放弃 ' + pending + ' 处未保存的修改';
+          await load();
+        } },
+      ]);
       return;
     }
     if (!(state.data && state.data.compose)) { $('msg').textContent = '单文件模式没有撤销'; return; }
     if (!window.confirm('撤销上一次写盘的操作？\n组合稿会恢复到那一步之前（换色、填文本、页操作都会回退）。')) return;
+    busyShow('撤销中…', '恢复上一次操作前的版本');
     $('msg').textContent = '正在撤销…';
     try {
       const out = await (await fetch('/api/undo', {
@@ -867,6 +935,8 @@
         + (out.remaining ? '（还能再撤 ' + out.remaining + ' 步）' : '（没有更早的快照了）');
     } catch (error) {
       $('msg').textContent = '撤销失败：' + error.message;
+    } finally {
+      busyHide();
     }
   };
   $('show').onclick = async () => {
@@ -1168,6 +1238,7 @@
         body: JSON.stringify(fillPayload(true)),
       })).json();
       fill.busy = false;
+      busyHide();
       if (!out || !out.ok) {
         fill.rows = null; fill.note = '预览失败：' + ((out && out.error) || '未知错误');
         renderFillPanel(); return;
@@ -1190,6 +1261,7 @@
   async function runFill() {
     if (fill.busy) return;
     fill.busy = true; fill.needConfirm = false; fill.note = '正在写入…';
+    busyShow('自动填文本…', '写入后只重渲动过的页');
     renderFillPanel();
     try {
       const out = await (await fetch('/api/fill', {
@@ -1289,6 +1361,7 @@
 
   async function runImageFill(pages) {
     if (!imgFiles.length) { if ($('imgMsg')) $('imgMsg').textContent = '先选图片'; return; }
+    busyShow('正在换图…', '换完后只重渲动过的页');
     if ($('imgMsg')) $('imgMsg').textContent = '正在换图…';
     try {
       const files = [];
@@ -1305,6 +1378,8 @@
       await load();
     } catch (error) {
       if ($('imgMsg')) $('imgMsg').textContent = '失败：' + error.message;
+    } finally {
+      busyHide();
     }
   }
 
@@ -1347,6 +1422,7 @@
     const scope = pages.length ? '选中的 ' + pages.length + ' 页' : '整册 ' + (state.data ? state.data.pages.length : '') + ' 页';
     // 换色要重出图：下拉先锁住、顶部写清在干什么，别让人以为没反应
     sel.disabled = true;
+    busyShow('整册换色：' + name, scope + '要重出图，可能要几十秒');
     if (note) note.textContent = '换色中：' + name + '（' + scope + '）';
     $('msg').textContent = '正在换色：' + name + '（' + scope + '）' +
       (pages.length ? '，只重出这几页' : '，整册重出图 10–60 秒，图多更久') + '；期间下拉先锁住';
@@ -1367,6 +1443,7 @@
     } catch (error) {
       $('msg').textContent = '换色失败：' + error.message + '（编辑器服务可能已重启，刷新页面重试）';
     } finally {
+      busyHide();
       sel.disabled = false;
       if (note) note.textContent = '';
     }
@@ -1387,10 +1464,25 @@
     await load();
   };
   $('submitCompose').onclick = async () => {
+    const pending = state.pendingText.size + state.pendingImage.size;
+    if (pending) {
+      guardAsk('还有 ' + pending + ' 处没保存', '你改的 ' + pending + ' 处文字/图片还只在浏览器里（没写进组合稿）。\n提交前建议先保存，否则会话拿到的是旧内容。', [
+        { label: '取消', onClick: () => {} },
+        { label: '放弃改动，直接提交', onClick: () => doSubmit(true) },
+        { label: '先保存再提交', primary: true, onClick: async () => { if (await savePending()) doSubmit(false); } },
+      ]);
+      return;
+    }
+    doSubmit(false);
+  };
+
+  async function doSubmit(skipSave) {
+    busyShow('提交组合稿…', '只是打标记，不跑会话');
     $('msg').textContent = '提交中…';
     const out = await (await fetch('/api/submit', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}),
     })).json();
+    busyHide();
     if (!out.ok) { $('msg').textContent = '提交失败：' + out.error; return; }
     $('msg').textContent = '已提交组合稿：' + out.compose.deck + '（回到工作台点「已提交，刷新」即可）';
   };

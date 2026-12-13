@@ -512,5 +512,13 @@ check(editorHtmlSrc.includes("'保存改字/换图 · ' + pending + ' 处'"), '�
 check(editorHtmlSrc.includes("'没有未保存的改动'") && editorHtmlSrc.includes('save.disabled ='),
   '没有暂存改动时按钮置灰、文案直说')
 
+// 等待弹窗 + 提交前拦截
+check(editorHtmlSrc.includes('id="busy"') && editorHtmlSrc.includes('function busyShow'),
+  '等待类操作用中心弹窗（背景压暗，挡住误点）')
+check(editorHtmlSrc.includes('function guardAsk') && editorHtmlSrc.includes("' 处没保存'"),
+  '提交前有未保存改动会弹确认（保存并提交 / 放弃并提交 / 取消）')
+check(editorHtmlSrc.includes('async function savePending') && editorHtmlSrc.includes("$('save').onclick = () => savePending()"),
+  '保存逻辑抽成 savePending()，可被"先保存再提交"复用')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
