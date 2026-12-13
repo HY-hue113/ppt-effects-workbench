@@ -562,6 +562,7 @@
           <button class="insBtn primary" id="imgAll">一键换图</button>
           <button class="insBtn" id="imgAssignToggle">按页分配</button>
         </div>
+        <div id="pageImgs" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"></div>
         <div id="imgPicked" style="font-size:13px;color:${imgFiles.length ? '#2a7' : '#889'}">${imgFiles.length ? '已选 ' + imgFiles.length + ' 张' : '还没选图片'}</div>
         <div id="imgPool" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
         <div id="assignBox" style="display:${assignOpen ? 'block' : 'none'};margin-top:12px;border-top:1px solid #eef2f7;padding-top:10px"></div>
@@ -576,6 +577,34 @@
     $('imgAssignToggle').onclick = () => { assignOpen = !assignOpen; renderImagePanel(); };
     renderPool();
     renderAssignBox();
+    renderPageImgs(current);
+  }
+
+  async function renderPageImgs(current) {
+    const box = $('pageImgs');
+    if (!box) return;
+    if (!current || !current.slots.length) { box.innerHTML = '<span style="font-size:12px;color:#99a">本页没有图片槽</span>'; return; }
+    try {
+      const out = await (await fetch('/api/page-images?page=' + current.page)).json();
+      if (!out.ok) { box.textContent = '读图失败'; return; }
+      box.innerHTML = '<div style="width:100%;font-size:12px;color:#889;margin-bottom:2px">本页的图（按填充顺序）</div>';
+      out.items.forEach((item, index) => {
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'position:relative';
+        const img = document.createElement('img');
+        img.src = item.data;
+        img.title = item.label + (item.offscreen ? '（画布外）' : '');
+        img.style.cssText = 'width:72px;height:40px;object-fit:cover;border-radius:4px;border:1px solid #dbe3ee;'
+          + (item.offscreen ? 'opacity:.55;border-style:dashed' : '');
+        const badge = document.createElement('span');
+        badge.textContent = '#' + (index + 1);
+        badge.style.cssText = 'position:absolute;left:2px;top:2px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:0 4px;border-radius:3px';
+        wrap.append(img, badge);
+        box.appendChild(wrap);
+      });
+    } catch (error) {
+      box.textContent = '读图失败：' + error.message;
+    }
   }
 
   function renderPool() {

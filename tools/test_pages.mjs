@@ -233,6 +233,7 @@ check(serverSrc.includes('def image_refs') && serverSrc.includes('def apply_imag
 check(serverSrc.includes('offscreen') && editorHtmlSrc.includes('在画布外'), '标注画布外的轮播图')
 check(serverSrc.includes('def apply_images') && serverSrc.includes('assign'), '支持按页指定图片顺序')
 check(editorHtmlSrc.includes('insTabs') && editorHtmlSrc.includes('renderImagePanel'), '换图在右侧面板（对象/换图页签）')
+check(serverSrc.includes("'/api/page-images'") && editorHtmlSrc.includes('renderPageImgs'), '面板里能看到本页的图（含画布外）')
 check(!editorHtmlSrc.includes('id="imgDrawer"'), '换图抽屉已移除')
 check(editorHtmlSrc.includes('按页分配') && editorHtmlSrc.includes('renderAssignBox'), '面板里有按页分配')
 check(serverSrc.includes('def image_refs') && serverSrc.includes("'/api/images'"), '换图接口：槽位统计 + 批量替换')

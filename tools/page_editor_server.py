@@ -218,6 +218,33 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == '/api/palettes':
             self.send_json({'ok': True, 'palettes': palettes_of(self.workspace)})
             return
+        if url.path == '/api/page-images':
+            query = parse_qs(url.query)
+            page = int(query.get('page', ['1'])[0])
+            items = []
+            try:
+                from io import BytesIO
+                from PIL import Image
+                import base64
+                from pptx import Presentation
+                prs = Presentation(str(self.deck))
+                row = next((item for item in image_refs(self.deck) if item['page'] == page), None)
+                slide = prs.slides[page - 1]
+                for ref in (row or {}).get('refs', []):
+                    raw = slide.part.rels[ref['rid']].target_part.blob
+                    image = Image.open(BytesIO(raw))
+                    image.thumbnail((160, 160))
+                    if image.mode not in ('RGB', 'RGBA'):
+                        image = image.convert('RGB')
+                    buffer = BytesIO()
+                    image.save(buffer, format='PNG')
+                    items.append({'label': ref['label'], 'offscreen': ref.get('offscreen', False),
+                                  'data': 'data:image/png;base64,' + base64.b64encode(buffer.getvalue()).decode()})
+            except Exception as error:  # noqa: BLE001
+                self.send_json({'ok': False, 'error': str(error)}, 500)
+                return
+            self.send_json({'ok': True, 'page': page, 'items': items})
+            return
         if url.path == '/api/images':
             pages = image_refs(self.deck)
             parts = (self.compose or {}).get('parts') or []
