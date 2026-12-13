@@ -65,6 +65,57 @@ def blank(deck):
     return {'ok': True, 'deck': str(deck), 'pages': 0}
 
 
+def _restore_backgrounds(deck, source, keep, start):
+    """InsertFromFile 会丢 p:bg（整页背景图片填充），插完按源页补回来。
+
+    keep：源页号（1-based）列表；start：插入后第一页的页号。
+    不补这一步，素材里"用图片当整页背景"的页会变成透明/白底（实测：开场-love字动 的 3/5/7/9/11 页）。
+    """
+    from copy import deepcopy
+    from io import BytesIO
+
+    from pptx import Presentation
+    from pptx.oxml.ns import qn
+
+    out = Presentation(str(deck))
+    src = Presentation(str(source))
+    src_slides = list(src.slides)
+    out_slides = list(out.slides)
+    restored = 0
+    for offset, src_no in enumerate(keep):
+        target_index = start - 1 + offset
+        if target_index >= len(out_slides) or not (1 <= src_no <= len(src_slides)):
+            continue
+        src_slide = src_slides[src_no - 1]
+        src_csld = src_slide._element.find(qn('p:cSld'))
+        src_bg = src_csld.find(qn('p:bg')) if src_csld is not None else None
+        if src_bg is None:
+            continue
+        target = out_slides[target_index]
+        bg = deepcopy(src_bg)
+        for blip in bg.iter(qn('a:blip')):
+            rid = blip.get(qn('r:embed'))
+            if not rid:
+                continue
+            try:
+                part = src_slide.part.related_part(rid)
+                _image_part, new_rid = target.part.get_or_add_image_part(BytesIO(part.blob))
+            except Exception:  # noqa: BLE001
+                continue
+            blip.set(qn('r:embed'), new_rid)
+        csld = target._element.find(qn('p:cSld'))
+        if csld is None:
+            continue
+        old = csld.find(qn('p:bg'))
+        if old is not None:
+            csld.remove(old)
+        csld.insert(0, bg)
+        restored += 1
+    if restored:
+        out.save(str(deck))
+    return restored
+
+
 def insert(deck, source, pages, index=None):
     """把 source 的指定页插到 deck 的 index 位置（缺省末尾）。"""
     deck, source = str(Path(deck).resolve()), str(Path(source).resolve())
@@ -84,7 +135,13 @@ def insert(deck, source, pages, index=None):
                % (total, keep_csv, target))
     script += _close()
     out = _ps(script)
-    return {'ok': True, 'pages': slide_count(deck), 'inserted': len(keep), 'index': target, 'raw': out[-120:]}
+    # COM 的 InsertFromFile 不搬 p:bg（整页背景图片填充）→ 按源页补回来
+    try:
+        bg = _restore_backgrounds(deck, source, keep, target)
+    except Exception:  # noqa: BLE001
+        bg = 0
+    return {'ok': True, 'pages': slide_count(deck), 'inserted': len(keep), 'index': target,
+            'backgrounds': bg, 'raw': out[-120:]}
 
 
 def delete(deck, page):
