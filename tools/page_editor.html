@@ -51,6 +51,7 @@
   <span id="pageNo">1 / 1</span>
   <button id="next" title="下一页">›</button>
   <span class="spacer"></span>
+  <span id="renderNote" style="font-size:12px;opacity:.75;margin-left:6px"></span>
   <span id="composeBar" style="display:none; gap:6px; align-items:center">
     <select id="paletteSel" title="整册换色" style="height:28px;border-radius:6px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:12px"></select>
     <button id="addMat">＋ 素材页</button>
@@ -126,13 +127,24 @@
   function startThumbPoll() {
     if (thumbPoll) clearInterval(thumbPoll);
     let rounds = 0;
-    thumbPoll = setInterval(() => {
+    thumbPoll = setInterval(async () => {
       rounds += 1;
       const imgs = [...document.querySelectorAll('#thumbs img')];
       imgs.forEach((img) => {
         if (img.naturalWidth <= 1) img.src = img.src.replace(/&r=\d+$/, '') + '&r=' + Date.now();
       });
-      if (rounds > 60 || imgs.every((img) => img.naturalWidth > 1)) clearInterval(thumbPoll);
+      try {
+        const res = await (await fetch('/api/render-status')).json();
+        if (res && res.ok && res.total) {
+          const hint = document.getElementById('renderNote');
+          if (hint) {
+            hint.textContent = res.done >= res.total
+              ? ''
+              : '预览渲染中 ' + res.done + ' / ' + res.total + ' 页（大稿子要等一会儿，可以先点页缩略图翻）';
+          }
+        }
+      } catch (_error) { /* 忽略 */ }
+      if (rounds > 240 || imgs.every((img) => img.naturalWidth > 1)) clearInterval(thumbPoll);
     }, 2500);
   }
 

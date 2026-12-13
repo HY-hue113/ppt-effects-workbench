@@ -188,6 +188,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == '/api/compose':
             self.send_json({'ok': True, 'compose': self.compose})
             return
+        if url.path == '/api/render-status':
+            done = len(list(Path(self.tmp).glob('p*.png')))
+            total = int(getattr(self, 'total_pages', 0) or 0)
+            self.send_json({'ok': True, 'done': done, 'total': total, 'busy': self.busy.is_set()})
+            return
         if url.path == '/api/palettes':
             self.send_json({'ok': True, 'palettes': palettes_of(self.workspace)})
             return
@@ -556,6 +561,7 @@ def main() -> int:
             print('组合稿创建失败：%s' % deck, file=sys.stderr)
             return 2
         Handler.deck = str(deck)
+        Handler.total_pages = int((state or {}).get('pageCount') or 0)
         Handler.tmp = tempfile.mkdtemp(prefix='page-editor-')
         server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
         port = server.server_address[1]
@@ -592,6 +598,11 @@ def main() -> int:
         pass
     Handler.deck = str(deck)
     Handler.tmp = tempfile.mkdtemp(prefix='page-editor-')
+    try:
+        from pptx import Presentation
+        Handler.total_pages = len(Presentation(str(deck)).slides)
+    except Exception:  # noqa: BLE001
+        Handler.total_pages = 0
 
     server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
     port = server.server_address[1]
