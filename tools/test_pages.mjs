@@ -341,7 +341,7 @@ check(serverSrc.includes('Handler.total_pages = int(result.get(') && serverSrc.i
 // 界面减肥：删掉冗余的「清空预览」、待保存处数写进保存按钮、检查文案说人话
 check(!editorHtmlSrc.includes('id="fillReset"') && !editorHtmlSrc.includes('清空预览'),
   '删掉「清空预览」（切页 / 切页签 / 写入后本来就会清）')
-check(editorHtmlSrc.includes("save.textContent = pending ? base + ' · ' + pending + ' 处' : base"),
+check(editorHtmlSrc.includes("'保存改字/换图 · ' + pending + ' 处'"),
   '待保存处数直接写在保存按钮上')
 check(editorHtmlSrc.includes("save.classList.toggle('pending'") && editorHtmlSrc.includes('#save.pending'),
   '有未保存改动时保存按钮描琥珀边')
@@ -506,6 +506,11 @@ check(serverSrc.includes('至少留一页'), '批量删页不允许把整册删�
 check(editorHtmlSrc.includes("id=\"pickDelete\"") && editorHtmlSrc.includes("删除选中的 ' + pages.length + ' 页"),
   '编辑器里「删除选中」按钮 + 二次确认')
 check(serverSrc.includes("'/api/page/delete-many': '批量删页'"), '撤销列表里显示「批量删页」')
+
+// 保存按钮的语义要一眼看懂
+check(editorHtmlSrc.includes("'保存改字/换图 · ' + pending + ' 处'"), '保存按钮只承诺"改字/换图"，并带处数')
+check(editorHtmlSrc.includes("'没有未保存的改动'") && editorHtmlSrc.includes('save.disabled ='),
+  '没有暂存改动时按钮置灰、文案直说')
 
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

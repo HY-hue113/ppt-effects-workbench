@@ -807,9 +807,16 @@
     // 改字/换图是"暂存"的（填文本和页操作是立即生效），按钮上直接写清有几处没存
     const save = $('save');
     if (save) {
-      const base = state.data && state.data.compose ? '保存修改（写回组合稿）' : '保存为新文件';
-      save.textContent = pending ? base + ' · ' + pending + ' 处' : base;
+      const compose = state.data && state.data.compose;
+      // 只有「改字 / 换图」是暂存的，其它操作（拖框/换色/填文本/一键换图/页操作）点了就已经写盘
+      save.textContent = pending
+        ? '保存改字/换图 · ' + pending + ' 处'
+        : (compose ? '没有未保存的改动' : '保存为新文件');
       save.classList.toggle('pending', pending > 0);
+      save.disabled = !!compose && pending === 0;
+      save.title = compose
+        ? '把暂存的改字/换图写进组合稿（其它操作已经是即时写盘）'
+        : '另存为新文件';
     }
     const bar = $('pendingBar');
     if (bar) {
@@ -823,7 +830,7 @@
     const text = [], images = [];
     state.pendingText.forEach((value, k) => { const [page, shape] = k.split('::'); text.push({ page: Number(page), shape, text: value }); });
     state.pendingImage.forEach((value, k) => { const [page, shape] = k.split('::'); images.push({ page: Number(page), shape, data: value.data, name: value.name }); });
-    if (!text.length && !images.length) { $('msg').textContent = '没有修改'; return; }
+    if (!text.length && !images.length) { $('msg').textContent = '没有未保存的改字/换图（其它操作点下去就已经写盘了）'; return; }
     $('msg').textContent = '保存中…';
     const res = await fetch('/api/apply', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, images }) });
     const out = await res.json();
