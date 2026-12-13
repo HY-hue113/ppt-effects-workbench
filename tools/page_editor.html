@@ -138,6 +138,8 @@
   <button id="undo" title="有未保存的改字/换图时＝放弃它们；没有时＝撤销上一次写盘的操作（页操作 / 填文本 / 换图 / 换色）">撤销</button>
   <button id="show" title="在 PowerPoint 里放映本页（会抢焦点，快捷键 Shift+F5）">▶</button>
 </header>
+<div id="traitBar" style="display:none; align-items:center; gap:8px; padding:6px 14px; background:#fff7e8;
+     border-bottom:1px solid #f0d9a8; font-size:12px; color:#7a4b00; flex-wrap:wrap"></div>
 <div id="flowBar" style="display:none; align-items:center; gap:6px; padding:6px 14px; background:#f2f6fc;
      border-bottom:1px solid #dbe3ee; font-size:12px; color:#334; flex-wrap:wrap"></div>
 <div id="busy"><div class="card"><div class="spin"></div>
@@ -279,6 +281,7 @@
     showPage(state.page);
     paintPicks();
     renderFlow();
+    renderTraits();
     startThumbPoll();
   }
 
@@ -553,9 +556,52 @@
     box.classList.add('on');
   }
 
+  function renderTraits() {
+    const bar = $('traitBar')
+    if (!bar) return
+    const traits = deckTraits()
+    if (!traits.morph && !traits.nav) { bar.style.display = 'none'; return }
+    const bits = []
+    if (traits.morph) bits.push('<b>' + traits.morph + ' 页用了平滑转场（morph）</b>：改字／换图／调框位置安全，<b>删页或调页序会让动效断掉</b>')
+    if (traits.nav) bits.push('<b>' + traits.nav + ' 页带导航／章节文字</b>：调页序会让导航高亮和章节错位')
+    bar.innerHTML = '<span style="flex:1">' + bits.join('　·　') + '</span>' +
+      '<span style="color:#889;font-size:11.5px">改效果/改结构请回工作台重新发起会话</span>'
+    bar.style.display = 'flex'
+  }
+
+  // 这册是什么"体质"：morph 转场册 / 带导航的学术册 —— 决定删页、调页序要不要拦一下
+  function deckTraits() {
+    const flags = (state.data && state.data.flags) || null;
+    if (!flags) return { morph: 0, nav: 0 };
+    return { morph: Number(flags.morph || 0), nav: Number(flags.nav || 0) };
+  }
+
+  function riskyOpText(action, payload) {
+    const traits = deckTraits();
+    const bits = [];
+    if (action === 'move') {
+      if (traits.morph) bits.push('这册有 ' + traits.morph + ' 页用了平滑转场（morph），调页序会让前后页配不上，动效会断');
+      if (traits.nav) bits.push('这册有导航/章节形状，调页序会让导航高亮和实际章节错位');
+    } else if (action === 'delete' || action === 'delete-many') {
+      if (traits.morph) bits.push('这册有 ' + traits.morph + ' 页用了平滑转场（morph），删页会让相邻页配不上，动效会断');
+      if (traits.nav) bits.push('这册有导航/章节形状，删页会让导航与章节对不上');
+    }
+    return bits.join('；');
+  }
+
   let opBusy = false;
   async function pageOp(action, payload, label) {
     if (opBusy) return null;
+    const risk = riskyOpText(action, payload);
+    if (risk) {
+      const go = await new Promise((resolve) => {
+        guardAsk('这一步会动到动效/结构', risk + '。\n改字、换图、微调框位置是安全的；要继续吗？', [
+          { label: '取消', onClick: () => resolve(false) },
+          { label: '我确认，继续', primary: true, onClick: () => resolve(true) },
+        ])
+      })
+      if (!go) return null
+    }
     opBusy = true;
     busyShow(label || '处理中…', '要开 PowerPoint，一般 10–30 秒');
     $('msg').textContent = (label || '处理中') + '…（要开 PowerPoint，一般 10–30 秒）';

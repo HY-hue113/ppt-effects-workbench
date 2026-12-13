@@ -685,6 +685,16 @@ class Handler(BaseHTTPRequestHandler):
             return
         if url.path == '/api/data':
             data = scan(self.deck)
+            try:
+                flags = page_flags(self.deck)
+                if flags:
+                    data['flags'] = {
+                        'morph': sum(1 for f in flags.values() if f['morph']),
+                        'nav': sum(1 for f in flags.values() if f['nav']),
+                        'pages': flags,
+                    }
+            except Exception:  # noqa: BLE001
+                pass
             if self.compose is not None:
                 data['compose'] = {
                     'runId': self.compose.get('runId'),
@@ -1547,6 +1557,40 @@ def material_health(deck, material, first_page, pages, folder=None):
     except Exception:  # noqa: BLE001
         report['flattened'] = False
     return report
+
+
+def page_flags(deck):
+    """每页两个标志：morph（平滑转场）、nav（导航/章节形状）。
+
+    动效册靠 morph 按"相邻页同名对象"配对，删页/调页序会毁掉；
+    学术册的导航高亮按页序算，调页序会错位。编辑器据此提示 + 拦截。
+    """
+    flags = {}
+    try:
+        from pptx import Presentation
+        prs = Presentation(str(deck))
+        for index, slide in enumerate(prs.slides, 1):
+            try:
+                xml = slide._element.xml
+            except Exception:  # noqa: BLE001
+                xml = ''
+            morph = 'morph' in xml
+            nav = False
+            for shape in slide.shapes:
+                name = str(getattr(shape, 'name', '') or '')
+                if '导航' in name:
+                    nav = True
+                    break
+                # 学术册的目录/章节页：形状名认不出时退而看文字（目录、第X章、附录）
+                if not nav and getattr(shape, 'has_text_frame', False):
+                    text_now = str(shape.text_frame.text or '').strip()
+                    if text_now and (text_now == '目录' or re.match(r'^第[一二三四五六七八九十0-9]{1,3}章', text_now)
+                                     or text_now == '附录' or text_now == '参考文献'):
+                        nav = True
+            flags[index] = {'morph': morph, 'nav': nav}
+    except Exception:  # noqa: BLE001
+        return {}
+    return flags
 
 
 def slide_part_bytes(deck, pages):

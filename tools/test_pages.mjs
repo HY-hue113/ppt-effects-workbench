@@ -534,5 +534,13 @@ check(clientSrc.includes('不要重排页序、不要改文案、不要换图'),
 check(clientSrc.includes('是否以完全权限') || clientSrc.includes('完全权限'),
   '发起会话前会问是否给完全权限')
 
+// 动效/学术成品在编辑器里的保护
+check(serverSrc.includes('def page_flags') && serverSrc.includes("'morph': morph"), '服务端按页检测 morph 转场')
+check(serverSrc.includes("data['flags']") && serverSrc.includes("'pages': flags"), '/api/data 下发每页的 morph/nav 标志')
+check(editorHtmlSrc.includes('function riskyOpText') && editorHtmlSrc.includes('这册有 ') ,
+  '删页/调页序前按体质弹确认')
+check(editorHtmlSrc.includes('id="traitBar"') && editorHtmlSrc.includes('改效果/改结构请回工作台重新发起会话'),
+  '编辑器顶部提示这册的体质与安全边界')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
