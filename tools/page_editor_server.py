@@ -35,6 +35,7 @@ if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')
 
 HERE = Path(__file__).resolve().parent
+EMU_PER_PT = 12700  # 1pt = 12700 EMU
 HTML = (HERE / 'page_editor.html').read_text(encoding='utf-8')
 _PLACEHOLDER = None
 
@@ -61,6 +62,7 @@ class Handler(BaseHTTPRequestHandler):
     rendering = set()                # 正在后台渲染的页（'p03' 这种 key）
     busy = threading.Event()         # 有页操作在跑：后台预渲染暂停
     prefetch_active = False          # 是否已有一轮后台预渲染在跑
+    stale_pages = set()              # 这些页的 PDF 已过期，必须单页重渲
     compose = None       # 组合模式状态（dict）或 None
     materials = None     # 素材索引（list）或 None
     workspace = None     # 工作区根（组合模式用）
@@ -121,7 +123,10 @@ class Handler(BaseHTTPRequestHandler):
         with self.render_lock:
             if out.exists():
                 return True
-            pdf = ensure_pdf(self.deck, self.tmp)          # 已带锁？ensure_pdf 里会再拿锁 → 这里传 None
+            stale = page in (self.stale_pages or set())
+            pdf = None if stale else ensure_pdf(self.deck, self.tmp)
+            if stale:
+                self.stale_pages.discard(page)
             if pdf is not None:
                 try:
                     out.write_bytes(pdf_png(pdf, page, 1280))
@@ -290,7 +295,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         if path not in ('/api/apply', '/api/page/insert', '/api/page/delete', '/api/page/move',
-                        '/api/page/duplicate', '/api/submit', '/api/palette', '/api/images'):
+                        '/api/page/duplicate', '/api/submit', '/api/palette', '/api/images', '/api/box'):
             self.send_json({'ok': False, 'error': 'not found'}, 404)
             return
         length = int(self.headers.get('content-length', '0'))
@@ -342,6 +347,46 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/page/duplicate':
                     result = deck_duplicate(self.deck, int(payload.get('page')),
                                             payload.get('index'))
+                elif path == '/api/box':
+                    page = int(payload.get('page'))
+                    shape_name = str(payload.get('shape') or '')
+                    try:
+                        x = float(payload.get('x')); y = float(payload.get('y'))
+                        w = float(payload.get('w')); h = float(payload.get('h'))
+                    except (TypeError, ValueError):
+                        raise ValueError('box 参数不全')
+                    from pptx import Presentation
+                    from pptx.util import Emu
+                    from safe_export import save_pptx_inplace
+                    prs = Presentation(str(self.deck))
+                    if not 1 <= page <= len(prs.slides):
+                        raise ValueError('页号越界')
+                    slide = prs.slides[page - 1]
+                    target = next((shape for shape in slide.shapes if shape.name == shape_name), None)
+                    if target is None:
+                        raise ValueError('这一页没有「%s」：组合里的对象暂不支持拖拽' % shape_name)
+                    pw = prs.slide_width / EMU_PER_PT
+                    ph = prs.slide_height / EMU_PER_PT
+                    w = min(max(6.0, w), pw)
+                    h = min(max(6.0, h), ph)
+                    x = min(max(0.0, x), max(0.0, pw - w))
+                    y = min(max(0.0, y), max(0.0, ph - h))
+                    target.left = Emu(int(round(x * EMU_PER_PT)))
+                    target.top = Emu(int(round(y * EMU_PER_PT)))
+                    target.width = Emu(int(round(w * EMU_PER_PT)))
+                    target.height = Emu(int(round(h * EMU_PER_PT)))
+                    save_pptx_inplace(prs, str(self.deck), notes='page_editor.box')
+                    self.stale_pages.add(page)
+                    for pattern in ('p%02d.png' % page, 't%02d.png' % page):
+                        try:
+                            (Path(self.tmp) / pattern).unlink()
+                        except Exception:  # noqa: BLE001
+                            pass
+                    self.kick_render(page)          # 后台单页重渲（约 4 秒），不挡保存
+                    self.save_compose()
+                    self.send_json({'ok': True, 'page': page, 'shape': shape_name,
+                                    'x': x, 'y': y, 'w': w, 'h': h})
+                    return
                 elif path == '/api/images':
                     files = payload.get('files') or []
                     if not files:
@@ -636,6 +681,8 @@ def prefetch_previews(handler_cls, deck, pages, chunk=8):
         handler_cls.prefetch_active = False
         return
     for page in range(1, total + 1):
+        if page in (handler_cls.stale_pages or set()):
+            continue
         target = tmp / ('p%02d.png' % page)
         if target.exists():
             continue

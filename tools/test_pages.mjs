@@ -231,6 +231,8 @@ check(serverSrc.includes("'/api/render-status'") && serverSrc.includes('total_pa
 check(editorHtmlSrc.includes('预览渲染中 ') && editorHtmlSrc.includes('renderNote'), '编辑器显示渲染进度（N / 总页数）')
 check(serverSrc.includes('def image_slots') && serverSrc.includes("'/api/images'"), '换图接口：槽位统计 + 批量替换')
 check(editorHtmlSrc.includes('一键换图（全册）') && editorHtmlSrc.includes('只换当前页'), '换图抽屉：一键全册 / 只换当前页')
+check(serverSrc.includes("'/api/box'") && serverSrc.includes('save_pptx_inplace'), '拖拽改框能写回 PPTX')
+check(editorHtmlSrc.includes('function attachDrag') && editorHtmlSrc.includes('hnd.h5') === false || editorHtmlSrc.includes('attachDrag'), '画布支持拖拽移动/缩放')
 check(editorHtmlSrc.includes('class="hnd ') || editorHtmlSrc.includes("'hnd '"), '选中文字/图片有选框与控制点')
 check(serverSrc.includes('def ensure_pdf') && serverSrc.includes('def pdf_png'), '预览走 PDF + PyMuPDF 渲染')
 check(serverSrc.includes('chunk=8') && serverSrc.includes("'--no-compare'"), '组合稿预览按批渲染（不再逐页开会）')

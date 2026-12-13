@@ -306,7 +306,80 @@
       el.title = (shape.kind === 'text' ? '文字' : '图片') + '：' + shape.shape;
       el.dataset.label = (shape.kind === 'text' ? '文字' : '图片') + ' · ' + shape.shape;
       el.onclick = (event) => { event.stopPropagation(); select(shape); };
+      el.style.touchAction = 'none';
+      attachDrag(el, shape);
       stage.appendChild(el);
+    });
+  }
+
+  function attachDrag(el, shape) {
+    let mode = null;
+    let startX = 0; let startY = 0; let box0 = null; let moved = false;
+    const apply = (box) => {
+      const { wPt, hPt } = state.data.size;
+      el.style.left = (box.x / wPt * 100) + '%';
+      el.style.top = (box.y / hPt * 100) + '%';
+      el.style.width = (box.w / wPt * 100) + '%';
+      el.style.height = (box.h / hPt * 100) + '%';
+      el.dataset.box = JSON.stringify(box);
+    };
+    el.addEventListener('pointerdown', (event) => {
+      mode = event.target.classList.contains('hnd') ? event.target.classList[1] : 'move';
+      moved = false;
+      startX = event.clientX; startY = event.clientY;
+      const [x, y, w, h] = shape.boxPt;
+      box0 = { x, y, w, h };
+      el.dataset.box = JSON.stringify(box0);
+      if (el.setPointerCapture) el.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    el.addEventListener('pointermove', (event) => {
+      if (!mode || !box0) return;
+      const rect = $('stage').getBoundingClientRect();
+      if (rect.width < 20 || rect.height < 20) return;
+      const { wPt, hPt } = state.data.size;
+      const dx = (event.clientX - startX) / rect.width * wPt;
+      const dy = (event.clientY - startY) / rect.height * hPt;
+      if (Math.abs(dx) + Math.abs(dy) > 1) moved = true;
+      let { x, y, w, h } = box0;
+      if (mode === 'move') {
+        x += dx; y += dy;
+      } else {
+        if (mode === 'h1' || mode === 'h7' || mode === 'h8') { x += dx; w -= dx; }
+        if (mode === 'h3' || mode === 'h4' || mode === 'h5') { w += dx; }
+        if (mode === 'h1' || mode === 'h2' || mode === 'h3') { y += dy; h -= dy; }
+        if (mode === 'h5' || mode === 'h6' || mode === 'h7') { h += dy; }
+        if (w < 6) { x += w - 6; w = 6; }
+        if (h < 6) { y += h - 6; h = 6; }
+      }
+      // 夹在页面范围内，避免拖出界后坐标失控
+      w = Math.min(Math.max(6, w), wPt);
+      h = Math.min(Math.max(6, h), hPt);
+      x = Math.min(Math.max(0, x), Math.max(0, wPt - w));
+      y = Math.min(Math.max(0, y), Math.max(0, hPt - h));
+      apply({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10,
+              w: Math.round(w * 10) / 10, h: Math.round(h * 10) / 10 });
+    });
+    el.addEventListener('pointerup', async () => {
+      const current = mode;
+      mode = null;
+      if (!current || !moved) return;
+      const box = JSON.parse(el.dataset.box || 'null');
+      if (!box) return;
+      $('msg').textContent = '正在保存位置…';
+      try {
+        const out = await (await fetch('/api/box', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ page: state.page, shape: shape.shape,
+                                 x: box.x, y: box.y, w: box.w, h: box.h }),
+        })).json();
+        if (!out.ok) { $('msg').textContent = '保存失败：' + out.error; return; }
+        $('msg').textContent = '位置已保存';
+        await load();
+      } catch (error) {
+        $('msg').textContent = '保存失败：' + error.message;
+      }
     });
   }
 
