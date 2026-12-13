@@ -413,7 +413,7 @@ class Handler(BaseHTTPRequestHandler):
                             (Path(self.tmp) / pattern).unlink()
                         except Exception:  # noqa: BLE001
                             pass
-                    self.kick_render(page)          # 后台单页重渲（约 4 秒），不挡保存
+                    threading.Thread(target=self.ensure_render, args=(page,), daemon=True).start()  # 后台单页重渲，不挡保存
                     mark('kick')
                     self.save_compose()
                     mark('json')
