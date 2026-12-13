@@ -6,9 +6,10 @@
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 13px/1.5 "Microsoft YaHei", system-ui, sans-serif; color: #1b2430; background: #eef2f7; height: 100vh; display: flex; flex-direction: column; }
-  header { display: flex; align-items: center; gap: 10px; padding: 9px 14px; background: #153a69; color: #fff; flex: 0 0 auto; }
+  header { display: flex; align-items: center; gap: 10px; padding: 9px 14px; background: #153a69; color: #fff; flex: 0 0 auto; flex-wrap: wrap; row-gap: 6px; }
   header b { font-size: 15px; white-space: nowrap; flex: 0 0 auto; }
   header .file { flex: 1 1 auto; min-width: 0; opacity: .78; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34vw; }
+  @media (max-width: 1440px) { header .file { display: none; } }   /* 窄窗先砍路径，保住按钮一行 */
   header .spacer { flex: 1; }
   button { font: inherit; cursor: pointer; border: 1px solid #cfd8e6; background: #fff; color: #1b2430; border-radius: 7px; padding: 6px 11px; }
   button.primary { background: #1d5fa7; border-color: #1d5fa7; color: #fff; font-weight: 600; }
@@ -347,13 +348,15 @@
   async function loadPalettes(current) {
     const sel = document.getElementById('paletteSel');
     if (!sel) return;
-    if (!sel.options.length) {
-      // 第一项是占位：没换过色时别让下拉显示成「学术蓝」，看着像已经改了
+    // 占位项永远放第一项：没换过色时下拉显示「配色：未改」，不能显示成某个具体配色
+    if (!sel.querySelector('option[value=""]')) {
       const blank = document.createElement('option');
       blank.value = '';
       blank.textContent = '配色：未改';
       blank.style.color = '#1b2430';
-      sel.appendChild(blank);
+      sel.insertBefore(blank, sel.firstChild);
+    }
+    if (sel.options.length <= 1) {
       const res = await (await fetch('/api/palettes')).json();
       (res.palettes || []).forEach((item) => {
         const option = document.createElement('option');
@@ -364,6 +367,7 @@
       });
     }
     sel.value = current || '';
+    if (sel.value !== (current || '')) sel.selectedIndex = 0;   // 对不上就退回「未改」
   }
 
   async function loadMaterials() {

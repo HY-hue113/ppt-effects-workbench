@@ -381,5 +381,11 @@ check(serverSrc.includes("'no-store, must-revalidate'"), '编辑器 HTML 不缓�
 check(editorHtmlSrc.includes('dataset.retried') && editorHtmlSrc.includes("retried = ''"),
   '缩略图/大图加载失败会自愈重试一次')
 
+// 窄窗布局 / 配色占位
+check(editorHtmlSrc.includes('flex-wrap: wrap') && editorHtmlSrc.includes('max-width: 1440px'),
+  '窄窗头部换行 + 隐藏路径（右侧面板不会被挤出屏幕）')
+check(editorHtmlSrc.includes("sel.insertBefore(blank, sel.firstChild)") && editorHtmlSrc.includes("sel.selectedIndex = 0"),
+  '配色占位项永远在第一位，对不上就退回「未改」')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
