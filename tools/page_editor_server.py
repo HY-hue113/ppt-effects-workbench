@@ -87,6 +87,10 @@ class Handler(BaseHTTPRequestHandler):
                     path.unlink()
                 except Exception:  # noqa: BLE001
                     pass
+        try:  # 内容变了：PDF 也过期，下次重新导出
+            (Path(self.tmp) / 'deck.pdf.stamp').unlink()
+        except Exception:  # noqa: BLE001
+            pass
         if self.prefetch_active:
             return
         self.prefetch_active = True
@@ -117,9 +121,16 @@ class Handler(BaseHTTPRequestHandler):
         with self.render_lock:
             if out.exists():
                 return True
+            pdf = ensure_pdf(self.deck, self.tmp)          # 已带锁？ensure_pdf 里会再拿锁 → 这里传 None
+            if pdf is not None:
+                try:
+                    out.write_bytes(pdf_png(pdf, page, 1280))
+                    return True
+                except Exception:  # noqa: BLE001
+                    pass
             try:
                 proc = subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(self.deck),
-                                       str(self.tmp), str(page), '--force'],
+                                       str(self.tmp), str(page), '--force', '--no-compare'],
                                       capture_output=True, timeout=240)
             except Exception:  # noqa: BLE001
                 return out.exists()
@@ -196,6 +207,12 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == '/api/palettes':
             self.send_json({'ok': True, 'palettes': palettes_of(self.workspace)})
             return
+        if url.path == '/api/images':
+            pages = image_slots(self.deck)
+            parts = (self.compose or {}).get('parts') or []
+            total = sum(len(item['slots']) for item in pages)
+            self.send_json({'ok': True, 'pages': pages, 'parts': parts, 'total': total})
+            return
         if url.path == '/api/materials':
             self.send_json({'ok': True, 'materials': self.materials or []})
             return
@@ -245,8 +262,8 @@ class Handler(BaseHTTPRequestHandler):
                     try:
                         from PIL import Image
                         image = Image.open(out)
-                        ratio = 320 / image.width
-                        image = image.resize((320, max(1, int(image.height * ratio))), Image.LANCZOS)
+                        ratio = 480 / image.width
+                        image = image.resize((480, max(1, int(image.height * ratio))), Image.LANCZOS)
                         image.save(small, optimize=True)
                     except Exception:  # noqa: BLE001
                         small = out
@@ -267,7 +284,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         if path not in ('/api/apply', '/api/page/insert', '/api/page/delete', '/api/page/move',
-                        '/api/page/duplicate', '/api/submit', '/api/palette'):
+                        '/api/page/duplicate', '/api/submit', '/api/palette', '/api/images'):
             self.send_json({'ok': False, 'error': 'not found'}, 404)
             return
         length = int(self.headers.get('content-length', '0'))
@@ -306,6 +323,12 @@ class Handler(BaseHTTPRequestHandler):
                     index = payload.get('index')
                     result = deck_insert(self.deck, source, pages,
                                          int(index) if index not in (None, '') else None)
+                    inserted = int(result.get('inserted') or 0)
+                    first = int(result.get('index') or (int(index or 0) + 1) or 1)
+                    if inserted:
+                        parts = self.compose.setdefault('parts', [])
+                        parts.append({'name': material, 'from': first, 'to': first + inserted - 1})
+                        self.compose['parts'] = parts
                 elif path == '/api/page/delete':
                     result = deck_delete(self.deck, int(payload.get('page')))
                 elif path == '/api/page/move':
@@ -313,6 +336,32 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/page/duplicate':
                     result = deck_duplicate(self.deck, int(payload.get('page')),
                                             payload.get('index'))
+                elif path == '/api/images':
+                    files = payload.get('files') or []
+                    if not files:
+                        raise ValueError('先选图片（可以多选）')
+                    only = payload.get('pages') or None
+                    only = [int(x) for x in only] if only else None
+                    slots = image_slots(self.deck)
+                    targets = []
+                    for item in slots:
+                        if only and item['page'] not in only:
+                            continue
+                        for name in item['slots']:
+                            targets.append((item['page'], name))
+                    if not targets:
+                        raise ValueError('选中的页里没有图片槽')
+                    ops = []
+                    for idx, (page, shape) in enumerate(targets):
+                        data = files[idx % len(files)]
+                        ops.append({'page': page, 'shape': shape, 'data': data, 'name': 'fill.png'})
+                    applied = apply(str(self.deck), {'text': [], 'images': ops}, str(self.deck), in_place=True)
+                    self.invalidate_previews()
+                    self.save_compose()
+                    self.send_json({'ok': True, 'replaced': applied.get('changed', len(ops)),
+                                    'slots': len(targets), 'images': len(files),
+                                    'pages': sorted({page for page, _ in targets})})
+                    return
                 elif path == '/api/palette':
                     name = str(payload.get('name') or '')
                     if not name:
@@ -426,6 +475,73 @@ def load_materials(workspace):
     return items
 
 
+def _pdf_stamp(deck):
+    st = Path(deck).stat()
+    return '%d-%d' % (st.st_mtime_ns, st.st_size)
+
+
+def pdf_file(tmp):
+    return Path(tmp) / 'deck.pdf'
+
+
+def ensure_pdf(deck, tmp, lock=None, timeout=420):
+    """PowerPoint 导一次 PDF（带 mtime+size 戳）；失败返回 None，调用方回退逐页 COM。"""
+    pdf = pdf_file(tmp)
+    mark = Path(tmp) / 'deck.pdf.stamp'
+    stamp = _pdf_stamp(deck)
+    if pdf.exists() and mark.exists() and mark.read_text(encoding='ascii', errors='ignore').strip() == stamp:
+        return pdf
+    script = ("$ErrorActionPreference='Stop';"
+              "$a=New-Object -ComObject PowerPoint.Application;"
+              "try{$p=$a.Presentations.Open('%s',-1,0,0);$p.SaveAs('%s',32);$p.Close()}"
+              "finally{$a.Quit()}" % (str(deck).replace("'", "''"), str(pdf).replace("'", "''")))
+    try:
+        if lock is not None:
+            with lock:
+                proc = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', script],
+                                      capture_output=True, timeout=timeout)
+        else:
+            proc = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', script],
+                                  capture_output=True, timeout=timeout)
+    except Exception:  # noqa: BLE001
+        return pdf if pdf.exists() else None
+    if proc.returncode != 0 or not pdf.exists() or pdf.stat().st_size == 0:
+        return None
+    try:
+        mark.write_text(stamp, encoding='ascii')
+    except Exception:  # noqa: BLE001
+        pass
+    return pdf
+
+
+def pdf_png(pdf, page, width):
+    """从 PDF 渲染一页 PNG 字节（PyMuPDF，1280 宽约 0.12 秒）。"""
+    try:
+        import pymupdf as fitz
+    except Exception:  # noqa: BLE001
+        import fitz  # 老版本
+    doc = fitz.open(str(pdf))
+    try:
+        page_obj = doc[page - 1]
+        zoom = max(0.05, width / float(page_obj.rect.width))
+        pix = page_obj.get_pixmap(matrix=fitz.Matrix(zoom, zoom))
+        return pix.tobytes('png')
+    finally:
+        doc.close()
+
+
+def image_slots(deck):
+    """每页图片槽（图片形状按阅读顺序），用于换图提示与批量替换。"""
+    from pptx import Presentation
+    prs = Presentation(str(deck))
+    pages = []
+    for index, slide in enumerate(prs.slides, 1):
+        pics = [shape for shape in slide.shapes if shape.shape_type == 13]
+        pics.sort(key=lambda shape: (int(shape.top or 0), int(shape.left or 0)))
+        pages.append({'page': index, 'slots': [shape.name for shape in pics]})
+    return pages
+
+
 def compose_setup(workspace, run_id, source, mode_name, effect=''):
     """准备组合稿目录与空白/副本工作稿。"""
     compose_dir = Path(workspace) / 'free' / 'compose' / run_id
@@ -488,42 +604,41 @@ def compose_setup(workspace, run_id, source, mode_name, effect=''):
 
 
 def prefetch_previews(handler_cls, deck, pages, chunk=8):
-    """后台批量渲染预览：一次 PowerPoint 会话导一批页（每页单开一次会慢十倍）。"""
+    """后台出图：先导一次 PDF，再逐页渲染（每页 ~0.12 秒；PDF 失败就回退逐页 COM）。"""
     total = pages or 0
-    # 先单独渲第 1 页：点开编辑器 4–5 秒就能看到封面，不用等第一批
-    first = Path(handler_cls.tmp) / 'p01.png'
-    if total and not first.exists():
-        while handler_cls.busy.is_set():
-            time.sleep(0.4)
-        with handler_cls.render_lock:
-            if not first.exists():
-                try:
-                    subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(deck),
-                                    str(handler_cls.tmp), '1', '--force', '--no-compare'],
-                                   capture_output=True, timeout=300)
-                except Exception:  # noqa: BLE001
-                    pass
-    page = 1
-    while page <= total:
-        end = min(total, page + chunk - 1)
-        missing = [n for n in range(page, end + 1)
-                   if not (Path(handler_cls.tmp) / ('p%02d.png' % n)).exists()]
-        if not missing:
+    tmp = Path(handler_cls.tmp)
+    while handler_cls.busy.is_set():
+        time.sleep(0.4)
+    pdf = ensure_pdf(deck, tmp, handler_cls.render_lock)
+    if pdf is None:
+        page = 1
+        while page <= total:
+            end = min(total, page + chunk - 1)
+            missing = [n for n in range(page, end + 1) if not (tmp / ('p%02d.png' % n)).exists()]
+            if missing:
+                while handler_cls.busy.is_set():
+                    time.sleep(0.4)
+                with handler_cls.render_lock:
+                    span = '%d-%d' % (missing[0], missing[-1]) if len(missing) > 1 else str(missing[0])
+                    try:
+                        subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(deck),
+                                        str(tmp), span, '--force', '--no-compare'],
+                                       capture_output=True, timeout=900)
+                    except Exception:  # noqa: BLE001
+                        pass
             page = end + 1
+        handler_cls.prefetch_active = False
+        return
+    for page in range(1, total + 1):
+        target = tmp / ('p%02d.png' % page)
+        if target.exists():
             continue
         while handler_cls.busy.is_set():
             time.sleep(0.4)
-        with handler_cls.render_lock:
-            missing = [n for n in missing if not (Path(handler_cls.tmp) / ('p%02d.png' % n)).exists()]
-            if missing:
-                span = '%d-%d' % (missing[0], missing[-1]) if len(missing) > 1 else str(missing[0])
-                try:
-                    subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(deck),
-                                    str(handler_cls.tmp), span, '--force', '--no-compare'],
-                                   capture_output=True, timeout=900)
-                except Exception:  # noqa: BLE001
-                    pass
-        page = end + 1
+        try:
+            target.write_bytes(pdf_png(pdf, page, 1280))
+        except Exception:  # noqa: BLE001
+            pass
     handler_cls.prefetch_active = False
 
 

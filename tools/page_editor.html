@@ -27,7 +27,22 @@
   #stage img { width: 100%; display: block; border-radius: 6px; border: 1px solid #dbe3ee; }
   .hot { position: absolute; border: 1px dashed rgba(29,95,167,.22); border-radius: 3px; cursor: pointer; }
   .hot:hover { border-color: rgba(29,95,167,.55); background: rgba(29,95,167,.06); }
-  .hide-hot .hot { border-color: transparent !important; }\n  .hot.on { border: 2px solid #1d5fa7; background: rgba(29,95,167,.10); box-shadow: 0 0 0 2px rgba(29,95,167,.15); }
+  .hide-hot .hot { border-color: transparent !important; }
+  .hide-hot .hot.on { border-color: #1d5fa7 !important; }
+  .hot.on { border: 2px solid #1d5fa7; background: rgba(29,95,167,.06); }
+  .hot.on::after { content: attr(data-label); position: absolute; left: -2px; top: -21px;
+    font-size: 11px; line-height: 17px; padding: 0 6px; background: #1d5fa7; color: #fff;
+    border-radius: 3px; white-space: nowrap; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; }
+  .hot .hnd { position: absolute; width: 7px; height: 7px; background: #fff;
+    border: 1.5px solid #1d5fa7; border-radius: 1px; box-sizing: border-box; }
+  .hot .hnd.h1 { left: -4px; top: -4px; }
+  .hot .hnd.h2 { left: calc(50% - 3.5px); top: -4px; }
+  .hot .hnd.h3 { right: -4px; top: -4px; }
+  .hot .hnd.h4 { right: -4px; top: calc(50% - 3.5px); }
+  .hot .hnd.h5 { right: -4px; bottom: -4px; }
+  .hot .hnd.h6 { left: calc(50% - 3.5px); bottom: -4px; }
+  .hot .hnd.h7 { left: -4px; bottom: -4px; }
+  .hot .hnd.h8 { left: -4px; top: calc(50% - 3.5px); }
   #inspector { overflow: auto; padding: 12px; }
   #inspector h3 { margin: 0 0 8px; font-size: 13px; color: #153a69; }
   .field { margin: 10px 0; }
@@ -55,6 +70,7 @@
   <span id="composeBar" style="display:none; gap:6px; align-items:center">
     <select id="paletteSel" title="整册换色" style="height:28px;border-radius:6px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:12px"></select>
     <button id="addMat">＋ 素材页</button>
+    <button id="openImg">换图</button>
     <button id="dupPage" title="复制当前页">复制</button>
     <button id="delPage" title="删除当前页">删除</button>
     <button id="upPage" title="上移一页">上移</button>
@@ -66,6 +82,29 @@
   <button id="undo">撤销修改</button>
   <button id="show">放映本页</button>
 </header>
+<div id="imgDrawer" style="display:none; position:fixed; inset:0; background:rgba(10,20,35,.38); z-index:61">
+  <div style="position:absolute; right:0; top:0; bottom:0; width:min(520px,94vw); background:#fff; padding:14px 16px; overflow:auto; box-shadow:-8px 0 24px rgba(0,0,0,.18)">
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px">
+      <b style="font-size:15px">换图</b>
+      <span style="font-size:12px;color:#667">按素材页的图片槽顺序换，版式/裁切不动</span>
+      <span style="flex:1"></span>
+      <button id="imgClose">关闭</button>
+    </div>
+    <p id="imgNeed" style="font-size:13px;color:#334;margin:0 0 10px">正在统计图片槽…</p>
+    <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;margin-bottom:10px">
+      选本地图片（可多选）
+      <input type="file" id="imgFiles" accept="image/*" multiple style="font-size:12px">
+    </label>
+    <div id="imgPicked" style="font-size:12px;color:#556;margin-bottom:10px">还没选图片</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="primary" id="imgAll">一键换图（全册）</button>
+      <button id="imgPage">只换当前页</button>
+    </div>
+    <p id="imgMsg" style="font-size:12px;color:#667;margin-top:10px;line-height:1.7">
+      说明：按页序 + 页内从左到右填；图片不够会循环用，多的忽略。换完会自动重渲染。
+    </p>
+  </div>
+</div>
 <div id="drawer" style="display:none; position:fixed; inset:0; background:rgba(10,20,35,.38); z-index:60">
   <div style="position:absolute; right:0; top:0; bottom:0; width:min(620px,94vw); background:#fff; padding:14px 16px; overflow:auto; box-shadow:-8px 0 24px rgba(0,0,0,.18)">
     <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px">
@@ -129,22 +168,24 @@
     let rounds = 0;
     thumbPoll = setInterval(async () => {
       rounds += 1;
+      let status = { total: 0, done: 0 };
+      try { status = await (await fetch('/api/render-status')).json(); } catch (_error) { /* 忽略 */ }
       const imgs = [...document.querySelectorAll('#thumbs img')];
-      imgs.forEach((img) => {
-        if (img.naturalWidth <= 1) img.src = img.src.replace(/&r=\d+$/, '') + '&r=' + Date.now();
-      });
-      try {
-        const res = await (await fetch('/api/render-status')).json();
-        if (res && res.ok && res.total) {
-          const hint = document.getElementById('renderNote');
-          if (hint) {
-            hint.textContent = res.done >= res.total
-              ? ''
-              : '预览渲染中 ' + res.done + ' / ' + res.total + ' 页（大稿子要等一会儿，可以先点页缩略图翻）';
-          }
-        }
-      } catch (_error) { /* 忽略 */ }
-      if (rounds > 240 || imgs.every((img) => img.naturalWidth > 1)) clearInterval(thumbPoll);
+      const refreshing = !!status.total && status.done < status.total;
+      if (refreshing) {
+        // 占位图也是合法图片（naturalWidth>0），所以按渲染进度决定要不要再拉一次
+        imgs.forEach((img) => { img.src = img.src.replace(/&r=\d+$/, '') + '&r=' + Date.now(); });
+      }
+      const hint = document.getElementById('renderNote');
+      if (hint) {
+        hint.textContent = refreshing
+          ? '预览渲染中 ' + status.done + ' / ' + status.total + ' 页（大稿子要等一会儿，可以先点页缩略图翻）'
+          : '';
+      }
+      if (rounds > 240 || (!refreshing && status.total)) {
+        imgs.forEach((img) => { img.src = img.src.replace(/&r=\d+$/, '') + '&r=' + Date.now(); });
+        clearInterval(thumbPoll);
+      }
     }, 2500);
   }
 
@@ -263,6 +304,7 @@
       el.style.width = Math.max(0.4, w / wPt * 100) + '%';
       el.style.height = Math.max(0.4, h / hPt * 100) + '%';
       el.title = (shape.kind === 'text' ? '文字' : '图片') + '：' + shape.shape;
+      el.dataset.label = (shape.kind === 'text' ? '文字' : '图片') + ' · ' + shape.shape;
       el.onclick = (event) => { event.stopPropagation(); select(shape); };
       stage.appendChild(el);
     });
@@ -274,7 +316,14 @@
     const page = pageData(state.page);
     const index = page.shapes.indexOf(shape);
     const el = $('stage').querySelectorAll('.hot')[index];
-    if (el) el.classList.add('on');
+    if (el) {
+      el.classList.add('on');
+      ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7', 'h8'].forEach((name) => {
+        const dot = document.createElement('i');
+        dot.className = 'hnd ' + name;
+        el.appendChild(dot);
+      });
+    }
     inspect(shape);
   }
 
@@ -376,6 +425,68 @@
     if (state.page >= state.data.pages.length) return;
     pageOp('move', { from: state.page, to: state.page + 1 });
   };
+  let imgFiles = [];
+  const readAsDataUrl = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('读不了这张图：' + file.name));
+    reader.readAsDataURL(file);
+  });
+
+  async function refreshImgNeed() {
+    try {
+      const out = await (await fetch('/api/images')).json();
+      if (!out.ok) { $('imgNeed').textContent = '统计失败：' + out.error; return; }
+      const byPart = (out.parts || []).filter((row) => row.name).map((row) => {
+        const n = (out.pages || [])
+          .filter((page) => page.page >= row.from && page.page <= row.to)
+          .reduce((sum, page) => sum + page.slots.length, 0);
+        return row.name + ' ' + n + ' 张';
+      });
+      const current = (out.pages || []).find((row) => row.page === state.page);
+      $('imgNeed').textContent = '整册共 ' + out.total + ' 个图片槽'
+        + (byPart.length ? '（' + byPart.join(' / ') + '）' : '')
+        + '；当前第 ' + state.page + ' 页 ' + ((current && current.slots.length) || 0) + ' 个';
+    } catch (error) {
+      $('imgNeed').textContent = '统计失败：' + error.message;
+    }
+  }
+
+  $('openImg').onclick = async () => {
+    $('imgDrawer').style.display = 'block';
+    $('imgMsg').textContent = '说明：按页序 + 页内从左到右填；图片不够会循环用，多的忽略。换完会自动重渲染。';
+    await refreshImgNeed();
+  };
+  $('imgClose').onclick = () => { $('imgDrawer').style.display = 'none'; };
+
+  $('imgFiles').onchange = (event) => {
+    imgFiles = Array.from(event.target.files || []);
+    $('imgPicked').textContent = imgFiles.length
+      ? '已选 ' + imgFiles.length + ' 张：' + imgFiles.map((file) => file.name).join('、')
+      : '还没选图片';
+  };
+
+  async function runImageFill(pages) {
+    if (!imgFiles.length) { $('imgMsg').textContent = '先选图片再换。'; return; }
+    $('imgMsg').textContent = '正在换图…（改完会重新渲染）';
+    try {
+      const files = [];
+      for (const file of imgFiles) files.push(await readAsDataUrl(file));
+      const out = await (await fetch('/api/images', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ files, pages: pages || null }),
+      })).json();
+      if (!out.ok) { $('imgMsg').textContent = '换图失败：' + out.error; return; }
+      $('imgMsg').textContent = '换好了：' + out.replaced + ' 个槽（页 ' + (out.pages || []).join(',') + '），正在重渲染…';
+      await load();
+    } catch (error) {
+      $('imgMsg').textContent = '换图失败：' + error.message;
+    }
+  }
+
+  $('imgAll').onclick = () => runImageFill(null);
+  $('imgPage').onclick = () => runImageFill([state.page]);
+
   $('paletteSel').onchange = async (event) => {
     const name = event.target.value;
     if (!name) return;
