@@ -173,6 +173,12 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _write(self, body):
+        try:
+            self.wfile.write(body)
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            pass
+
     def do_GET(self):
         url = urlparse(self.path)
         if url.path == '/':
@@ -181,7 +187,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('content-type', 'text/html; charset=utf-8')
             self.send_header('content-length', str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            self._write(body)
             return
         if url.path == '/api/data':
             data = scan(self.deck)
@@ -236,7 +242,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('content-type', 'image/jpeg' if target.suffix.lower() in ('.jpg', '.jpeg') else 'image/png')
             self.send_header('content-length', str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            self._write(body)
             return
         if url.path == '/api/preview':
             query = parse_qs(url.query)
@@ -251,7 +257,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_header('content-type', 'image/png')
                     self.send_header('content-length', str(len(body)))
                     self.end_headers()
-                    self.wfile.write(body)
+                    self._write(body)
                     return
                 if not self.ensure_render(page):
                     self.send_json({'ok': False, 'error': '这一页渲染失败'}, 500)
@@ -273,7 +279,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('content-type', 'image/png')
             self.send_header('content-length', str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            self._write(body)
             return
         if url.path == '/api/show':
             page = int(parse_qs(url.query).get('page', ['1'])[0])
