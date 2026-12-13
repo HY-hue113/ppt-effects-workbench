@@ -144,6 +144,9 @@ bundle 带客户端半 `client.js`：
     选本地图片（可多选）→「一键换图（全册）」或「只换当前页」；按**页序 + 页内从左到右**填，
     图片不够循环用、多的忽略；只换 blip 关系，版式/裁切/动画绑定不动；换完自动重渲染。
     接口：`GET /api/images`（槽位 + 素材分段）、`POST /api/images`（`files` 为 dataURL、`pages` 可选）。
+  - 拖拽：画布上的文字/图片可以直接拖动移动，八个控制点缩放；坐标按点写回 `left/top/width/height`（EMU），
+    `POST /api/box` 走 `save_pptx_inplace`，形状 id / 动画绑定不变；前端与服务端都夹在页面范围内，
+    组合内的子形状暂不支持（会提示）。改框只失效本页预览，后台单页重渲，不等整册 PDF。
   - 预览引擎换成 **PowerPoint 导一次 PDF + PyMuPDF 出图**（`ensure_pdf` / `pdf_png`），
     PDF 失败自动回退旧的逐页 COM；缩略图 480px，按 `/api/render-status` 的进度轮询刷新。
     实测 19 页 / 30MB 外源稿：首屏 5.0s、19 页全出 7.2s（逐页 COM 约 95s）。
