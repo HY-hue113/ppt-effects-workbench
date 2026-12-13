@@ -382,6 +382,13 @@ class Handler(BaseHTTPRequestHandler):
                     result = deck_duplicate(self.deck, int(payload.get('page')),
                                             payload.get('index'))
                 elif path == '/api/box':
+                    # 分段计时：卡在哪一步一眼能看出来（之前的 300s 超时定位不到行）
+                    marks = []
+                    started = time.time()
+
+                    def mark(name):
+                        marks.append('%s=%.0fms' % (name, (time.time() - started) * 1000))
+
                     page = int(payload.get('page'))
                     shape_name = str(payload.get('shape') or '')
                     try:
@@ -393,6 +400,7 @@ class Handler(BaseHTTPRequestHandler):
                     from pptx.util import Emu
                     from safe_export import save_pptx_inplace
                     prs = Presentation(str(self.deck))
+                    mark('open')
                     if not 1 <= page <= len(prs.slides):
                         raise ValueError('页号越界')
                     slide = prs.slides[page - 1]
@@ -409,7 +417,9 @@ class Handler(BaseHTTPRequestHandler):
                     target.top = Emu(int(round(y * EMU_PER_PT)))
                     target.width = Emu(int(round(w * EMU_PER_PT)))
                     target.height = Emu(int(round(h * EMU_PER_PT)))
+                    mark('setbox')
                     save_pptx_inplace(prs, str(self.deck), notes='page_editor.box')
+                    mark('save')
                     self.stale_pages.add(page)
                     for pattern in ('p%02d.png' % page, 't%02d.png' % page):
                         try:
@@ -417,7 +427,10 @@ class Handler(BaseHTTPRequestHandler):
                         except Exception:  # noqa: BLE001
                             pass
                     self.kick_render(page)          # 后台单页重渲（约 4 秒），不挡保存
+                    mark('kick')
                     self.save_compose()
+                    mark('json')
+                    print('[box]', ' '.join(marks), flush=True)
                     self.send_json({'ok': True, 'page': page, 'shape': shape_name,
                                     'x': x, 'y': y, 'w': w, 'h': h})
                     return
