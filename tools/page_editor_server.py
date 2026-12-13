@@ -107,53 +107,40 @@ class Handler(BaseHTTPRequestHandler):
         threading.Thread(target=work, daemon=True).start()
 
     def snapshot(self):
+        """快照：内容没变就跳；复制丢后台，绝不让请求等 30MB 的拷贝。"""
         if not self.compose:
             return
         snaps = self.compose_dir() / 'snapshots'
         snaps.mkdir(parents=True, exist_ok=True)
         keep = sorted(snaps.glob('*.pptx'))
-        while len(keep) >= 20:
-            keep.pop(0).unlink(missing_ok=True)
-        shutil.copy2(self.compose['deck'], snaps / ('%s.pptx' % time.strftime('%H%M%S')))
-
-    def ensure_render(self, page):
-        out = Path(self.tmp) / ('p%02d.png' % page)
-        if out.exists():
-            return True
-        with self.render_lock:
-            if out.exists():
-                return True
-            stale = page in (self.stale_pages or set())
-            pdf = None if stale else ensure_pdf(self.deck, self.tmp)
-            if stale:
-                self.stale_pages.discard(page)
-            if pdf is not None:
-                try:
-                    out.write_bytes(pdf_png(pdf, page, 1280))
-                    return True
-                except Exception:  # noqa: BLE001
-                    pass
+        while len(keep) >= 20:            # 先删最旧的（快），再考虑复制
             try:
-                proc = subprocess.run([sys.executable, str(HERE / 'render_preview.py'), str(self.deck),
-                                       str(self.tmp), str(page), '--force', '--no-compare'],
-                                      capture_output=True, timeout=240)
+                keep.pop(0).unlink()
             except Exception:  # noqa: BLE001
-                return out.exists()
-            return proc.returncode == 0 and out.exists()
-
-    def kick_render(self, page):
-        key = 'p%02d' % page
-        with self.lock:
-            if key in self.rendering:
-                return
-            self.rendering.add(key)
+                break
+        deck = Path(self.compose['deck'])
+        try:
+            st = deck.stat()
+        except Exception:  # noqa: BLE001
+            return
+        token = '%d-%d' % (int(st.st_mtime), st.st_size)
+        stamp_file = snaps / 'last-token.txt'
+        try:
+            if stamp_file.exists() and stamp_file.read_text(encoding='ascii').strip() == token:
+                return                    # 这份内容已经存过，别重复拷
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            stamp_file.write_text(token, encoding='ascii')
+        except Exception:  # noqa: BLE001
+            pass
+        target = snaps / ('%s.pptx' % time.strftime('%H%M%S'))
 
         def work():
             try:
-                self.ensure_render(page)
-            finally:
-                with self.lock:
-                    self.rendering.discard(key)
+                shutil.copy2(deck, target)
+            except Exception:  # noqa: BLE001
+                pass
 
         threading.Thread(target=work, daemon=True).start()
 
