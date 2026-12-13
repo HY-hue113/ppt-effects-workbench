@@ -336,5 +336,14 @@ check(serverSrc.includes('if self.prefetch_active:') && serverSrc.includes('跟�
 check(serverSrc.includes('Handler.total_pages = int(result.get(') && serverSrc.includes('这里必须写类属性'),
   '插 / 删页用类属性对账（Handler 是每请求新建实例的）')
 
+// 界面减肥：删掉冗余的「清空预览」、待保存处数写进保存按钮、检查文案说人话
+check(!editorHtmlSrc.includes('id="fillReset"') && !editorHtmlSrc.includes('清空预览'),
+  '删掉「清空预览」（切页 / 切页签 / 写入后本来就会清）')
+check(editorHtmlSrc.includes("save.textContent = pending ? base + ' · ' + pending + ' 处' : base"),
+  '待保存处数直接写在保存按钮上')
+check(editorHtmlSrc.includes("save.classList.toggle('pending'") && editorHtmlSrc.includes('#save.pending'),
+  '有未保存改动时保存按钮描琥珀边')
+check(editorHtmlSrc.includes('检查：残留'), '保存后的检查文案改成「检查：残留 / 溢出」')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

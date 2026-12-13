@@ -15,6 +15,7 @@
   button:disabled { opacity: .45; cursor: default; }
   header button { border-color: rgba(255,255,255,.45); background: rgba(255,255,255,.12); color: #fff; white-space: nowrap; }
   header button.primary { background: #fff; color: #153a69; border-color: #fff; }
+  #save.pending { box-shadow: inset 0 0 0 2px #f0a13b; }   /* 有没存的改字/换图：按钮描个琥珀边 */
   main { flex: 1; display: grid; grid-template-columns: 176px minmax(0,1fr) 340px; gap: 10px; padding: 10px; min-height: 0; }
   .pane { background: #fff; border-radius: 10px; border: 1px solid #dfe6f0; min-height: 0; }
   #thumbsPane { display: flex; flex-direction: column; overflow: hidden; }
@@ -562,7 +563,16 @@
     const page = pageData(state.page);
     const text = page.shapes.filter((s) => s.kind === 'text').length;
     const image = page.shapes.filter((s) => s.kind === 'image').length;
-    $('counts').textContent = `本页：文字 ${text} / 图片 ${image} · 待保存 ${state.pendingText.size + state.pendingImage.size} 处`;
+    const pending = state.pendingText.size + state.pendingImage.size;
+    $('counts').textContent = `本页：文字 ${text} / 图片 ${image} · 待保存 ${pending} 处`;
+    $('counts').style.color = pending ? '#b26a00' : '';
+    // 改字/换图是"暂存"的（填文本和页操作是立即生效），按钮上直接写清有几处没存
+    const save = $('save');
+    if (save) {
+      const base = state.data && state.data.compose ? '保存修改（写回组合稿）' : '保存为新文件';
+      save.textContent = pending ? base + ' · ' + pending + ' 处' : base;
+      save.classList.toggle('pending', pending > 0);
+    }
   }
 
   $('save').onclick = async () => {
@@ -575,7 +585,7 @@
     const out = await res.json();
     if (!out.ok) { $('msg').textContent = '失败：' + out.error; return; }
     const c = out.checks || {};
-    $('checks').innerHTML = `残留 HIGH <b class="${c.residue && c.residue.high ? 'bad' : 'ok'}">${c.residue ? c.residue.high : '?'}</b> · 溢出 FAIL <b class="${c.fit && c.fit.fail ? 'bad' : 'ok'}">${c.fit ? c.fit.fail : '?'}</b>`;
+    $('checks').innerHTML = `检查：残留 <b class="${c.residue && c.residue.high ? 'bad' : 'ok'}">${c.residue ? c.residue.high : '?'}</b> · 溢出 <b class="${c.fit && c.fit.fail ? 'bad' : 'ok'}">${c.fit ? c.fit.fail : '?'}</b>`;
     const dirty = out.rendered && out.rendered.length ? out.rendered : [];
     $('msg').textContent = '已保存：' + out.file + (dirty.length ? '（只重渲第 ' + dirty.join('、') + ' 页）' : '');
     state.pendingText.clear(); state.pendingImage.clear();
@@ -795,7 +805,6 @@
         <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
           <button class="insBtn primary" id="fillPreview" ${fill.busy ? 'disabled' : ''}>${one ? '预览分配' : '按页拆分预览'}</button>
           <button class="insBtn" id="fillWrite" ${fill.rows && !fill.busy ? '' : 'disabled'}>${one ? '写入本页' : '全部写入'}</button>
-          <button class="insBtn" id="fillReset" style="font-size:12px">清空预览</button>
         </div>
         <div id="fillGate" style="margin-top:10px"></div>
         <div id="fillPreviewBox" style="margin-top:10px"></div>
@@ -819,10 +828,6 @@
       if (!fill.rows) return;
       if (fill.hasText) { fill.needConfirm = true; renderFillGate(); return; }
       runFill();
-    };
-    $('fillReset').onclick = () => {
-      fill.rows = null; fill.pages = []; fill.hasText = false; fill.note = ''; fill.needConfirm = false;
-      renderFillPanel();
     };
     renderFillPreviewBox();
     renderFillGate();

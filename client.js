@@ -7713,8 +7713,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           composeRun ? h('p', { style: S.hint }, '组合稿编号：' + composeRun) : null,
           h('div', { style: { marginTop: 12, paddingTop: 10, borderTop: '1px dashed var(--dsw-alias-border-l2)' } },
             h('div', { style: { ...S.fieldLabel, fontSize: 14 } }, '自动填文本（可选，直接写进组合稿）'),
-            h('p', { style: S.hint }, '页 / 标题 / 正文与「高级工具 → free_kit 填充」共用同一份参数；这一页本来有字会先问你。'),
-            h('p', { style: S.hint }, '整份文档按页拆、写入前逐框预览在编辑器右侧「填文本」页签里（那边还能改起始页与页数）。'),
+            h('p', { style: S.hint }, '单页填共用 fillPage/fillTitle/fillTexts（这一页本来有字会先问你）；整份文档按页拆、逐框预览在编辑器右侧「填文本」页签（那边还能改起始页与页数）。'),
             h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 } },
               h('span', { style: S.hint }, '第'),
               h('input', {
