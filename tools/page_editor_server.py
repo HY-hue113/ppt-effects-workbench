@@ -500,20 +500,34 @@ class Handler(BaseHTTPRequestHandler):
     def snapshot_files(self):
         """可撤销的快照，新的在前。
 
-        used/ 里的是已经撤过的；redo-* 是「撤销前留的备份」，都不是撤销目标
-        （踩过：一开始用 *.pptx 通配，结果第二次撤销把 redo 备份当成了上一步，原地打转）。
+        只认「自动快照」：文件名是一个时间戳，且**有同名 .json 旁注**。
+        used/ 里的是已经撤过的；redo-* 是撤销前留的备份。
+        （踩过两次：① 用 *.pptx 通配把 redo-* 也算进来 → 撤销原地打转；
+         ② 把手工备份 `restart-before-p5-112521.pptx` 当成上一步 → 撤销把整册退回旧状态。）
         """
         if not self.compose:
             return []
         snaps = self.compose_dir() / 'snapshots'
         if not snaps.exists():
             return []
-        return sorted([path for path in snaps.glob('*.pptx') if not path.name.startswith('redo-')],
-                      key=lambda path: path.name, reverse=True)
+        usable = []
+        for path in snaps.glob('*.pptx'):
+            name = path.name
+            if name.startswith('redo-') or name.startswith('accident-') or name.startswith('restart-'):
+                continue
+            if not path.with_suffix('.json').exists():     # 没有旁注的不是我们记的快照
+                continue
+            usable.append(path)
+        return sorted(usable, key=lambda path: path.name, reverse=True)
 
     def undo_once(self):
         """恢复到最近一次操作之前；用掉的快照挪进 used/，再点一次继续往前退。"""
         files = self.snapshot_files()
+        # 快照是后台拷的：刚做完操作就点撤销，给它最多 2 秒把文件+旁注写完
+        deadline = time.time() + 2.0
+        while not files and time.time() < deadline:
+            time.sleep(0.2)
+            files = self.snapshot_files()
         if not files:
             return None
         newest = files[0]

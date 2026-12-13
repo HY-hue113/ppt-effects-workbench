@@ -370,5 +370,9 @@ check(serverSrc.includes('os.replace(temp, deck)'), '恢复快照先写临时文
 check(editorHtmlSrc.includes("fetch('/api/undo'") && editorHtmlSrc.includes('已撤销「'), '编辑器「撤销」按钮调 /api/undo')
 check(editorHtmlSrc.includes('想回退点「撤销」'), '换色后提示可以撤销回退')
 
+check(serverSrc.includes("if not path.with_suffix('.json').exists()"), '撤销只认带旁注的自动快照（手工备份不进撤销列表）')
+check(serverSrc.includes("name.startswith('restart-')"), 'restart-* 手工备份被排除（曾经被误当成上一步）')
+check(editorHtmlSrc.includes('已撤销「'), '撤销后提示撤的是什么')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
