@@ -67,9 +67,10 @@ def main() -> int:
                 errors.append('%s image-groups 槽位页 %d 超出素材 %d 页' % (folder.name, max(slots), count))
         preview = PREV / folder.name / 'p01.jpg'
         if not preview.exists():
-            errors.append('%s 缺预览 p01.jpg' % folder.name)
+            # 预览包是可选的（-SkipPreviews）：缺预览只提示，预览是否装好由 healthcheck「动效预览资源」单独报
+            warnings.append('%s 缺预览 p01.jpg' % folder.name)
         elif preview.stat().st_mtime < source.stat().st_mtime:
-            errors.append('%s 预览比 source 旧' % folder.name)
+            warnings.append('%s 预览比 source 旧' % folder.name)
 
     for group_file in sorted(EFFECTS.glob('*/image-groups*.json')):
         data = json.loads(group_file.read_text(encoding='utf-8'))

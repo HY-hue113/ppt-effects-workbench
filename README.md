@@ -6,7 +6,9 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 > 不是独立应用，**不支持 macOS / Linux 的生成与预览，也不能装到 DSH 以外的 AI 客户端**。
 > 兼容范围与原因见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
 
-[▶ 演示视频（MP4）](docs/demo/workbench-demo.mp4) · [网页版动画（单文件 HTML）](docs/demo/workbench-demo.html) · 分镜与提示词见 [docs/demo/PROMPT.md](docs/demo/PROMPT.md)
+[![演示动画 · 点击播放](docs/demo/poster.png)](docs/demo/workbench-demo.mp4)
+
+[▶ 演示视频（MP4）](docs/demo/workbench-demo.mp4) · [网页版动画（单文件 HTML）](docs/demo/workbench-demo.html) · [分镜与提示词](docs/demo/PROMPT.md)
 
 ![效果预览](preview/motion-022.jpg)
 

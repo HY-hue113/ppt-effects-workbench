@@ -1,0 +1,1089 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PPT 效果库工作台 · 演示动画</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #1b2b48 0%, #0c1220 55%, #080c15 100%); color: #e8eefc; font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Segoe UI", sans-serif; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 18px 16px 28px; }
+  .head { display: flex; align-items: baseline; gap: 12px; padding: 6px 4px 12px; flex-wrap: wrap; }
+  .head h1 { margin: 0; font-size: 18px; letter-spacing: .02em; }
+  .head span { font-size: 12px; color: #8f9bb2; }
+  .stage { border-radius: 14px; overflow: hidden; box-shadow: 0 24px 70px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08); background: #0b1220; }
+  canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+  .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); }
+  .bar button { height: 32px; padding: 0 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #e8eefc; font: inherit; font-size: 13px; cursor: pointer; }
+  .bar button:hover { background: rgba(255,255,255,.16); }
+  .bar button.primary { background: #2f6fed; border-color: #2f6fed; color: #fff; }
+  .bar input[type=range] { flex: 1 1 240px; accent-color: #2f6fed; }
+  .bar .clock { font-size: 12px; color: #9aa7be; min-width: 92px; text-align: right; font-variant-numeric: tabular-nums; }
+  .bar .note { font-size: 12px; color: #9aa7be; }
+  .hint { margin-top: 10px; font-size: 12px; color: #7e8aa0; padding: 0 4px; line-height: 1.7; }
+  kbd { background: rgba(255,255,255,.1); border-radius: 4px; padding: 1px 5px; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>PPT 效果库工作台 · 演示动画</h1>
+    <span>虚拟桌面 / 鼠标操作 / 新手引导 / 生成 PPT / 我的草稿 · 界面为示意重绘</span>
+  </div>
+  <div class="stage"><canvas id="demo" width="1280" height="720"></canvas></div>
+  <div class="bar">
+    <button id="playBtn">暂停</button>
+    <button id="replayBtn">重播</button>
+    <input id="seek" type="range" min="0" max="60" step="0.01" value="0" aria-label="进度">
+    <span class="clock" id="clock">0:00 / 1:00</span>
+    <button id="recordBtn" class="primary">录制 MP4</button>
+    <span class="note" id="recNote"></span>
+  </div>
+  <div class="hint">快捷键：<kbd>空格</kbd> 播放/暂停 · <kbd>←</kbd>/<kbd>→</kbd> 跳 1 秒 · <kbd>R</kbd> 重播。录制会从开头实时录一遍（约 1 分钟），录制完自动下载 MP4；若浏览器只支持 WebM 会下载 .webm。</div>
+</div>
+<script>
+(function () {
+  'use strict';
+  const W = 1280, H = 720, FPS = 30;
+  const FONT = "'Microsoft YaHei UI','Microsoft YaHei','Noto Sans SC','Segoe UI',sans-serif";
+  const MONO = "'Cascadia Mono','Consolas','SFMono-Regular',monospace";
+  const C = {
+    ink: '#1b2430', ink2: '#5d6a7d', ink3: '#8d99aa', line: '#e1e7f0', soft: '#f5f8fd',
+    accent: '#2f6fed', accent2: '#eaf1ff', good: '#1a9b5c', goodBg: '#e8f7ef',
+    warn: '#b26a00', warnBg: '#fff7e8', danger: '#c0392b',
+  };
+  const T = {
+    open: 2.8,
+    workbenchClick: 5.7,
+    guideClick: 8.3,
+    pickMotion: 10.9,
+    tourNext: [13.2, 15.5, 17.8],
+    tourFinish: 20.1,
+    demoClick: 21.5,
+    step2Next: 23.3,
+    step3Next: 24.8,
+    startClick: 26.5,
+    permClick: 28.0,
+    genDone: 40.1,
+    saveDialog: 40.4,
+    draftClick: 41.8,
+    draftsClick: 43.4,
+    continueClick: 45.8,
+    modeClick: 47.6,
+    end: 52.0,
+    duration: 60.0,
+  };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const clamp01 = (v) => clamp(v, 0, 1);
+  const lerp = (a, b, p) => a + (b - a) * p;
+  const ease = (p) => { p = clamp01(p); return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; };
+  const clampP = (t, a, b) => clamp01((t - a) / Math.max(0.0001, b - a));
+
+  const canvas = document.getElementById('demo');
+  const ctx = canvas.getContext('2d');
+
+  // ---------- geometry ----------
+  const WIN = { x: 54, y: 36, w: 1172, h: 640 };
+  const TITLE_H = 32;
+  const SIDE = { x: 54, y: 68, w: 206, h: 608 };
+  const MAIN = { x: 260, y: 68, w: 966, h: 608 };
+  const RAIL = { x: 274, y: 82, w: 118, h: 580 };
+  const CT = { x: 408, y: 84, w: 802 };
+  const R = {
+    guide: { x: 408, y: 166, w: 74, h: 28 },
+    settings: { x: 490, y: 166, w: 86, h: 28 },
+    demo: { x: 520, y: 206, w: 92, h: 28 },
+    next: { x: 1140, y: 638, w: 66, h: 28 },
+    prev: { x: 1068, y: 638, w: 66, h: 28 },
+    effectLib: { x: 1030, y: 312, w: 92, h: 44 },
+    start: { x: 408, y: 334, w: 150, h: 34 },
+    permRun: { x: 420, y: 470, w: 118, h: 28 },
+    saveDraft: { x: 570, y: 408, w: 92, h: 32 },
+    draftContinue: { x: 478, y: 318, w: 78, h: 30 },
+    gateMotion: { x: 420, y: 468, w: 84, h: 30 },
+    tourNext: { x: 1098, y: 614, w: 72, h: 28 },
+    tourPrev: { x: 1016, y: 614, w: 72, h: 28 },
+    motionOption: { x: 416, y: 242, w: 284, h: 36 },
+  };
+
+  // ---------- cursor keyframes derived from stops ----------
+  const STOPS = [
+    { t: 2.55, x: 86, y: 76, move: 1.1, click: true },
+    { t: 2.72, x: 86, y: 76, move: 0.05, click: true },
+    { t: 5.7, x: 160, y: 542, move: 1.3, click: true },
+    { t: 8.3, x: 445, y: 180, move: 0.9, click: true },
+    { t: 10.9, x: 558, y: 261, move: 1.0, click: true },
+    { t: 13.2, x: 1133, y: 628, move: 0.8, click: true },
+    { t: 15.5, x: 1133, y: 628, move: 0.12, click: true },
+    { t: 17.8, x: 1133, y: 628, move: 0.12, click: true },
+    { t: 20.1, x: 1133, y: 628, move: 0.12, click: true },
+    { t: 21.5, x: 558, y: 222, move: 0.9, click: true },
+    { t: 23.3, x: 1173, y: 652, move: 0.9, click: true },
+    { t: 24.8, x: 1173, y: 652, move: 0.12, click: true },
+    { t: 26.5, x: 483, y: 351, move: 0.9, click: true },
+    { t: 28.0, x: 479, y: 484, move: 0.9, click: true },
+    { t: 29.6, x: 820, y: 500, move: 0.9, click: false },
+    { t: 38.4, x: 840, y: 486, move: 0.6, click: false },
+    { t: 41.8, x: 616, y: 424, move: 1.4, click: true },
+    { t: 43.4, x: 333, y: 218, move: 1.0, click: true },
+    { t: 45.8, x: 517, y: 351, move: 1.1, click: true },
+    { t: 47.6, x: 462, y: 483, move: 1.0, click: true },
+    { t: 50.0, x: 720, y: 560, move: 1.0, click: false },
+  ];
+  const KEYS = [];
+  const CLICKS = [];
+  {
+    let prevT = 0;
+    KEYS.push({ t: 0, x: 660, y: 610 });
+    for (const stop of STOPS) {
+      const arrive = Math.min(stop.t, Math.max(prevT + 0.06, stop.t - stop.move));
+      if (arrive > prevT + 0.01) KEYS.push({ t: arrive, x: stop.x, y: stop.y });
+      if (stop.t > prevT + 0.01) KEYS.push({ t: stop.t, x: stop.x, y: stop.y });
+      if (stop.click) CLICKS.push({ t: stop.t, x: stop.x, y: stop.y });
+      prevT = stop.t;
+    }
+  }
+  function cursorAt(t) {
+    if (t <= KEYS[0].t) return { x: KEYS[0].x, y: KEYS[0].y };
+    for (let i = 1; i < KEYS.length; i += 1) {
+      const a = KEYS[i - 1], b = KEYS[i];
+      if (t <= b.t) {
+        const p = ease((t - a.t) / Math.max(0.0001, b.t - a.t));
+        return { x: lerp(a.x, b.x, p), y: lerp(a.y, b.y, p) };
+      }
+    }
+    const last = KEYS[KEYS.length - 1];
+    return { x: last.x, y: last.y };
+  }
+
+  // ---------- state ----------
+  function viewAt(t) {
+    if (t < T.open) return 'desktop';
+    if (t < T.workbenchClick) return 'welcome';
+    if (t >= T.draftsClick) return 'drafts';
+    return 'wb';
+  }
+  function wbStepAt(t) {
+    if (t < T.tourNext[0]) return 1;
+    if (t < T.tourNext[1]) return 2;
+    if (t < T.demoClick) return 4;
+    if (t < T.step2Next) return 2;
+    if (t < T.step3Next) return 3;
+    return 4;
+  }
+  function tourAt(t) {
+    if (t < T.pickMotion || t >= T.tourFinish) return -1;
+    if (t < T.tourNext[0]) return 0;
+    if (t < T.tourNext[1]) return 1;
+    if (t < T.tourNext[2]) return 2;
+    return 3;
+  }
+  function stageAt(t) {
+    if (t >= T.genDone) return 'result';
+    if (t >= T.permClick) return 'running';
+    return 'form';
+  }
+  function captionAt(t) {
+    if (t < T.open) return '① 双击桌面图标，打开 DeepSeek Harness';
+    if (t < T.workbenchClick) return '② 左侧栏点击「PPT 工作台」';
+    if (t < T.guideClick) return '③ 工作台首屏：? 引导 / 一键体验示例 / 三模式';
+    if (t < T.tourFinish) return '④ 点「? 引导」→ 选动效模式 → 走一遍四步导览';
+    if (t < T.permClick) return '⑤ 一键体验示例填好参数 → 下一步 → 确认发起';
+    if (t < T.genDone) return '⑥ 生成中：拆 SVG → 合 PPTX → 交付检查 → 预览';
+    if (t < T.draftsClick) return '⑦ 成品已生成：保存到「我的草稿」';
+    return '⑧ 「我的草稿」：继续编辑 / 继续修改 / 可存？';
+  }
+
+  // ---------- drawing helpers ----------
+  function rr(x, y, w, h, r) {
+    const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+  }
+  function fillRR(x, y, w, h, r, fill, stroke, sw) {
+    rr(x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.lineWidth = sw || 1; ctx.strokeStyle = stroke; ctx.stroke(); }
+  }
+  function shadowOn(blur, alpha, dy) {
+    ctx.shadowColor = 'rgba(10,20,40,' + (alpha == null ? 0.18 : alpha) + ')';
+    ctx.shadowBlur = blur == null ? 18 : blur;
+    ctx.shadowOffsetY = dy == null ? 6 : dy;
+    ctx.shadowOffsetX = 0;
+  }
+  function shadowOff() { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
+  function card(x, y, w, h, opts) {
+    const o = opts || {};
+    ctx.save();
+    if (o.shadow !== false) shadowOn(o.blur == null ? 16 : o.blur, o.shadowAlpha, o.shadowY == null ? 5 : o.shadowY);
+    fillRR(x, y, w, h, o.r == null ? 12 : o.r, o.fill || '#ffffff', o.border === false ? null : (o.border || C.line), 1);
+    ctx.restore();
+  }
+  function txt(s, x, y, size, color, weight, align, baseline, font) {
+    ctx.font = (weight || 400) + ' ' + (size || 12) + 'px ' + (font || FONT);
+    ctx.fillStyle = color || C.ink;
+    ctx.textAlign = align || 'left';
+    ctx.textBaseline = baseline || 'alphabetic';
+    ctx.fillText(s, x, y);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+  }
+  function wrapText(s, x, y, maxW, size, color, weight, lineH, maxLines) {
+    ctx.font = (weight || 400) + ' ' + (size || 11.5) + 'px ' + FONT;
+    ctx.fillStyle = color || C.ink;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    const lines = [];
+    let line = '';
+    for (const ch of String(s)) {
+      if (ch === '\n') { lines.push(line); line = ''; continue; }
+      const test = line + ch;
+      if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = ch; }
+      else line = test;
+    }
+    if (line) lines.push(line);
+    const limit = maxLines || lines.length;
+    for (let i = 0; i < Math.min(lines.length, limit); i += 1) {
+      let content = lines[i];
+      if (i === limit - 1 && lines.length > limit) {
+        while (content.length > 1 && ctx.measureText(content + '…').width > maxW) content = content.slice(0, -1);
+        content += '…';
+      }
+      ctx.fillText(content, x, y + i * (lineH || 17));
+    }
+    return y + Math.min(lines.length, limit) * (lineH || 17);
+  }
+  function button(x, y, w, h, label, opts) {
+    const o = opts || {};
+    fillRR(x, y, w, h, o.r == null ? 8 : o.r, o.primary ? C.accent : (o.active ? C.accent2 : '#ffffff'),
+      o.primary ? C.accent : (o.active ? '#b9cdf7' : (o.border || '#d8e0eb')), 1);
+    txt(label, x + w / 2, y + h / 2 + 0.5, o.size || 12, o.primary ? '#ffffff' : (o.disabled ? '#a9b3c0' : C.ink),
+      500, 'center', 'middle');
+  }
+  function pill(x, y, w, h, label, bg, fg, size) {
+    fillRR(x, y, w, h, h / 2, bg || C.soft, null, 0);
+    txt(label, x + w / 2, y + h / 2 + 0.5, size || 10.5, fg || C.ink2, 500, 'center', 'middle');
+  }
+  function checkMark(cx, cy, r, color) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r || 7, 0, Math.PI * 2);
+    ctx.fillStyle = color || C.good;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx - (r || 7) * 0.45, cy);
+    ctx.lineTo(cx - (r || 7) * 0.08, cy + (r || 7) * 0.38);
+    ctx.lineTo(cx + (r || 7) * 0.5, cy - (r || 7) * 0.38);
+    ctx.lineWidth = 1.7;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+  }
+  function line(x1, y1, x2, y2, color, lw) {
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+    ctx.lineWidth = lw || 1; ctx.strokeStyle = color || C.line; ctx.stroke();
+  }
+
+  // ---------- desktop ----------
+  function drawDesktop() {
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#123457');
+    g.addColorStop(0.5, '#0d4d7c');
+    g.addColorStop(1, '#0b2b52');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const rg = ctx.createRadialGradient(980, 60, 10, 980, 60, 520);
+    rg.addColorStop(0, 'rgba(90,180,255,0.28)');
+    rg.addColorStop(1, 'rgba(90,180,255,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.globalAlpha = 0.10;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
+    for (let i = 0; i < 7; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(-40, 140 + i * 70);
+      ctx.bezierCurveTo(300, 80 + i * 70, 780, 220 + i * 70, 1320, 110 + i * 70);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function desktopIcon(x, y, label, kind, active) {
+    const s = 54;
+    if (kind === 'dsh') {
+      ctx.save(); shadowOn(14, 0.35, 5);
+      const g = ctx.createLinearGradient(x, y, x + s, y + s);
+      g.addColorStop(0, '#5b9bff'); g.addColorStop(1, '#1f4fd6');
+      fillRR(x, y, s, s, 13, g, 'rgba(255,255,255,0.35)', 1);
+      ctx.restore();
+      txt('DS', x + s / 2, y + s / 2 + 2, 20, '#ffffff', 700, 'center', 'middle');
+    } else if (kind === 'pc') {
+      fillRR(x + 4, y + 8, 46, 30, 4, '#e9eef7', '#b9c4d6', 1);
+      fillRR(x + 8, y + 12, 38, 22, 2, '#7fb6f0', null);
+      fillRR(x + 20, y + 38, 14, 4, 1, '#c9d3e1', null);
+      fillRR(x + 14, y + 42, 26, 3, 1, '#c9d3e1', null);
+    } else if (kind === 'bin') {
+      fillRR(x + 12, y + 14, 30, 32, 4, 'rgba(255,255,255,0.22)', 'rgba(255,255,255,0.55)', 1);
+      line(x + 9, y + 12, x + 45, y + 12, 'rgba(255,255,255,0.65)', 2);
+      line(x + 20, y + 20, x + 20, y + 40, 'rgba(255,255,255,0.45)', 1.5);
+      line(x + 27, y + 20, x + 27, y + 40, 'rgba(255,255,255,0.45)', 1.5);
+      line(x + 34, y + 20, x + 34, y + 40, 'rgba(255,255,255,0.45)', 1.5);
+    } else {
+      fillRR(x + 6, y + 14, 42, 30, 4, '#f2c86b', '#d6a441', 1);
+      fillRR(x + 6, y + 12, 20, 8, 2, '#f7d68a', null);
+      fillRR(x + 14, y + 22, 22, 14, 2, 'rgba(255,255,255,0.45)', null);
+    }
+    txt(label, x + s / 2, y + s + 18, 10.5, '#eaf2ff', 500, 'center', 'alphabetic');
+  }
+  function drawDesktopIcons() {
+    desktopIcon(58, 48, 'DeepSeek Harness', 'dsh');
+    desktopIcon(168, 48, '此电脑', 'pc');
+    desktopIcon(278, 48, '回收站', 'bin');
+    desktopIcon(388, 48, '项目文件', 'folder');
+  }
+  function drawTaskbar(open) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(7,13,24,0.86)';
+    ctx.fillRect(0, 676, W, 44);
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fillRect(0, 676, W, 1);
+    // center icons
+    const icons = [
+      { x: 568, kind: 'start' }, { x: 614, kind: 'search' }, { x: 660, kind: 'edge' },
+      { x: 706, kind: 'folder' }, { x: 752, kind: 'dsh' },
+    ];
+    for (const item of icons) {
+      const s = 30, y = 683;
+      if (item.kind === 'start') {
+        for (let i = 0; i < 4; i += 1) {
+          fillRR(item.x + 7 + (i % 2) * 10, y + 6 + Math.floor(i / 2) * 10, 8, 8, 2, '#e8eefc', null);
+        }
+      } else if (item.kind === 'search') {
+        ctx.beginPath(); ctx.arc(item.x + 18, y + 16, 7, 0, Math.PI * 2); ctx.lineWidth = 2; ctx.strokeStyle = '#e8eefc'; ctx.stroke();
+        line(item.x + 23, y + 21, item.x + 28, y + 26, '#e8eefc', 2);
+      } else if (item.kind === 'edge') {
+        ctx.beginPath(); ctx.arc(item.x + 19, y + 19, 9, 0, Math.PI * 2); ctx.fillStyle = '#45b7d8'; ctx.fill();
+        ctx.beginPath(); ctx.arc(item.x + 19, y + 19, 4, 0, Math.PI * 2); ctx.fillStyle = '#1e6fa8'; ctx.fill();
+      } else if (item.kind === 'folder') {
+        fillRR(item.x + 9, y + 11, 24, 16, 3, '#f2c86b', null);
+        fillRR(item.x + 9, y + 8, 12, 5, 2, '#f7d68a', null);
+      } else {
+        ctx.save(); shadowOn(8, 0.3, 2);
+        const g = ctx.createLinearGradient(item.x + 8, y + 6, item.x + 32, y + 30);
+        g.addColorStop(0, '#5b9bff'); g.addColorStop(1, '#1f4fd6');
+        fillRR(item.x + 8, y + 6, 24, 24, 6, g, null);
+        ctx.restore();
+        txt('DS', item.x + 20, y + 19, 10, '#ffffff', 700, 'center', 'middle');
+      }
+    }
+    if (open) {
+      fillRR(744, 711, 40, 2, 1, '#7db2ff', null);
+    }
+    txt('23:20', W - 26, 696, 12, '#eaf2ff', 500, 'right', 'alphabetic');
+    txt('2026/12/15', W - 26, 712, 10, 'rgba(234,242,255,0.7)', 400, 'right', 'alphabetic');
+    ctx.restore();
+  }
+
+  // ---------- window chrome ----------
+  function drawWindowShell() {
+    ctx.save();
+    shadowOn(55, 0.55, 18);
+    fillRR(WIN.x, WIN.y, WIN.w, WIN.h, 14, '#ffffff', 'rgba(10,20,40,0.35)', 1);
+    ctx.restore();
+    ctx.save();
+    rr(WIN.x, WIN.y, WIN.w, WIN.h, 14); ctx.clip();
+    // title bar
+    ctx.fillStyle = '#eef2f8'; ctx.fillRect(WIN.x, WIN.y, WIN.w, TITLE_H);
+    ctx.fillStyle = '#dde4ee'; ctx.fillRect(WIN.x, WIN.y + TITLE_H - 1, WIN.w, 1);
+    // traffic dots (Windows style window buttons on right)
+    txt('—', WIN.x + WIN.w - 96, WIN.y + 21, 13, '#5d6a7d', 400, 'center', 'middle');
+    txt('□', WIN.x + WIN.w - 62, WIN.y + 21, 12, '#5d6a7d', 500, 'center', 'middle');
+    txt('×', WIN.x + WIN.w - 30, WIN.y + 21, 15, '#5d6a7d', 400, 'center', 'middle');
+    // app identity
+    ctx.fillStyle = '#1f4fd6';
+    fillRR(WIN.x + 14, WIN.y + 7, 18, 18, 5, '#2f6fed', null);
+    txt('D', WIN.x + 23, WIN.y + 17, 11, '#ffffff', 700, 'center', 'middle');
+    txt('DeepSeek Harness', WIN.x + 40, WIN.y + 21, 12.5, '#223047', 600, 'middle', 'middle');
+    txt('默认工作区', WIN.x + 172, WIN.y + 21, 10.5, C.ink3, 400, 'middle', 'middle');
+    ctx.restore();
+  }
+
+  // ---------- DSH sidebar ----------
+  const NAV_ITEMS = ['新会话', '插件', '自动化任务', 'Dream 记忆', '邮件', 'RSS 订阅', '演示文稿', '日历', '代码安全', '引文库', 'HyperFrames', 'Remotion', '更多'];
+  const NAV_ICONS = ['＋', '▦', '◷', '◇', '✉', '◉', '▤', '▣', '⚙', '▥', '◈', '▶', '…'];
+  function drawSidebar(t, view) {
+    ctx.save();
+    ctx.fillStyle = '#f7f9fd';
+    ctx.fillRect(SIDE.x, SIDE.y, SIDE.w, SIDE.h);
+    line(SIDE.x + SIDE.w, SIDE.y, SIDE.x + SIDE.w, SIDE.y + SIDE.h, '#e3e9f1', 1);
+    ctx.fillStyle = '#1f4fd6';
+    fillRR(SIDE.x + 14, SIDE.y + 12, 26, 26, 7, '#2f6fed', null);
+    txt('D', SIDE.x + 27, SIDE.y + 26, 14, '#ffffff', 700, 'center', 'middle');
+    txt('DeepSeek Harness', SIDE.x + 48, SIDE.y + 22, 12.5, C.ink, 700, 'middle', 'middle');
+    txt('本地构建 · 默认工作区', SIDE.x + 48, SIDE.y + 38, 9.5, C.ink3, 400, 'middle', 'middle');
+    for (let i = 0; i < NAV_ITEMS.length; i += 1) {
+      const y = SIDE.y + 54 + i * 26;
+      txt(NAV_ICONS[i], SIDE.x + 20, y + 13, 13, '#6b7789', 400, 'center', 'middle');
+      txt(NAV_ITEMS[i], SIDE.x + 36, y + 13, 12, '#3b4759', 400, 'middle', 'middle');
+    }
+    const sepY = SIDE.y + 54 + NAV_ITEMS.length * 26 + 8;
+    line(SIDE.x + 14, sepY, SIDE.x + SIDE.w - 14, sepY, '#e3e9f1', 1);
+    txt('工作区', SIDE.x + 16, sepY + 18, 9.5, C.ink3, 500, 'middle', 'middle');
+    const wsY = sepY + 28;
+    fillRR(SIDE.x + 10, wsY, SIDE.w - 20, 26, 7, 'rgba(47,111,237,0.06)', null);
+    txt('▤', SIDE.x + 22, wsY + 13, 12, '#5d6a7d', 400, 'center', 'middle');
+    txt('默认工作区', SIDE.x + 38, wsY + 13, 12, '#3b4759', 400, 'middle', 'middle');
+    const wbY = wsY + 32;
+    const active = view === 'wb' || view === 'drafts';
+    if (active) {
+      fillRR(SIDE.x + 8, wbY, SIDE.w - 16, 28, 8, '#e8f0ff', null);
+      fillRR(SIDE.x + 8, wbY + 4, 3, 20, 2, C.accent, null);
+    }
+    txt('▦', SIDE.x + 22, wbY + 14, 12, active ? C.accent : '#5d6a7d', 500, 'center', 'middle');
+    txt('PPT 工作台', SIDE.x + 38, wbY + 14, 12.5, active ? C.accent : '#3b4759', active ? 700 : 500, 'middle', 'middle');
+    if (!active && t >= T.open + 0.8) {
+      pill(SIDE.x + SIDE.w - 38, wbY + 5, 26, 18, '新', '#e8f0ff', C.accent, 9.5);
+    }
+    // bottom identity / version
+    txt('DeepSeek Harness · 本地', SIDE.x + 16, SIDE.y + SIDE.h - 16, 9.5, '#a3adbc', 400, 'middle', 'middle');
+    ctx.restore();
+  }
+
+  // ---------- DSH welcome (before clicking workbench) ----------
+  function drawWelcome() {
+    txt('DeepSeek Harness', MAIN.x + 42, MAIN.y + 78, 26, C.ink, 700);
+    txt('默认工作区 · 本地会话', MAIN.x + 44, MAIN.y + 104, 12, C.ink2, 400);
+    const bw = 250;
+    const cards = [
+      ['新会话', '描述任务，让 AI 帮你做 PPT、改稿、查资料', '＋'],
+      ['PPT 工作台', '动效 / 学术 / 自由创作 · 效果库与页级编辑台', '▦'],
+      ['演示文稿', '最近的演示文稿与项目', '▤'],
+    ];
+    for (let i = 0; i < 3; i += 1) {
+      const x = MAIN.x + 40 + i * (bw + 18), y = MAIN.y + 150;
+      card(x, y, bw, 110, { r: 14, shadow: true, blur: 18 });
+      fillRR(x + 16, y + 16, 30, 30, 8, i === 1 ? '#e8f0ff' : C.soft, null);
+      txt(cards[i][2], x + 31, y + 32, 15, i === 1 ? C.accent : C.ink2, 600, 'center', 'middle');
+      txt(cards[i][0], x + 56, y + 36, 13.5, C.ink, 700, 'middle', 'middle');
+      wrapText(cards[i][1], x + 18, y + 66, bw - 36, 11, C.ink2, 400, 17, 2);
+    }
+    const boxX = MAIN.x + 40, boxY = MAIN.y + 300, boxW = MAIN.w - 80;
+    card(boxX, boxY, boxW, 116, { r: 14, shadow: true, blur: 16 });
+    txt('今天想做点什么？', boxX + 20, boxY + 34, 14, C.ink, 600);
+    txt('描述你的 PPT 需求，或直接打开左侧「PPT 工作台」', boxX + 20, boxY + 60, 11.5, C.ink2, 400);
+    fillRR(boxX + 20, boxY + 76, boxW - 120, 28, 8, C.soft, C.line, 1);
+    txt('例如：用效果16 做一份 3 页的扫光开场…', boxX + 32, boxY + 91, 11, C.ink3, 400, 'left', 'middle');
+    button(boxX + boxW - 88, boxY + 76, 68, 28, '发送', { primary: true, size: 11 });
+    // left hint near the plugin entry
+    pill(SIDE.x + 8, 566, 152, 24, '↑ 点这里打开 PPT 工作台', '#e8f0ff', C.accent, 10.5);
+  }
+
+  // ---------- workbench ----------
+  const MODE_ROWS = [
+    ['动效模式', '按编号调用库内动效；效果 11–14 先问图片张数与复用。'],
+    ['学术模式', '按模板填充：先定配色和版式，再问校徽 / 校名 / 图片。'],
+    ['自由创作', '修改 / 创制；草稿只放 default-workspace\\free\\<日期-主题>\\，库内不存草稿。'],
+  ];
+  const STEPS = [
+    ['选模式', '动效 / 学术 / 自由创作'],
+    ['选效果', '输入编号，或去效果库按图挑'],
+    ['填素材', '图片张数与复用（11–14 必填）'],
+    ['确认发起', '看一眼摘要，再发起会话'],
+  ];
+  const RAIL_ITEMS = [
+    ['＋', '新建'], ['▦', '效果库'], ['▤', '我的草稿'], ['◷', '最近成品'], ['?', '帮助'],
+  ];
+  function railY(i) { return RAIL.y + 58 + i * 32; }
+  function drawRail(active) {
+    card(RAIL.x, RAIL.y, RAIL.w, RAIL.h, { r: 13, shadow: false, fill: '#ffffff', border: C.line });
+    fillRR(RAIL.x + 12, RAIL.y + 12, 30, 30, 9, '#2f6fed', null);
+    txt('P', RAIL.x + 27, RAIL.y + 28, 15, '#ffffff', 700, 'center', 'middle');
+    for (let i = 0; i < RAIL_ITEMS.length; i += 1) {
+      const y = railY(i);
+      const on = active === i;
+      if (on) fillRR(RAIL.x + 8, y, RAIL.w - 16, 28, 8, '#e8f0ff', null);
+      txt(RAIL_ITEMS[i][0], RAIL.x + 24, y + 14, 13, on ? C.accent : '#6b7789', 500, 'center', 'middle');
+      txt(RAIL_ITEMS[i][1], RAIL.x + 40, y + 14, 12, on ? C.accent : '#3b4759', on ? 700 : 500, 'middle', 'middle');
+    }
+    txt('v1.0.0', RAIL.x + 16, RAIL.y + RAIL.h - 16, 9.5, C.ink3, 400, 'middle', 'middle');
+  }
+  function drawStepBar(step) {
+    card(CT.x, CT.y, CT.w, 28, { r: 9, shadow: false, fill: '#f3f6fb', border: C.line });
+    txt('第 ' + step + ' / 4 步', CT.x + 14, CT.y + 15, 11.5, C.ink, 700, 'left', 'middle');
+    const s = STEPS[step - 1];
+    txt(s[0] + ' · ' + s[1], CT.x + 96, CT.y + 15, 10.5, C.ink2, 400, 'left', 'middle');
+    for (let i = 0; i < 4; i += 1) {
+      fillRR(CT.x + CT.w - 74 + i * 14, CT.y + 12, i + 1 === step ? 14 : 5, 5, 3,
+        i + 1 <= step ? C.ink : '#cfd8e4', null);
+    }
+  }
+  function drawActions() {
+    button(R.guide.x, R.guide.y, R.guide.w, R.guide.h, '? 引导', { size: 11.5 });
+    button(R.settings.x, R.settings.y, R.settings.w, R.settings.h, '工作台设置', { size: 11.5 });
+    txt('第一次用先看「? 引导」；写正文前仍会先问四要素', R.settings.x + R.settings.w + 12, R.settings.y + 16, 10.5, C.ink3, 400, 'left', 'middle');
+  }
+  function drawDemoCard(t) {
+    card(CT.x, 198, CT.w, 52, { r: 10, shadow: false, fill: '#ffffff', border: C.line });
+    txt('不知道从哪开始？', CT.x + 14, 219, 12, C.ink, 600, 'left', 'middle');
+    button(R.demo.x, R.demo.y, R.demo.w, R.demo.h, '一键体验示例', { size: 11.5 });
+    txt('会填好：动效模式 · 效果16 扫光动画（不用图片）· 不会自动发会话', R.demo.x + R.demo.w + 10, 220, 10, C.ink3, 400, 'left', 'middle');
+    if (t >= T.demoClick) {
+      txt('已填好：动效模式 · 效果16 扫光动画（第 2 步）；不会自动发会话，点「下一步」继续。',
+        CT.x + 14, 241, 10, C.accent, 500, 'left', 'middle');
+    }
+  }
+  function drawModeCard() {
+    card(CT.x, 262, CT.w, 244, { r: 12 });
+    txt('1. 选择模式', CT.x + 16, 286, 15, C.ink, 700);
+    txt('选完直接进第 2 步；写正文前仍会先问四要素', CT.x + CT.w - 16, 286, 10.5, C.ink3, 400, 'right');
+    for (let i = 0; i < 3; i += 1) {
+      const y = 302 + i * 66;
+      const on = i === 0;
+      fillRR(CT.x + 14, y, CT.w - 28, 58, 12, on ? '#f4f8ff' : '#ffffff', on ? '#b9cdf7' : C.line, 1);
+      txt(MODE_ROWS[i][0], CT.x + 30, y + 30, 14, C.ink, 700, 'left', 'middle');
+      txt(MODE_ROWS[i][1], CT.x + 150, y + 30, 11, C.ink2, 400, 'left', 'middle');
+      txt('›', CT.x + CT.w - 32, y + 30, 20, '#98a6ba', 400, 'center', 'middle');
+    }
+  }
+  function drawEffectCard(effect) {
+    card(CT.x, 262, CT.w, 156, { r: 12 });
+    txt('2. 选效果', CT.x + 16, 286, 15, C.ink, 700);
+    txt('填编号，或去效果库按图挑', CT.x + CT.w - 16, 286, 10.5, C.ink3, 400, 'right');
+    txt('效果编号', CT.x + 16, 302, 11, C.ink2, 500);
+    fillRR(CT.x + 2, R.effectLib.y - 2, 620, 48, 9, '#ffffff', '#cfd8e4', 1);
+    txt(effect || '如 效果16', CT.x + 20, R.effectLib.y + 22, 18, effect ? C.ink : C.ink3, 700, 'left', 'middle');
+    button(R.effectLib.x, R.effectLib.y, R.effectLib.w, R.effectLib.h, '效果库', { size: 12 });
+    txt('点效果库里的卡片会把编号带回来，选完自动回这一步。', CT.x + 16, 384, 10.5, C.ink3, 400);
+  }
+  function drawMaterialCard() {
+    card(CT.x, 262, CT.w, 226, { r: 12 });
+    txt('3. 填素材', CT.x + 16, 286, 15, C.ink, 700);
+    txt('效果 11–14 必填；其他效果可留空', CT.x + CT.w - 16, 286, 10.5, C.ink3, 400, 'right');
+    checkMark(CT.x + 26, 312, 6, C.good);
+    txt('效果16：不强制给图', CT.x + 40, 312, 11.5, C.good, 600, 'left', 'middle');
+    txt('图片（可直接选文件，存到工作区后交给会话）', CT.x + 16, 338, 10.5, C.ink2, 500);
+    button(CT.x + 2, 346, 78, 28, '选图片', { size: 11.5 });
+    txt('还没选图', CT.x + 92, 360, 10.5, C.ink3, 400, 'left', 'middle');
+    txt('图片张数与复用（可只写复用要求）', CT.x + 16, 398, 10.5, C.ink2, 500);
+    fillRR(CT.x + 2, 406, 610, 36, 9, '#ffffff', '#cfd8e4', 1);
+    txt('如 4 张全用 / 2 张只用其中 1 张', CT.x + 20, 424, 11.5, C.ink3, 400, 'left', 'middle');
+    txt('效果 11（经典 / 多图）、12、13、14 会按张数复用图片；给了文件就不必再手写张数。', CT.x + 16, 466, 10, C.ink3, 400);
+  }
+  function drawConfirmCard(t, effect) {
+    card(CT.x, 262, CT.w, 250, { r: 12 });
+    txt('确认发起', CT.x + 16, 286, 15, C.ink, 700);
+    const chips = ['动效模式', effect ? effect + ' 扫光动画' : '效果未定', '无图片', '还没提交'];
+    let cx = CT.x + 2;
+    for (let i = 0; i < chips.length; i += 1) {
+      const w = 24 + chips[i].length * 11;
+      pill(cx, 302, w, 24, chips[i], i === 0 ? '#e8f0ff' : C.soft, i === 0 ? C.accent : C.ink2, 10.5);
+      cx += w + 8;
+    }
+    button(R.start.x, R.start.y, R.start.w, R.start.h, '开始制作（工作台）', { primary: true, size: 12 });
+    button(R.start.x + R.start.w + 10, R.start.y, 92, 34, '复制提示词', { size: 11.5 });
+    button(R.start.x + R.start.w + 110, R.start.y, 92, 34, '预览提示词', { size: 11.5 });
+    txt('把效果和素材交给工作台 → 会话里仍会先问四要素，再按流程生成。', CT.x + 16, 392, 10, C.ink3, 400);
+    const perm = t >= T.startClick && t < T.permClick;
+    if (perm) {
+      fillRR(CT.x + 2, 418, CT.w - 4, 92, 10, C.warnBg, '#efd7a6', 1);
+      wrapText('这一步需要完全权限（PowerPoint、素材目录、临时目录读写）。确认后立即创建会话。',
+        CT.x + 16, 438, CT.w - 32, 11, C.warn, 600, 16, 2);
+      button(R.permRun.x, R.permRun.y, R.permRun.w, R.permRun.h, '以完全权限运行', { primary: true, size: 11 });
+      button(R.permRun.x + R.permRun.w + 8, R.permRun.y, 56, 28, '取消', { size: 11 });
+    }
+  }
+  function drawFooter(step) {
+    if (step >= 4) return;
+    card(CT.x, 638, CT.w, 30, { r: 9, shadow: false, fill: '#f8fafd', border: C.line });
+    txt('下一步：' + STEPS[step][0], CT.x + 14, 653, 11, C.ink2, 500, 'left', 'middle');
+    button(R.prev.x, R.prev.y, R.prev.w, R.prev.h, '上一步', { size: 11, disabled: step <= 1 });
+    button(R.next.x, R.next.y, R.next.w, R.next.h, '下一步', { size: 11, primary: true });
+  }
+  function drawProgressCard(t) {
+    const done = t >= T.genDone;
+    card(CT.x, 166, CT.w, done ? 156 : 214, { r: 12 });
+    txt('工作进度', CT.x + 16, 192, 14, C.ink, 700);
+    txt(done ? '本轮已完成' : '我自动推进；需要你选择时停在这里', CT.x + CT.w - 16, 192, 10.5, C.ink3, 400, 'right');
+    if (done) {
+      checkMark(CT.x + 26, 218, 7, C.good);
+      txt('运行完成 · 已生成成品', CT.x + 40, 218, 12, C.ink, 700, 'left', 'middle');
+      txt('当前成品：演示稿-效果16.pptx', CT.x + 16, 246, 11, C.ink2, 500);
+      button(CT.x + CT.w - 154, 234, 66, 26, '复制路径', { size: 10.5 });
+      button(CT.x + CT.w - 82, 234, 66, 26, '打开', { size: 10.5 });
+      pill(CT.x + 2, 274, 270, 26, '交付自检：✅ 交付 0 错误 · OPC 通过', C.goodBg, C.good, 10.5);
+      txt('提示：自动检查还会扫文字溢出与接缝；不改文件。', CT.x + 286, 288, 10, C.ink3, 400, 'left', 'middle');
+    } else {
+      const stages = [
+        [T.permClick, '正在创建会话并提交提示词…', '会话已创建'],
+        [30.0, '正在执行：pm_pptx_to_svg · 拆 SVG', '拆 SVG'],
+        [31.6, '正在执行：pm_svg_to_pptx · 合 PPTX', '合 PPTX'],
+        [34.2, '正在执行：pm_delivery_check · 交付检查', '交付检查'],
+        [36.0, '正在执行：render_preview · 预览渲染', '预览'],
+        [38.0, '正在整理成品与预览…', '整理'],
+      ];
+      let cur = stages[0];
+      for (const s of stages) if (t >= s[0]) cur = s;
+      txt('工作台正在运行，您的 ppt 在路上啦，请稍等', CT.x + 16, 224, 13.5, C.ink, 700);
+      txt(cur[1], CT.x + 16, 252, 12, C.ink2, 500);
+      txt(t < 29.9 ? '正在创建会话并提交提示词…' : '会话已创建 · 正在按效果16 扫光动画生成（示意）', CT.x + 16, 274, 10.5, C.ink3, 400);
+      const stageChips = ['1 页序', '2 素材与要求', '4 生成', '检查 / 后期'];
+      let sx = CT.x + 2;
+      for (let i = 0; i < stageChips.length; i += 1) {
+        const on = i === 2 || (i === 3 && t >= 34.2);
+        pill(sx, 294, 24 + stageChips[i].length * 11, 24, stageChips[i], on ? '#e8f0ff' : C.soft, on ? C.accent : C.ink3, 10.5);
+        sx += 24 + stageChips[i].length * 11 + 8;
+      }
+      const p = clampP(t, T.permClick, T.genDone);
+      fillRR(CT.x + 2, 334, CT.w - 4, 8, 4, '#e6ecf4', null);
+      fillRR(CT.x + 2, 334, Math.max(8, (CT.w - 4) * p), 8, 4, C.accent, null);
+      txt('已用时 ' + Math.floor(t - T.permClick) + 's · 共约 12s（示意）', CT.x + CT.w - 16, 358, 10, C.ink3, 400, 'right');
+    }
+  }
+  function miniSlide(x, y, w, h, index) {
+    ctx.save();
+    rr(x, y, w, h, 8); ctx.clip();
+    if (index === 0) {
+      const g = ctx.createLinearGradient(x, y, x + w, y + h);
+      g.addColorStop(0, '#0e3f78'); g.addColorStop(0.55, '#1c6db8'); g.addColorStop(1, '#0a2749');
+      ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+      ctx.beginPath(); ctx.moveTo(x + 24, y + 16); ctx.lineTo(x + w - 28, y + 16); ctx.lineTo(x + w - 66, y + h - 18); ctx.lineTo(x + 8, y + h - 18); ctx.closePath();
+      ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fill();
+      txt('开场 · 扫光', x + 22, y + 44, 15, '#ffffff', 700);
+      txt('PPT 效果库工作台', x + 22, y + 64, 10.5, 'rgba(255,255,255,0.8)', 400);
+    } else if (index === 1) {
+      ctx.fillStyle = '#fbfcfe'; ctx.fillRect(x, y, w, h);
+      fillRR(x + 16, y + 18, 64, 8, 4, '#2f6fed', null);
+      txt('核心观点', x + 16, y + 50, 14, C.ink, 700);
+      for (let i = 0; i < 3; i += 1) {
+        fillRR(x + 16, y + 66 + i * 16, w - 56 - i * 20, 8, 4, '#dbe5f3', null);
+      }
+      fillRR(x + w - 72, y + 18, 52, 76, 8, '#eaf1ff', null);
+    } else {
+      const g = ctx.createLinearGradient(x, y, x + w, y + h);
+      g.addColorStop(0, '#f7faff'); g.addColorStop(1, '#dbe8fb');
+      ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+      txt('THANK YOU', x + w / 2, y + h / 2 - 4, 15, '#1b365c', 700, 'center', 'middle');
+      txt('三模式 · 一键开工', x + w / 2, y + h / 2 + 18, 9.5, C.ink2, 400, 'center', 'middle');
+    }
+    ctx.restore();
+    fillRR(x, y, w, h, 8, null, 'rgba(20,40,70,0.15)', 1);
+  }
+  function drawPreviewCard() {
+    card(CT.x, 332, CT.w, 214, { r: 12 });
+    txt('预览', CT.x + 16, 356, 14, C.ink, 700);
+    txt('效果16 · 扫光动画 · 3 页示例（示意）', CT.x + CT.w - 16, 356, 10.5, C.ink3, 400, 'right');
+    const w = 228, h = 128, gap = 16;
+    for (let i = 0; i < 3; i += 1) {
+      const x = CT.x + 22 + i * (w + gap);
+      miniSlide(x, 374, w, h, i);
+      txt(['p01 开场', 'p02 内容', 'p03 结尾'][i], x + 2, 522, 10, C.ink3, 400);
+    }
+  }
+
+  // ---------- tour overlay & menu ----------
+  function drawTourMenu(t) {
+    ctx.save();
+    card(408, 196, 300, 222, { r: 12, shadow: true, blur: 26, shadowY: 10 });
+    txt('看哪种模式的引导？', 420, 218, 12.5, C.ink, 700);
+    txt('会切到那个模式，再按当前界面走一遍', 420, 234, 10.2, C.ink3, 400);
+    const opts = [
+      ['动效模式', '选效果 → 填素材 → 发起', true],
+      ['学术模式', '选配色 → 选版式 → 校徽 → 发起', false],
+      ['自由创作 · 修改', '原稿 → 编辑器 → 提交 → 发起', false],
+      ['自由创作 · 创制', '从零搭 → 编辑器 → 提交 → 发起', false],
+    ];
+    for (let i = 0; i < opts.length; i += 1) {
+      const y = 242 + i * 42;
+      const hover = i === 0 && t >= 9.6;
+      if (hover) fillRR(414, y, 288, 36, 8, '#e8f0ff', null);
+      txt(opts[i][0], 426, y + 14, 12, C.ink, hover ? 700 : 500, 'left', 'middle');
+      txt(opts[i][1], 426, y + 28, 9.5, C.ink3, 400, 'left', 'middle');
+      if (opts[i][2]) txt('当前', 694, y + 18, 9.5, C.ink3, 400, 'right', 'middle');
+    }
+    ctx.restore();
+  }
+  function tourTarget(idx) {
+    if (idx === 0) return { x: 408, y: 258, w: 802, h: 252 };
+    if (idx === 1) return { x: 1026, y: 308, w: 100, h: 52 };
+    if (idx === 2) return { x: 404, y: 330, w: 158, h: 42 };
+    return { x: 486, y: 162, w: 94, h: 36 };
+  }
+  const TOUR_TEXT = [
+    ['选模式', '动效模式：从效果库挑一个动效，按素材直接发起。'],
+    ['挑效果', '点「效果库」按图挑：卡片可放大，动效卡片可播视频；选中后编号自动回到这里。'],
+    ['发起会话', '确认效果、图数后点「发起」。'],
+    ['设置 / 帮助', '默认模式、预览页数、字号都在「工作台设置」里；帮助页还有固定顺序、自检与文档。'],
+  ];
+  function drawTourOverlay(idx) {
+    const target = tourTarget(idx);
+    const pad = 4;
+    const hole = { x: target.x - pad, y: target.y - pad, w: target.w + pad * 2, h: target.h + pad * 2 };
+    ctx.save();
+    ctx.fillStyle = 'rgba(8,12,20,0.72)';
+    ctx.fillRect(0, 0, W, hole.y);
+    ctx.fillRect(0, hole.y + hole.h, W, H - hole.y - hole.h);
+    ctx.fillRect(0, hole.y, hole.x, hole.h);
+    ctx.fillRect(hole.x + hole.w, hole.y, W - hole.x - hole.w, hole.h);
+    fillRR(hole.x, hole.y, hole.w, hole.h, 10, null, '#f5a623', 2.5);
+    const bx = 846, by = 498, bw = 336, bh = 162;
+    card(bx, by, bw, bh, { r: 13, fill: '#ffffff', shadow: true, blur: 28, shadowY: 12 });
+    txt('第 ' + (idx + 1) + ' / 4 步', bx + 16, by + 22, 10.5, C.ink3, 500);
+    for (let i = 0; i < 4; i += 1) {
+      fillRR(bx + bw - 74 + i * 14, by + 16, i === idx ? 14 : 5, 5, 3, i <= idx ? '#f5a623' : '#d7deea', null);
+    }
+    txt(TOUR_TEXT[idx][0], bx + 16, by + 44, 14, C.ink, 700);
+    wrapText(TOUR_TEXT[idx][1], bx + 16, by + 66, bw - 32, 11, C.ink2, 400, 16, 3);
+    txt('退出引导', bx + bw - 14, by + 22, 10, C.ink3, 400, 'right');
+    button(R.tourPrev.x, R.tourPrev.y, R.tourPrev.w, R.tourPrev.h, '上一步', { size: 11, disabled: idx === 0 });
+    button(R.tourNext.x, R.tourNext.y, R.tourNext.w, R.tourNext.h, idx === 3 ? '完成' : '下一步', { primary: true, size: 11 });
+    ctx.restore();
+  }
+
+  // ---------- save dialog ----------
+  function drawSaveDialog() {
+    ctx.save();
+    ctx.fillStyle = 'rgba(8,12,20,0.48)';
+    ctx.fillRect(0, 0, W, H);
+    const x = 400, y = 268, w = 480, h = 224;
+    card(x, y, w, h, { r: 14, shadow: true, blur: 34, shadowY: 14 });
+    txt('成品已生成', x + 20, y + 38, 16, C.ink, 700);
+    checkMark(x + w - 30, y + 30, 7, C.good);
+    wrapText('可存 = 复制到桌面成品目录；保存到草稿 = 存进「我的草稿」，不动桌面。', x + 20, y + 66, w - 40, 11, C.ink2, 400, 17, 2);
+    fillRR(x + 20, y + 108, w - 40, 34, 8, C.soft, C.line, 1);
+    txt('📄 演示稿-效果16.pptx', x + 34, y + 126, 12, C.ink, 500, 'left', 'middle');
+    txt('已生成 3 页 · 交付自检通过', x + w - 34, y + 126, 10.5, C.good, 500, 'right', 'middle');
+    button(x + 20, 408, 78, 32, '预览 PPT', { size: 11.5 });
+    button(x + 106, 408, 56, 32, '可存', { size: 11.5, primary: true });
+    button(R.saveDraft.x, R.saveDraft.y, R.saveDraft.w, R.saveDraft.h, '保存到草稿', { size: 11.5, primary: true });
+    button(x + 270, 408, 84, 32, '删除并返回', { size: 11.5 });
+    txt('保存到草稿后，可在「我的草稿」里继续编辑 / 继续修改 / 可存。', x + 20, y + 198, 10, C.ink3, 400);
+    ctx.restore();
+  }
+
+  // ---------- drafts page ----------
+  function drawDrafts(showGate, gateT) {
+    txt('我的草稿', CT.x, 128, 20, C.ink, 700);
+    txt('保留在工作区的未存盘 PPT：可以接着编辑、存到成品目录，或直接删掉文件', CT.x, 150, 10.5, C.ink2, 400);
+    button(CT.x + CT.w - 100, 100, 100, 30, '＋ 新建一册', { primary: true, size: 11.5 });
+    txt('导入一份已在工作区的草稿（可拖入或插入文件）：', CT.x, 180, 10.5, C.ink2, 400);
+    fillRR(CT.x, 190, 640, 32, 8, '#ffffff', '#cfd8e4', 1);
+    txt('草稿 pptx 的绝对路径', CT.x + 12, 206, 11, C.ink3, 400, 'left', 'middle');
+    button(CT.x + 648, 190, 112, 32, '加入草稿列表', { size: 11.5 });
+    card(CT.x, 240, CT.w, 150, { r: 12 });
+    fillRR(CT.x + 16, 262, 14, 14, 3, '#ffffff', '#b9c4d4', 1);
+    txt('演示稿-效果16.pptx', CT.x + 38, 270, 12.5, C.ink, 600, 'left', 'middle');
+    txt('…\\default-workspace\\drafts\\演示稿-效果16.pptx', CT.x + 16, 294, 10.2, C.ink3, 400);
+    txt('预览图：演示稿-效果16.p01.png', CT.x + 16, 314, 10.2, C.ink3, 400);
+    const btns = [
+      ['查看', 422, 50], ['继续编辑', 478, 78], ['继续修改', 562, 78], ['可存？', 646, 62], ['移除', 714, 50], ['删除文件', 770, 78],
+    ];
+    for (const b of btns) {
+      button(CT.x + b[1] - 408, 336, b[2], 30, b[0], { primary: b[0] === '继续编辑', size: 11 });
+    }
+    if (showGate) {
+      card(CT.x, 408, CT.w, 132, { r: 12, fill: '#f8fafd', shadow: false });
+      txt('《演示稿-效果16.pptx》', CT.x + 16, 434, 12, C.ink, 600);
+      txt('用哪个模式继续编辑这份草稿？', CT.x + 16, 458, 11, C.ink2, 400);
+      const activeMotion = gateT >= T.modeClick;
+      button(R.gateMotion.x, R.gateMotion.y, R.gateMotion.w, R.gateMotion.h, '动效模式', { primary: true, size: 11.5 });
+      button(512, 468, 84, 30, '学术模式', { size: 11.5 });
+      button(604, 468, 84, 30, '自由创作', { size: 11.5 });
+      button(696, 468, 60, 30, '取消', { size: 11.5 });
+      txt('草稿只作素材，原件不动。', CT.x + 16, 522, 10, C.ink3, 400);
+    }
+  }
+
+  // ---------- overlays ----------
+  function drawToast(text) {
+    if (!text) return;
+    const w = 40 + text.length * 12;
+    const x = CT.x + CT.w - w, y = 610;
+    ctx.save(); shadowOn(18, 0.2, 6);
+    fillRR(x, y, w, 36, 10, '#ffffff', C.line, 1);
+    ctx.restore();
+    checkMark(x + 18, y + 18, 7, C.good);
+    txt(text, x + 30, y + 18.5, 11.5, C.ink, 600, 'left', 'middle');
+  }
+  function drawCaption(t) {
+    const text = captionAt(t);
+    if (!text) return;
+    ctx.save();
+    ctx.font = '500 11.5px ' + FONT;
+    const w = ctx.measureText(text).width + 26;
+    fillRR(16, 8, w, 22, 11, 'rgba(8,12,20,0.72)', 'rgba(255,255,255,0.14)', 1);
+    txt(text, 29, 19.5, 11.5, '#ffffff', 500, 'left', 'middle');
+    ctx.restore();
+  }
+  function drawCursor(t) {
+    const p = cursorAt(t);
+    for (const click of CLICKS) {
+      const age = t - click.t;
+      if (age >= 0 && age <= 0.5) {
+        const e = age / 0.5;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(click.x, click.y, 5 + e * 24, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 * (1 - e)) + ')';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    const pressing = CLICKS.some((c) => t >= c.t && t < c.t + 0.14);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.scale(pressing ? 0.9 : 1, pressing ? 0.9 : 1);
+    shadowOn(6, 0.45, 3);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 16.5);
+    ctx.lineTo(4.2, 12.6);
+    ctx.lineTo(7.3, 19.4);
+    ctx.lineTo(10, 18.2);
+    ctx.lineTo(6.9, 11.5);
+    ctx.lineTo(12.6, 11.5);
+    ctx.closePath();
+    ctx.fillStyle = '#111827';
+    ctx.fill();
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.restore();
+  }
+  function drawEndCard(t) {
+    const p = clampP(t, T.end, T.end + 0.9);
+    if (p <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = p;
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#071226'); g.addColorStop(0.55, '#0d2c53'); g.addColorStop(1, '#081a33');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const rg = ctx.createRadialGradient(920, 120, 10, 920, 120, 520);
+    rg.addColorStop(0, 'rgba(86,160,255,0.28)'); rg.addColorStop(1, 'rgba(86,160,255,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+    pill(W / 2 - 98, 168, 196, 26, '演示动画 · 界面为示意重绘', 'rgba(255,255,255,0.10)', 'rgba(255,255,255,0.75)', 10.5);
+    txt('PPT 效果库工作台', W / 2, 290, 46, '#ffffff', 800, 'center', 'alphabetic');
+    txt('三模式 · 一键开工 · 草稿可续 · 手动渲染', W / 2, 344, 18, 'rgba(235,244,255,0.88)', 500, 'center', 'alphabetic');
+    fillRR(W / 2 - 60, 378, 120, 1, 0, 'rgba(255,255,255,0.22)', null);
+    txt('Windows · DeepSeek Harness · Microsoft PowerPoint', W / 2, 416, 13, 'rgba(220,235,255,0.62)', 400, 'center', 'alphabetic');
+    fillRR(W / 2 - 222, 462, 444, 44, 12, 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.16)', 1);
+    txt('github.com/HY-hue113/ppt-effects-workbench', W / 2, 489, 14, '#bcd8ff', 600, 'center', 'middle');
+    txt('v1.0.0 · 动效 / 学术 / 自由创作', W / 2, 548, 12, 'rgba(220,235,255,0.5)', 400, 'center', 'alphabetic');
+    ctx.restore();
+  }
+
+  // ---------- main draw ----------
+  function drawWorkbench(t, view) {
+    const step = wbStepAt(t);
+    const stage = stageAt(t);
+    const form = stage === 'form';
+    drawRail(view === 'drafts' ? 2 : 0);
+    if (view === 'drafts') {
+      drawDrafts(t >= T.continueClick, t);
+      return;
+    }
+    drawStepBar(step);
+    txt('PPT 效果库工作台', CT.x, 136, 21, C.ink, 700);
+    txt('三模式启动器：选模式与素材，一键发起会话；写正文前仍会先问你四要素。', CT.x, 154, 10.5, C.ink2, 400);
+    if (form) {
+      drawActions(t);
+      drawDemoCard(t);
+      if (step === 1) drawModeCard();
+      else if (step === 2) drawEffectCard(t >= T.demoClick ? '效果16' : '');
+      else if (step === 3) drawMaterialCard();
+      else drawConfirmCard(t, t >= T.demoClick ? '效果16' : '');
+      drawFooter(step);
+    } else {
+      drawProgressCard(t);
+      if (stage === 'result') drawPreviewCard();
+    }
+  }
+
+  function draw(t) {
+    const view = viewAt(t);
+    ctx.clearRect(0, 0, W, H);
+    drawDesktop();
+    drawDesktopIcons();
+    drawTaskbar(t >= T.open);
+    if (t >= T.open) {
+      const openP = clampP(t, T.open, T.open + 0.9);
+      ctx.save();
+      const cx = WIN.x + WIN.w / 2, cy = WIN.y + WIN.h / 2;
+      const s = 0.955 + 0.045 * ease(openP);
+      ctx.globalAlpha = openP;
+      ctx.translate(cx, cy);
+      ctx.scale(s, s);
+      ctx.translate(-cx, -cy);
+      drawWindowShell();
+      drawSidebar(t, view);
+      if (view === 'welcome') drawWelcome();
+      else if (view === 'wb' || view === 'drafts') drawWorkbench(t, view);
+      if (view !== 'welcome' && t >= T.guideClick && t < T.pickMotion) drawTourMenu(t);
+      const tour = tourAt(t);
+      if (tour >= 0) drawTourOverlay(tour);
+      if (t >= T.saveDialog && t < T.draftClick) drawSaveDialog();
+      if (view === 'drafts') {
+        const toast = (t >= T.modeClick + 0.15 && t < T.end - 1.6) ? '已按动效模式继续这份草稿' : '';
+        if (toast) drawToast(toast);
+      } else if (view === 'wb') {
+        const toast = (t >= T.draftClick + 0.2 && t < T.draftsClick - 0.15) ? '已保存到我的草稿' : '';
+        if (toast) drawToast(toast);
+      }
+      ctx.restore();
+    }
+    drawCaption(t);
+    if (t < T.end) drawCursor(t);
+    drawEndCard(t);
+  }
+
+  // ---------- playback & ui ----------
+  const ui = {
+    play: document.getElementById('playBtn'),
+    replay: document.getElementById('replayBtn'),
+    seek: document.getElementById('seek'),
+    clock: document.getElementById('clock'),
+    record: document.getElementById('recordBtn'),
+    note: document.getElementById('recNote'),
+  };
+  let t = 0;
+  let playing = true;
+  let recording = false;
+  let recStartedAt = 0;
+  let last = performance.now();
+  let raf = 0;
+  const params = new URLSearchParams(location.search);
+  if (params.get('autoplay') === '0') playing = false;
+
+  function fmt(sec) {
+    const s = Math.max(0, Math.min(T.duration, sec));
+    return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  }
+  function syncUi() {
+    if (ui.seek && document.activeElement !== ui.seek) ui.seek.value = String(t.toFixed(2));
+    if (ui.clock) ui.clock.textContent = fmt(t) + ' / ' + fmt(T.duration);
+    ui.play.textContent = playing ? '暂停' : '播放';
+  }
+  function frame(now) {
+    const dt = Math.min(0.06, Math.max(0, (now - last) / 1000));
+    last = now;
+    if (playing && !recording) {
+      t += dt;
+      if (t >= T.duration) { t = T.duration; playing = false; }
+    } else if (recording) {
+      t = Math.min(T.duration, (now - recStartedAt) / 1000);
+      if (t >= T.duration) { /* recording stop handled by recordDemo */ }
+    }
+    draw(t);
+    syncUi();
+    raf = requestAnimationFrame(frame);
+  }
+  function seekTo(v) {
+    t = clamp(Number(v) || 0, 0, T.duration);
+    draw(t);
+    syncUi();
+  }
+  ui.play.addEventListener('click', () => {
+    if (t >= T.duration) t = 0;
+    playing = !playing;
+    if (playing) { last = performance.now(); if (recording) { /* recording controls itself */ } }
+    syncUi();
+  });
+  ui.replay.addEventListener('click', () => {
+    t = 0; playing = true; last = performance.now(); recStartedAt = performance.now();
+    draw(0); syncUi();
+  });
+  ui.seek.addEventListener('input', (event) => { playing = false; seekTo(event.target.value); });
+  window.addEventListener('keydown', (event) => {
+    if (event.target && /input|textarea|select/i.test(event.target.tagName)) return;
+    if (event.code === 'Space') { event.preventDefault(); ui.play.click(); }
+    else if (event.key === 'ArrowRight') { event.preventDefault(); playing = false; seekTo(t + 1); }
+    else if (event.key === 'ArrowLeft') { event.preventDefault(); playing = false; seekTo(t - 1); }
+    else if (event.key === 'r' || event.key === 'R') { ui.replay.click(); }
+  });
+
+  function chooseMime() {
+    const mp4 = 'video/mp4;codecs=avc1.42E01E';
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(mp4)) return mp4;
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported('video/mp4')) return 'video/mp4';
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported('video/webm;codecs=vp9')) return 'video/webm;codecs=vp9';
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported('video/webm')) return 'video/webm';
+    return '';
+  }
+  async function recordDemo() {
+    if (recording) return null;
+    playing = false;
+    const mime = chooseMime();
+    if (!mime) throw new Error('当前浏览器不支持 MediaRecorder');
+    const stream = canvas.captureStream(FPS);
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 });
+    const chunks = [];
+    rec.ondataavailable = (event) => { if (event.data && event.data.size) chunks.push(event.data); };
+    const stopped = new Promise((resolve) => { rec.onstop = () => resolve(new Blob(chunks, { type: mime })); });
+    t = 0; draw(0); syncUi();
+    recording = true;
+    await new Promise((r) => setTimeout(r, 120));
+    rec.start(1000);
+    recStartedAt = performance.now();
+    last = performance.now();
+    await new Promise((resolve) => {
+      const check = () => { if (t >= T.duration) resolve(); else setTimeout(check, 80); };
+      check();
+    });
+    await new Promise((r) => setTimeout(r, 260));
+    recording = false;
+    rec.stop();
+    const blob = await stopped;
+    playing = false;
+    syncUi();
+    return blob;
+  }
+  async function downloadBlob(blob, filename) {
+    const a = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  ui.record.addEventListener('click', async () => {
+    if (recording) return;
+    ui.record.disabled = true;
+    playing = false;
+    ui.note.textContent = '录制中…（从开头实时录约 1 分钟）';
+    try {
+      const blob = await recordDemo();
+      const mime = chooseMime();
+      const ext = mime.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+      await downloadBlob(blob, 'ppt-effects-workbench-demo.' + ext);
+      ui.note.textContent = '已生成 ' + (blob.size / 1048576).toFixed(1) + ' MB · 已开始下载';
+    } catch (error) {
+      ui.note.textContent = '录制失败：' + (error.message || error);
+    } finally {
+      ui.record.disabled = false;
+    }
+  });
+
+  // public API for headless recording / tests
+  window.demo = {
+    duration: T.duration,
+    seek: seekTo,
+    play: () => { if (t >= T.duration) t = 0; playing = true; last = performance.now(); syncUi(); },
+    pause: () => { playing = false; syncUi(); },
+    record: recordDemo,
+    download: downloadBlob,
+    state: () => ({ t, playing, recording }),
+    mime: chooseMime,
+  };
+
+  draw(0);
+  syncUi();
+  raf = requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
