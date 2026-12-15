@@ -1921,7 +1921,11 @@ def apply_images(deck, files, only_pages=None, assign=None):
 
 
 def text_shapes(slide):
-    """这一页的文本框，按阅读顺序（上→下、左→右）；组合里的子形状也算。"""
+    """这一页的文本框，按阅读顺序（上→下、左→右）；组合里的子形状也算。
+
+    只收「文本框 / 占位符」以及有字的自选图形；没字的装饰矩形（016 的 20 个矩形、
+    19 页稿的 67 个图文框）不算——不然自动填文本会往装饰块里塞字。
+    """
     rows = []
 
     def walk(shapes):
@@ -1929,8 +1933,12 @@ def text_shapes(slide):
             if getattr(shape, 'shape_type', None) == 6 and hasattr(shape, 'shapes'):
                 walk(shape.shapes)
                 continue
-            if getattr(shape, 'has_text_frame', False):
-                rows.append(shape)
+            if not getattr(shape, 'has_text_frame', False):
+                continue
+            stype = str(getattr(shape, 'shape_type', '') or '')
+            if 'TEXT_BOX' not in stype and 'PLACEHOLDER' not in stype and not shape.text_frame.text.strip():
+                continue
+            rows.append(shape)
 
     walk(slide.shapes)
     rows.sort(key=lambda shape: (round((shape.top or 0) / EMU_PER_PT),

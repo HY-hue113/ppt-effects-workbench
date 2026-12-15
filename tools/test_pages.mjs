@@ -591,7 +591,9 @@ check(serverSrc.includes("manual_texts = ((self.compose or {}).get('manual') or 
 
 // 清点不漏：空文本框 / 四类图片载体（bg / bgFill / fill / pic，含组合图片填充）
 check(pageEditorSrc.includes("'empty': not shape.text_frame.text.strip()"),
-  '编辑器扫描把空文本框也收进来（19 页稿 155 个框、73 个空）')
+  '编辑器扫描把空文本框也收进来（19 页稿 88 个文本框、6 个空）')
+check(pageEditorSrc.includes("'frame': frame") && pageEditorSrc.includes("else 'autoshape'"),
+  '文本框按来源分类（textbox / placeholder / autoshape），装饰空自选图形不算')
 check(serverSrc.includes('def slide_carriers') && serverSrc.includes("out = {'bg': [], 'bgFill': [], 'fill': [], 'pic': []}"),
   '四类图片载体统一清点：bg / bgFill / fill / pic')
 check(serverSrc.includes("useBgFill") && serverSrc.includes("grpSpPr"),

@@ -42,11 +42,18 @@ def walk(shapes, page):
             yield from walk(shape.shapes, page)
             continue
         if getattr(shape, 'has_text_frame', False):
-            # 空文本框也要列出来：它们正是「待填」的框，漏掉会少算 73 个（实测 19 页稿 155 个框、73 个空）
+            # 空文本框也要列出来（它们正是「待填」的框）；但装饰性自选图形（矩形/图文框）没字的不算文本框，
+            # 否则 19 页稿会从 88 个文本框虚报成 155 个（67 个装饰空框）。
+            stype = str(getattr(shape, 'shape_type', '') or '')
+            frame = ('placeholder' if 'PLACEHOLDER' in stype
+                     else ('textbox' if 'TEXT_BOX' in stype else 'autoshape'))
+            if frame == 'autoshape' and not shape.text_frame.text.strip():
+                continue
             yield {
                 'page': page,
                 'shape': shape.name,
                 'kind': 'text',
+                'frame': frame,
                 'text': shape.text_frame.text,
                 'empty': not shape.text_frame.text.strip(),
                 'fontPt': shape_font_pt(shape),
