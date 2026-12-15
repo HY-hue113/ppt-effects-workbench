@@ -134,6 +134,7 @@
     <button class="primary" id="submitCompose">提交组合稿</button>
   </span>
   <label style="font-size:12px;display:flex;align-items:center;gap:5px;white-space:nowrap;flex:0 0 auto"><input type="checkbox" id="showHot" checked>显示热区</label>
+  <button id="render" title="把改过的页统一渲染（编辑不会自动渲染）">渲染</button>
   <button class="primary" id="save">保存为新文件</button>
   <button id="undo" title="有未保存的改字/换图时＝放弃它们；没有时＝撤销上一次写盘的操作（页操作 / 填文本 / 换图 / 换色）">撤销</button>
   <button id="show" title="在 PowerPoint 里放映本页（会抢焦点，快捷键 Shift+F5）">▶</button>
@@ -226,6 +227,13 @@
   async function load() {
     const data = await (await fetch('/api/data')).json();
     state.data = data;
+    const pendingList = data.pendingRender || [];
+    const renderBtn = $('render');
+    if (renderBtn) {
+      renderBtn.textContent = pendingList.length ? ('渲染（' + pendingList.length + ' 页）') : '渲染';
+      renderBtn.style.background = pendingList.length ? '#b26a00' : '';
+      renderBtn.title = pendingList.length ? ('有 ' + pendingList.length + ' 页改过还没出图，点这里统一渲染') : '重新渲染整册';
+    }
     $('file').textContent = data.file + (data.compose ? ' · 组合稿 ' + data.compose.runId : '');
     const thumbs = $('thumbs');
     thumbs.innerHTML = '';
@@ -390,23 +398,30 @@
   }
 
   // 改字/换图后只等脏页重渲（服务端只重画动过的页），再刷新这几张缩略图
-  async function waitDirty(pages, timeout) {
+  async function waitDirty(pages, timeout, force) {
     const list = (pages || []).filter(Boolean);
     if (!list.length) return 0;
-    state.stamp = Date.now();
-    list.forEach((page) => {
-      const thumb = document.querySelector('.thumb[data-page="' + page + '"] img');
-      if (thumb) thumb.src = '/api/preview?page=' + page + '&thumb=1&v=' + state.stamp;
-      if (page === state.page) $('shot').src = '/api/preview?page=' + page + '&t=' + state.stamp;
-    });
+    // 手动渲染模式（autoRender=false）：保存后不再等 / 不再自动出图；只有点「渲染」才走到这里等
+    const manual = state.data && state.data.autoRender === false;
+    if (manual && !force) return 0;
+    const touch = () => {
+      state.stamp = Date.now();
+      list.forEach((page) => {
+        const thumb = document.querySelector('.thumb[data-page="' + page + '"] img');
+        if (thumb) thumb.src = '/api/preview?page=' + page + '&thumb=1&v=' + state.stamp;
+        if (page === state.page) $('shot').src = '/api/preview?page=' + page + '&t=' + state.stamp;
+      });
+    };
+    touch();
     const started = Date.now();
     while (Date.now() - started < (timeout || 8000)) {
       let status = null;
       try { status = await (await fetch('/api/render-status')).json(); } catch (_error) { /* 忽略 */ }
       const dirty = (status && status.dirty) || [];
-      if (!dirty.length && !(status && status.refreshing)) return Date.now() - started;
+      if (!dirty.length && !(status && status.refreshing)) break;
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
+    touch();
     return Date.now() - started;
   }
 
@@ -420,18 +435,20 @@
       let status = { total: 0, done: 0 };
       try { status = await (await fetch('/api/render-status')).json(); } catch (_error) { /* 忽略 */ }
       const imgs = [...document.querySelectorAll('#thumbs img')];
-      const refreshing = !!status.total && status.done < status.total;
-      if (refreshing) {
+      const refreshing = !!status.refreshing;
+      const prefetching = !!status.prefetch && status.done < status.total;
+      const pending = (status.dirty || []).length;
+      if (refreshing || prefetching) {
         // 占位图也是合法图片（naturalWidth>0），所以按渲染进度决定要不要再拉一次
         imgs.forEach((img) => { img.src = img.src.replace(/&r=\d+$/, '') + '&r=' + Date.now(); });
       }
       const hint = document.getElementById('renderNote');
       if (hint) {
-        hint.textContent = refreshing
+        hint.textContent = (refreshing || prefetching)
           ? '预览渲染中 ' + status.done + ' / ' + status.total + ' 页（大稿子要等一会儿，可以先点页缩略图翻）'
-          : '';
+          : (pending ? pending + ' 页待渲染 —— 点「渲染」统一出图' : '');
       }
-      if (rounds > 240 || (!refreshing && status.total)) {
+      if (rounds > 240 || (!refreshing && !prefetching && status.total)) {
         imgs.forEach((img) => { img.src = img.src.replace(/&r=\d+$/, '') + '&r=' + Date.now(); });
         clearInterval(thumbPoll);
       }
@@ -726,8 +743,10 @@
     if (currentThumb && currentThumb.scrollIntoView) {
       try { currentThumb.scrollIntoView({ block: 'nearest' }); } catch (_error) { /* 忽略 */ }
     }
+    const pendingNow = (state.data.pendingRender || []).indexOf(state.page) >= 0;
     $('stageHint').style.display = 'flex';
-    $('stageHint').textContent = '预览渲染中…';
+    $('stageHint').textContent = pendingNow ? '这页改过，待渲染 —— 点右上角「渲染」统一出图' : '预览渲染中…';
+    $('shot').dataset.pending = pendingNow ? '1' : '';
     $('shot').dataset.retried = '';
     $('shot').src = '/api/preview?page=' + state.page + '&t=' + Date.now();
     drawHotspots();
@@ -942,7 +961,7 @@
       $('msg').textContent = '没有未保存的改字/换图（其它操作点下去就已经写盘了）';
       return true;
     }
-    busyShow('保存中…', '写回组合稿，只重渲动过的页');
+    busyShow('保存中…', '写回组合稿（不自动渲染，之后点「渲染」）');
     $('msg').textContent = '保存中…';
     const res = await fetch('/api/apply', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, images }) });
     const out = await res.json();
@@ -950,14 +969,38 @@
     if (!out.ok) { $('msg').textContent = '失败：' + out.error; return false; }
     const c = out.checks || {};
     $('checks').innerHTML = `检查：残留 <b class="${c.residue && c.residue.high ? 'bad' : 'ok'}">${c.residue ? c.residue.high : '?'}</b> · 溢出 <b class="${c.fit && c.fit.fail ? 'bad' : 'ok'}">${c.fit ? c.fit.fail : '?'}</b>`;
-    const dirty = out.rendered && out.rendered.length ? out.rendered : [];
-    $('msg').textContent = '已保存：' + out.file + (dirty.length ? '（只重渲第 ' + dirty.join('、') + ' 页）' : '');
+    const pending = out.pendingRender || [];
+    $('msg').textContent = '已保存：' + out.file
+      + (pending.length ? '（' + pending.length + ' 页待渲染，点右上角「渲染」统一出图）' : '');
     state.pendingText.clear(); state.pendingImage.clear();
-    if (dirty.length) await waitDirty(dirty, 15000);
     await load();
     return true;
   }
   $('save').onclick = () => savePending();
+
+  let renderBusy = false;
+  async function renderPending() {
+    if (renderBusy) return;
+    const pending = (state.data && state.data.pendingRender) || [];
+    if (!pending.length && !window.confirm('现在没有待渲染的页。要重新渲染整册吗？')) return;
+    renderBusy = true;
+    busyShow('渲染中…', pending.length ? ('只渲染 ' + pending.length + ' 页') : '整册重新渲染');
+    try {
+      const out = await (await fetch('/api/render', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(pending.length ? { pages: pending } : { all: true }),
+      })).json();
+      if (!out || !out.ok) { busyHide(); alert('渲染失败：' + ((out && out.error) || '未知错误')); renderBusy = false; return; }
+      await waitDirty(out.pages || [], 180000, true);
+      await load();
+    } catch (error) {
+      alert('渲染失败：' + error.message);
+    } finally {
+      renderBusy = false;
+      busyHide();
+    }
+  }
+  if ($('render')) $('render').onclick = () => renderPending();
 
   $('undo').onclick = async () => {
     const pending = state.pendingText.size + state.pendingImage.size;
@@ -1005,7 +1048,7 @@
     clearSelection();
     renderPanel();
   });
-  $('shot').onload = () => { $('stageHint').style.display = 'none'; };
+  $('shot').onload = () => { if ($('shot').dataset.pending === '1') return; $('stageHint').style.display = 'none'; };
   $('shot').onerror = () => {
     // 同样自愈一次：服务刚好在重启时，一次重试基本都能拿到
     const shot = $('shot');
@@ -1411,7 +1454,7 @@
   async function runFill() {
     if (fill.busy) return;
     fill.busy = true; fill.needConfirm = false; fill.note = '正在写入…';
-    busyShow('自动填文本…', '写入后只重渲动过的页');
+    busyShow('自动填文本…', '写入（不自动渲染，之后点「渲染」）');
     renderFillPanel();
     try {
       const out = await (await fetch('/api/fill', {
@@ -1423,13 +1466,13 @@
         fill.note = '写入失败：' + ((out && out.error) || '未知错误');
         renderFillPanel(); return;
       }
-      const pages = out.rendered || [];
+      const pendingFill = out.pendingRender || [];
       fill.rows = null; fill.pages = []; fill.hasText = false;
-      fill.note = '已写入 ' + (out.written || 0) + ' 个框，重渲第 ' + pages.join('、') + ' 页…';
+      fill.note = '已写入 ' + (out.written || 0) + ' 个框（' + pendingFill.length + ' 页待渲染）';
       renderFillPanel();
-      await waitDirty(pages, 30000);
       await load();
-      fill.note = '写好了：' + (out.written || 0) + ' 个框 · ' + pages.length + ' 页已重渲'
+      fill.note = '写好了：' + (out.written || 0) + ' 个框'
+        + (pendingFill.length ? ' · ' + pendingFill.length + ' 页待渲染 —— 点右上角「渲染」统一出图' : '')
         + (Number(out.skippedManual || 0) ? '　· 跳过 ' + out.skippedManual + ' 个手改框（要覆盖就勾上面的选项再填一次）' : '');
       if (state.insMode === 'fill') renderFillPanel();
     } catch (error) {
@@ -1512,7 +1555,7 @@
 
   async function runImageFill(pages) {
     if (!imgFiles.length) { if ($('imgMsg')) $('imgMsg').textContent = '先选图片'; return; }
-    busyShow('正在换图…', '换完后只重渲动过的页');
+    busyShow('正在换图…', '换图（不自动渲染，之后点「渲染」）');
     if ($('imgMsg')) $('imgMsg').textContent = '正在换图…';
     try {
       const files = [];
@@ -1523,11 +1566,10 @@
       })).json();
       if (!out.ok) { if ($('imgMsg')) $('imgMsg').textContent = '失败：' + out.error; return; }
       const skippedBg = (out.inheritedBgPages || []).length;
-      if ($('imgMsg')) $('imgMsg').textContent = '换好 ' + out.replaced + ' 张，只重渲第 ' + (out.pages || []).join('、') + ' 页…'
+      if ($('imgMsg')) $('imgMsg').textContent = '换好 ' + out.replaced + ' 张（' + (out.pages || []).length + ' 页待渲染 —— 点「渲染」统一出图）'
         + (skippedBg ? '（另有 ' + skippedBg + ' 页背景来自母版/版式，没换到 —— 点上面那排「把本册全部母版背景转成本页自己的」）' : '');
       lastSlots = [];
       state.slotTotal = 0;
-      await waitDirty(out.pages || [], 15000);
       await load();
     } catch (error) {
       if ($('imgMsg')) $('imgMsg').textContent = '失败：' + error.message;
@@ -1549,10 +1591,9 @@
         body: JSON.stringify({ files, pages, assign: imgAssign }),
       })).json();
       if (!out.ok) { $('imgMsg').textContent = '失败：' + out.error; return; }
-      $('imgMsg').textContent = '换好 ' + out.replaced + ' 张（页 ' + (out.pages || []).join(',') + '），只重渲这几页…';
+      $('imgMsg').textContent = '换好 ' + out.replaced + ' 张（页 ' + (out.pages || []).join(',') + '）—— 点「渲染」统一出图';
       imgAssign = {};
       lastSlots = [];
-      await waitDirty(out.pages || [], 15000);
       await load();
     } catch (error) {
       $('imgMsg').textContent = '失败：' + error.message;

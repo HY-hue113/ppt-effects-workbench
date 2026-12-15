@@ -282,7 +282,8 @@ check(editorHtmlSrc.includes('if (dragging) return;'), '拖拽过程中暂停缩
 check(editorHtmlSrc.includes('async function waitDirty'), '改字/换图后只等脏页重渲（waitDirty）')
 check(serverSrc.includes('class ComRender') && serverSrc.includes('def refresh_pages'),
   '服务端有常驻 COM 渲染器 + refresh_pages')
-check(serverSrc.includes("result['rendered'] = self.refresh_pages(dirty"), '/api/apply 只重渲脏页')
+check(serverSrc.includes("result['pendingRender'] = self.mark_dirty_pages(dirty") && serverSrc.includes("result['rendered'] = []"),
+  '/api/apply 只标脏，不自动重渲（等点「渲染」）')
 check(serverSrc.includes("'dirty': sorted(self.stale_pages)"), '/api/render-status 报脏页')
 check(serverSrc.includes("'/api/fill'") && serverSrc.includes('def fill_plan') && serverSrc.includes('def fill_slide'),
   '有 /api/fill（自动填文本）接口')
@@ -308,7 +309,7 @@ check(serverSrc.includes('def split_for_pages') && serverSrc.includes('from spli
 check(serverSrc.includes("payload.get('split')") && serverSrc.includes("payload.get('items')"),
   '/api/fill 支持 split / items / 单页三种入参')
 check(serverSrc.includes("summary['titleShape']"), '批量接口仍给单页兼容字段（工作台那块不坏）')
-check(serverSrc.includes("summary['rendered'] = self.refresh_pages(pages_used"), '批量写入也只重渲动过的页')
+check(serverSrc.includes("summary['pendingRender'] = self.mark_dirty_pages(pages_used"), '批量写入只标脏，不自动重渲')
 
 // 交互细节：拖排序不重渲 / 选框不残留 / 空白处取消选中 / 文案不误导
 check(serverSrc.includes('def permute_previews'), '拖排序只搬预览图、不整册重渲')
@@ -363,8 +364,10 @@ check(source.includes('setComposeError') && source.includes("composeError ? h('b
 check(source.includes('自动填文本（单页快填）') && source.includes('setFillOpen'),
   '第 3 步自动填文本默认收起，可展开')
 
-check(serverSrc.includes('def run_prefetch') && serverSrc.includes('Handler.prefetch_again = True'),
-  '页操作撞上整册预渲染时，跑完会再补一轮（不再靠缩略图逐页补）')
+check(serverSrc.includes('def mark_dirty_pages') && serverSrc.includes('self.mark_all_dirty()'),
+  '编辑/页操作只标脏、只作废旧图，不再起整册预渲染')
+check(serverSrc.includes("elif path == '/api/render'") && serverSrc.includes("self.refresh_pages(pages, reason='manual')"),
+  '手动「渲染」走 /api/render 统一出图')
 
 // 第三批：真撤销
 check(serverSrc.includes("'/api/undo'") && serverSrc.includes('def undo_once'), '服务端有撤销（/api/undo + undo_once）')
@@ -408,10 +411,15 @@ check(serverSrc.includes("'palette': (self.compose or {}).get('palette') or ''")
   '快照旁注记下当时的配色，撤销才能还原')
 
 // 预览与稿件不一致时自愈
-check(serverSrc.includes('rendered_stamp') && serverSrc.includes('current != (Handler.rendered_stamp'),
-  '预览请求发现 deck 换了版本会自愈重渲（换色漏页那种）')
-check(serverSrc.includes('not (Handler.refresh_active or 0)'),
-  '脏页重渲期间不自愈（否则每改一个字就整册重渲）')
+check(serverSrc.includes('手动渲染模式') && serverSrc.includes("self.send_header('x-pending', '1')")
+  && !serverSrc.includes('current != (Handler.rendered_stamp'),
+  '预览缺图只给占位图，不再自愈自动出图')
+check(serverSrc.includes("data['autoRender'] = False") && serverSrc.includes("data['pendingRender'] = sorted(self.stale_pages)"),
+  '/api/data 告诉前端「手动渲染」和待渲染页')
+check(editorHtmlSrc.includes('id="render"') && editorHtmlSrc.includes('function renderPending') && editorHtmlSrc.includes('autoRender === false'),
+  '编辑器有「渲染」按钮；等待逻辑在手动模式下不再轮询出图')
+check(serverSrc.includes("'refreshing': int(self.refresh_active or 0),") && serverSrc.includes("'prefetch': bool(self.prefetch_active)"),
+  'render-status 报 refreshing / prefetch（区分自动预渲染和手动渲染）')
 check(serverSrc.includes('Handler.rendered_stamp = _pdf_stamp(self.deck)'),
   '脏页重渲完 / 搬页后同步戳，别让守卫误判')
 

@@ -331,25 +331,11 @@ class Handler(BaseHTTPRequestHandler):
         target.write_text(json.dumps(self.compose, ensure_ascii=False, indent=2), encoding='utf-8')
 
     def invalidate_previews(self):
-        """页内容变了：清掉已渲染的预览，后台重渲染一轮。"""
-        for pattern in ('p*.png', 't*.png'):
-            for path in Path(self.tmp).glob(pattern):
-                try:
-                    path.unlink()
-                except Exception:  # noqa: BLE001
-                    pass
-        try:  # 内容变了：PDF 也过期，下次重新导出
-            (Path(self.tmp) / 'deck.pdf.stamp').unlink()
-        except Exception:  # noqa: BLE001
-            pass
-        if self.prefetch_active:
-            # 已有整册预渲染在跑：让它跑完再补一轮，并且下一轮必须全删重渲
-            Handler.prefetch_again = True
-            Handler.force_full = True
-            return
-        Handler.prefetch_active = True
-        Handler.force_full = True
-        threading.Thread(target=run_prefetch, args=(Handler,), daemon=True).start()
+        """页内容/页序变了：已渲染的预览全部作废，但**不自动渲染** —— 等用户点「渲染」统一出图。
+
+        旧版这里会起一整轮整册预渲染（改一下页就整册重画），现在只标脏。
+        """
+        self.mark_all_dirty()
 
     def refresh_pages(self, pages, reason=''):
         """只重渲脏页：删掉这几页的图，后台单页重渲（常驻 PowerPoint，约 0.5 秒/页）。
@@ -414,6 +400,29 @@ class Handler(BaseHTTPRequestHandler):
 
         threading.Thread(target=work, daemon=True).start()
         return wanted
+
+    def mark_dirty_pages(self, pages, reason=''):
+        """只标脏、不渲染：等用户点「渲染」统一出图（以前每个操作都自动重渲）。"""
+        wanted = sorted({int(page) for page in (pages or []) if int(page) > 0})
+        if not wanted:
+            return []
+        tmp = Path(self.tmp)
+        for page in wanted:
+            for name in ('p%02d.png' % page, 't%02d.png' % page):
+                try:
+                    (tmp / name).unlink()
+                except Exception:  # noqa: BLE001
+                    pass
+            self.stale_pages.add(page)
+        try:
+            (tmp / 'deck.pdf.stamp').unlink()
+        except Exception:  # noqa: BLE001
+            pass
+        return wanted
+
+    def mark_all_dirty(self):
+        total = int(getattr(self, 'total_pages', 0) or 0)
+        return self.mark_dirty_pages(list(range(1, total + 1))) if total else []
 
     def permute_previews(self, src, dst):
         """页序只是换了位置：把已渲染的 pNN / tNN 按新顺序搬家，一页都不用重渲。
@@ -738,17 +747,21 @@ class Handler(BaseHTTPRequestHandler):
                     'manual': self.compose.get('manual') or {},
                     'imageFill': self.compose.get('imageFill') or {},
                 }
+            data['autoRender'] = False
+            data['pendingRender'] = sorted(self.stale_pages)
             self.send_json(data)
             return
         if url.path == '/api/compose':
             self.send_json({'ok': True, 'compose': self.compose})
             return
         if url.path == '/api/render-status':
-            done = len(list(Path(self.tmp).glob('p[0-9][0-9].png')))
             total = int(getattr(self, 'total_pages', 0) or 0)
+            done = sum(1 for page_no in range(1, total + 1)
+                       if (Path(self.tmp) / ('p%02d.png' % page_no)).exists())
             self.send_json({'ok': True, 'done': done, 'total': total, 'busy': self.busy.is_set(),
                             'dirty': sorted(self.stale_pages),
-                            'refreshing': int(self.refresh_active or 0)})
+                            'refreshing': int(self.refresh_active or 0),
+                            'prefetch': bool(self.prefetch_active)})
             return
         if url.path == '/api/palettes':
             self.send_json({'ok': True, 'palettes': palettes_of(self.workspace)})
@@ -878,22 +891,14 @@ class Handler(BaseHTTPRequestHandler):
             query = parse_qs(url.query)
             page = int(query.get('page', ['1'])[0])
             thumb = query.get('thumb', ['0'])[0] == '1'
-            # 自愈兜底：deck 已经变了（换色/撤销等）但上一轮出图用的还是旧版本 → 立刻补一轮。
-            # 只靠 invalidate 的时序，碰上换色过程会漏页（实测出现过第 2 页还是紫色的旧图）。
-            if not self.prefetch_active and not (Handler.refresh_active or 0) and self.deck:
-                try:
-                    current = _pdf_stamp(self.deck)
-                    if current and current != (Handler.rendered_stamp or ''):
-                        Handler.rendered_stamp = current
-                        self.invalidate_previews()
-                except Exception:  # noqa: BLE001
-                    pass
+            # 手动渲染模式：不再因为"图没有/过期"就自动重渲（改一下整册重画的那个问题）。
+            # 只有用户点「渲染」（/api/render）才会出图；正在渲染（手动点的那一轮）时稍微等一下。
             out = Path(self.tmp) / ('p%02d.png' % page)
             if not out.exists():
-                # 后台正在重渲：缩略图最多等 2 秒（拿不到先给占位图，不拖住翻页）；
-                # 大图（舞台）多等一会儿，冷启动时别把灰占位图当成这一页。
                 got = self.render_lock.acquire(timeout=2.0 if thumb else 20.0)
-                if not got:
+                if got:
+                    self.render_lock.release()
+                if not out.exists():
                     body = placeholder_png()
                     self.send_response(200)
                     self.send_header('content-type', 'image/png')
@@ -901,19 +906,6 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_header('content-length', str(len(body)))
                     self.end_headers()
                     self._write(body)
-                    return
-                self.render_lock.release()
-                if thumb:
-                    self.kick_render(page)
-                    body = placeholder_png()
-                    self.send_response(200)
-                    self.send_header('content-type', 'image/png')
-                    self.send_header('content-length', str(len(body)))
-                    self.end_headers()
-                    self._write(body)
-                    return
-                if not self.ensure_render(page):
-                    self.send_json({'ok': False, 'error': '这一页渲染失败'}, 500)
                     return
             if thumb:
                 small = Path(self.tmp) / ('t%02d.png' % page)
@@ -950,7 +942,7 @@ class Handler(BaseHTTPRequestHandler):
         if path not in ('/api/apply', '/api/page/insert', '/api/page/delete', '/api/page/delete-many',
                         '/api/page/move', '/api/page/duplicate', '/api/submit', '/api/palette',
                         '/api/images', '/api/box', '/api/fill', '/api/undo',
-                        '/api/page/background-detach', '/api/page/background-master'):
+                        '/api/page/background-detach', '/api/page/background-master', '/api/render'):
             self.send_json({'ok': False, 'error': 'not found'}, 404)
             return
         length = int(self.headers.get('content-length', '0'))
@@ -1002,7 +994,8 @@ class Handler(BaseHTTPRequestHandler):
                 mark('apply')
                 if dirty:
                     # 只重渲动过的页（19 页稿原来要等整册 19 秒，现在一页 ~0.5 秒）
-                    result['rendered'] = self.refresh_pages(dirty, reason='apply')
+                    result['rendered'] = []
+                    result['pendingRender'] = self.mark_dirty_pages(dirty, reason='apply')
                     changed_texts = {}
                     for op in (payload.get('text') or []):
                         try:
@@ -1029,7 +1022,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         WRITE_SINGLE = ('/api/fill', '/api/box', '/api/images', '/api/page/move',
                         '/api/page/delete', '/api/page/delete-many', '/api/page/duplicate',
-                        '/api/page/background-detach', '/api/page/background-master')
+                        '/api/page/background-detach', '/api/page/background-master', '/api/render')
         if self.compose is None and path not in WRITE_SINGLE:
             self.send_json({'ok': False, 'error': '当前是单文件编辑模式，没有组合状态'}, 400)
             return
@@ -1271,7 +1264,8 @@ class Handler(BaseHTTPRequestHandler):
                         summary['deck'] = target
                     summary['written'] = written
                     summary['filled'] = names
-                    summary['rendered'] = self.refresh_pages(pages_used, reason='fill')
+                    summary['rendered'] = []
+                    summary['pendingRender'] = self.mark_dirty_pages(pages_used, reason='fill')
                     self.mark_manual(pages_used, 'text', filled_texts)
                     note = ('第 %s 页自动填文本' % '、'.join(str(n) for n in pages_used)
                             if len(pages_used) <= 3 else '第 %d 页自动填文本（%d 页）' % (pages_used[0], len(pages_used)))
@@ -1319,7 +1313,7 @@ class Handler(BaseHTTPRequestHandler):
                     mark('setbox')
                     save_pptx_inplace(prs, str(self.deck), notes='page_editor.box')
                     mark('save')
-                    self.refresh_pages([page], reason='box')
+                    self.mark_dirty_pages([page], reason='box')
                     self.mark_manual([page], 'box')
                     mark('kick')
                     self.save_compose()
@@ -1338,7 +1332,7 @@ class Handler(BaseHTTPRequestHandler):
                     if assign and not only:
                         only = [int(key) for key in assign.keys()]
                     result = apply_images(self.deck, files, only, assign)
-                    self.refresh_pages(result['pages'], reason='images')
+                    self.mark_dirty_pages(result['pages'], reason='images')
                     self.mark_manual(result['pages'], 'image')
                     if self.compose:      # 单文件模式没有组合状态，别往 None 上写
                         self.compose['imageFill'] = {'count': len(files), 'pages': result['pages'],
@@ -1384,7 +1378,7 @@ class Handler(BaseHTTPRequestHandler):
                     changed = []
                     unchanged = []
                     if partial:
-                        self.refresh_pages(picked, reason='palette')
+                        self.mark_dirty_pages(picked, reason='palette')
                         self.mark_manual(picked, 'palette')
                         # 用 slideN.xml 的字节比对判断"真的改了没有"（重渲是异步的，靠 png 会算不准）
                         after_xml = slide_part_bytes(self.deck, picked)
@@ -1409,6 +1403,23 @@ class Handler(BaseHTTPRequestHandler):
                                     'changed': changed, 'unchanged': unchanged,
                                     'raw': proc.stdout.decode('utf-8', 'replace')[-160:]})
                     return
+                elif path == '/api/render':
+                    # 手动渲染：把待渲染的页（或指定页 / 整册）统一出图
+                    wanted = payload.get('pages')
+                    if payload.get('all'):
+                        total = int(getattr(self, 'total_pages', 0) or 0)
+                        pages = list(range(1, total + 1))
+                    elif wanted:
+                        pages = sorted({int(x) for x in wanted if int(x) > 0})
+                    else:
+                        pages = sorted(self.stale_pages)
+                    if not pages:
+                        self.send_json({'ok': True, 'pages': [], 'pendingRender': 0})
+                        return
+                    rendered = self.refresh_pages(pages, reason='manual')
+                    self.send_json({'ok': True, 'pages': rendered,
+                                    'pendingRender': len(self.stale_pages)})
+                    return
                 elif path == '/api/page/background-detach':
                     if payload.get('all') or payload.get('pages'):
                         wanted = None if payload.get('all') else [int(x) for x in payload.get('pages')]
@@ -1416,7 +1427,7 @@ class Handler(BaseHTTPRequestHandler):
                         result = detach_backgrounds(self.deck, wanted)
                         done = result.get('pages') or []
                         if done:
-                            self.refresh_pages(done, reason='bg-detach')
+                            self.mark_dirty_pages(done, reason='bg-detach')
                             self.mark_manual(done, 'palette')
                             if self.compose:
                                 self.save_compose()
@@ -1426,7 +1437,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.snapshot('把背景转成本页自己的')
                     result = detach_page_background(self.deck, page_no)
                     if result.get('ok'):
-                        self.refresh_pages([page_no], reason='bg-detach')
+                        self.mark_dirty_pages([page_no], reason='bg-detach')
                         self.mark_manual([page_no], 'palette')
                         if self.compose:
                             self.save_compose()
@@ -1439,7 +1450,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.snapshot('替换母版背景（全册）')
                     result = replace_master_backgrounds(self.deck, files)
                     if result.get('ok'):
-                        self.refresh_pages(result['pages'], reason='bg-master')
+                        self.mark_dirty_pages(result['pages'], reason='bg-master')
                         self.mark_manual(result['pages'], 'palette')
                         if self.compose:
                             self.save_compose()
@@ -2607,7 +2618,11 @@ def prefetch_previews(handler_cls, deck, pages, chunk=8):
         try:
             write_atomic(target, pdf_png(pdf, page, 1280))
         except Exception:  # noqa: BLE001
-            pass
+            # PDF 出图失败（pymupdf 缺失/版本问题）→ 回退到常驻 COM 单页渲，别静默丢页
+            try:
+                handler_cls.ensure_render(handler_cls, page)
+            except Exception:  # noqa: BLE001
+                pass
 
 
 def run_prefetch(handler_cls):
