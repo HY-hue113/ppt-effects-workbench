@@ -474,7 +474,13 @@ check(serverSrc.includes("while extra > 0 and block"), '按目标页数补插主
 
 // 素材清单要带 dynamic / pageRule（工作区 free/assets.json 由 tools/free_assets.py 生成）
 {
-  const assetsPath = path.join(PLUGIN_ROOT, '..', 'free', 'assets.json')
+  // 插件仓库自带 free/assets.json；安装在 workspace/ppt-effects-workbench 时它就在插件目录里。
+  // 优先读插件自带的，没有再退回工作区的（旧布局 / 开发时用 workspace 的生成结果）。
+  const candidates = [
+    path.join(PLUGIN_ROOT, 'free', 'assets.json'),
+    path.join(PLUGIN_ROOT, '..', 'free', 'assets.json'),
+  ]
+  const assetsPath = candidates.find((file) => fs.existsSync(file)) || candidates[1]
   try {
     const assets = JSON.parse(fs.readFileSync(assetsPath, 'utf8'))
     const mats = assets.materials || {}
