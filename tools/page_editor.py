@@ -41,12 +41,14 @@ def walk(shapes, page):
         if shape.shape_type == 6 and hasattr(shape, 'shapes'):
             yield from walk(shape.shapes, page)
             continue
-        if getattr(shape, 'has_text_frame', False) and shape.text_frame.text.strip():
+        if getattr(shape, 'has_text_frame', False):
+            # 空文本框也要列出来：它们正是「待填」的框，漏掉会少算 73 个（实测 19 页稿 155 个框、73 个空）
             yield {
                 'page': page,
                 'shape': shape.name,
                 'kind': 'text',
                 'text': shape.text_frame.text,
+                'empty': not shape.text_frame.text.strip(),
                 'fontPt': shape_font_pt(shape),
                 'boxPt': [round(shape.left / EMU_PER_PT), round(shape.top / EMU_PER_PT),
                           round(shape.width / EMU_PER_PT), round(shape.height / EMU_PER_PT)],

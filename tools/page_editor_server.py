@@ -1521,6 +1521,39 @@ def load_materials(workspace):
     return items
 
 
+def slide_carriers(slide):
+    """这一页的四类图片载体各有哪些：bg / bgFill / fill / pic。
+
+    漏一类就会把「形状用幻灯片背景填充」「形状图片填充」当成没问题，
+    所以审图位、体检、换图计数都从这里取，不要各写一套。
+    """
+    xml = slide._element
+    out = {'bg': [], 'bgFill': [], 'fill': [], 'pic': []}
+
+    def name_of(node):
+        c = node.find('.//{%s}cNvPr' % P_NS)
+        return c.get('name') if c is not None else ''
+
+    bg = xml.find('.//{%s}bg' % P_NS)
+    if bg is not None and (bg.find('.//{%s}blip' % A_NS) is not None
+                           or bg.find('.//{%s}blipFill' % A_NS) is not None):
+        out['bg'].append('')
+    for sp in xml.iter('{%s}sp' % P_NS):
+        if sp.get('useBgFill') == '1':
+            out['bgFill'].append(name_of(sp))
+        sp_pr = sp.find('{%s}spPr' % P_NS)
+        if sp_pr is not None and sp_pr.find('.//{%s}blipFill' % A_NS) is not None:
+            out['fill'].append(name_of(sp))
+    for pic in xml.iter('{%s}pic' % P_NS):
+        out['pic'].append(name_of(pic))
+    # 组合级图片填充（grpSpPr 里的 blipFill）也算图片位：007 第 15 页就是 3 个组合图片
+    for grp in xml.iter('{%s}grpSp' % P_NS):
+        grp_pr = grp.find('{%s}grpSpPr' % P_NS)
+        if grp_pr is not None and grp_pr.find('.//{%s}blipFill' % A_NS) is not None:
+            out['pic'].append(name_of(grp))
+    return out
+
+
 def material_health(deck, material, first_page, pages, folder=None):
     """素材插入体检：声明 vs 实际。
 
@@ -1550,26 +1583,34 @@ def material_health(deck, material, first_page, pages, folder=None):
     declared = []
     for group in groups:
         for slot in (group.get('slots') or []):
-            declared.append((int(slot.get('page') or 1), str(slot.get('carrier') or '')))
+            declared.append((int(slot.get('page') or 1), str(slot.get('carrier') or ''),
+                             str(slot.get('shape') or '')))
     report['declared'] = len(declared)
     # 实际插进来的源页（裁剪版本里被去掉的页不算"缺失"）
     kept = [int(x) for x in (pages or [])]
     offsets = 0
-    for index, (src_page, carrier) in enumerate(declared):
+    REASONS = {'bg': '整页背景图丢了', 'bgFill': '形状的幻灯片背景填充丢了',
+               'fill': '形状的图片填充丢了', 'pic': '插入图片丢了'}
+    for index, (src_page, carrier, shape_name) in enumerate(declared):
         if kept and src_page not in kept:
             continue
         page = report['from'] + (kept.index(src_page) if kept and src_page in kept else (src_page - 1))
         if page < 1 or page > total:
-            report['missing'].append({'page': page, 'carrier': carrier, 'reason': '页不存在'})
+            report['missing'].append({'page': page, 'carrier': carrier, 'shape': shape_name,
+                                      'reason': '页不存在'})
             continue
         slide = prs.slides[page - 1]
-        xml = slide._element
-        has_bg = xml.find('.//' + qn('p:bg')) is not None and xml.find('.//' + qn('a:blip')) is not None
-        pics = [sh for sh in slide.shapes if sh.shape_type == 13]
-        if carrier == 'bg' and not has_bg:
-            report['missing'].append({'page': page, 'carrier': 'bg', 'reason': '整页背景图丢了'})
-        elif carrier == 'pic' and not pics:
-            report['missing'].append({'page': page, 'carrier': 'pic', 'reason': '插入图片丢了'})
+        carriers = slide_carriers(slide)
+        names = carriers.get(carrier)
+        if names is None:
+            ok = True          # 不认识的载体：不拦，但也不算漏
+        elif carrier == 'bg':
+            ok = bool(names)
+        else:
+            ok = (shape_name in names) if shape_name else bool(names)
+        if not ok:
+            report['missing'].append({'page': page, 'carrier': carrier, 'shape': shape_name,
+                                      'reason': REASONS.get(carrier, '图位丢了')})
         else:
             report['found'] += 1
     # 全幅不透明形状盖住底图
@@ -1739,6 +1780,7 @@ def pdf_png(pdf, page, width):
 
 
 A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main'
+P_NS = 'http://schemas.openxmlformats.org/presentationml/2006/main'
 R_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 
 
@@ -1758,14 +1800,27 @@ def image_refs(deck):
             # 找它挂在谁身上：背景 / 某个形状
             parent = blip
             label = '图片'
+            carrier = 'pic'
             while parent is not None:
                 tag = parent.tag.split('}')[-1]
                 if tag == 'sp':
                     name = parent.find('.//{http://schemas.openxmlformats.org/presentationml/2006/main}cNvPr')
-                    label = '形状 %s' % (name.get('name') if name is not None else '')
+                    label = '形状图片填充 %s' % (name.get('name') if name is not None else '')
+                    carrier = 'fill'
+                    break
+                if tag == 'pic':
+                    name = parent.find('.//{http://schemas.openxmlformats.org/presentationml/2006/main}cNvPr')
+                    label = '图片形状 %s' % (name.get('name') if name is not None else '')
+                    carrier = 'pic'
                     break
                 if tag == 'bg':
                     label = '背景图'
+                    carrier = 'bg'
+                    break
+                if tag == 'grpSp':
+                    name = parent.find('.//{http://schemas.openxmlformats.org/presentationml/2006/main}cNvPr')
+                    label = '组合图片 %s' % (name.get('name') if name is not None else '')
+                    carrier = 'pic'
                     break
                 parent = parent.getparent()
             offscreen = False
@@ -1783,8 +1838,15 @@ def image_refs(deck):
                             offscreen = left < 0 or top < 0
             except Exception:  # noqa: BLE001
                 pass
-            refs.append({'rid': rid, 'label': label, 'offscreen': offscreen})
-        pages.append({'page': index, 'slots': [row['label'] for row in refs], 'refs': refs})
+            refs.append({'rid': rid, 'label': label, 'carrier': carrier, 'offscreen': offscreen})
+        # 形状用「幻灯片背景填充」（useBgFill=1）：自己没有图片，跟着背景走，所以单独列
+        bgfill = []
+        for sp in slide._element.iter('{%s}sp' % P_NS):
+            if sp.get('useBgFill') == '1':
+                name = sp.find('.//{%s}cNvPr' % P_NS)
+                bgfill.append(name.get('name') if name is not None else '')
+        pages.append({'page': index, 'slots': [row['label'] for row in refs], 'refs': refs,
+                      'bgfill': bgfill})
     return pages
 
 

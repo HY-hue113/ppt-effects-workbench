@@ -226,6 +226,7 @@ check(source.includes("'&effect=' + encodeURIComponent(composeEffect.trim())"), 
 check(source.includes('组合稿还没提交：先回编辑器点'), '确认页提示组合稿未提交/0 页')
 check(source.includes('改用页级编辑器'), '旧版队列能切回新版编辑器')
 const serverSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'page_editor_server.py'), 'utf8')
+const pageEditorSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'page_editor.py'), 'utf8')
 const editorHtmlSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'page_editor.html'), 'utf8')
 const clientSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'client.js'), 'utf8')
 const freeKitSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'free_kit.py'), 'utf8')
@@ -587,6 +588,20 @@ check(editorHtmlSrc.includes('跳过') && editorHtmlSrc.includes('手改框'),
   '界面把「跳过 N 个手改框」说出来')
 check(serverSrc.includes("manual_texts = ((self.compose or {}).get('manual') or {}).get(str(page)"),
   '按框匹配手改记录（页 → 框名）')
+
+// 清点不漏：空文本框 / 四类图片载体（bg / bgFill / fill / pic，含组合图片填充）
+check(pageEditorSrc.includes("'empty': not shape.text_frame.text.strip()"),
+  '编辑器扫描把空文本框也收进来（19 页稿 155 个框、73 个空）')
+check(serverSrc.includes('def slide_carriers') && serverSrc.includes("out = {'bg': [], 'bgFill': [], 'fill': [], 'pic': []}"),
+  '四类图片载体统一清点：bg / bgFill / fill / pic')
+check(serverSrc.includes("useBgFill") && serverSrc.includes("grpSpPr"),
+  '形状用幻灯片背景填充（useBgFill）与组合图片填充（grpSpPr）都在清点里')
+check(serverSrc.includes("'bgfill': bgfill") && serverSrc.includes("'carrier': carrier"),
+  'image_refs 给每张图标出载体，并单列 useBgFill 形状')
+check(serverSrc.includes("REASONS = {'bg'") && serverSrc.includes("'bgFill': '形状的幻灯片背景填充丢了'"),
+  '素材体检按载体分别判断，bgFill/fill 不再落到 else 当作没问题')
+check(serverSrc.includes("ok = (shape_name in names) if shape_name else bool(names)"),
+  '体检带 shape 名逐形状核对')
 
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

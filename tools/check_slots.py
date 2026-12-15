@@ -136,6 +136,9 @@ def classify_shape(shape):
         pass
     if 'blipFill' in xml or '<a:blip ' in xml:
         return '图形框'
+    # useBgFill（幻灯片背景填充）不在这里算图形框：它是装饰性镂空块，
+    # 算进去会和压在它上面的标题报「文框被图形框覆盖」的假 FAIL（用户稿实测 4 处）。
+    # 这类形状在「图位清点」（slide_carriers.bgFill / image_refs.bgfill）里单独统计。
     if getattr(shape, 'shape_type', None) == 6:
         # 组合：里面有文字才算文框（纯装饰组合跳过）
         try:
