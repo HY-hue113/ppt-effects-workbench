@@ -8,7 +8,9 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 
 [![演示动画 · 点击播放](docs/demo/poster.png)](docs/demo/workbench-demo.mp4)
 
-[▶ 演示视频（MP4）](docs/demo/workbench-demo.mp4) · [网页版动画（单文件 HTML）](docs/demo/workbench-demo.html) · [分镜与提示词](docs/demo/PROMPT.md)
+[▶ 演示视频（68 秒 / 1080p MP4）](docs/demo/workbench-demo.mp4) · [网页版动画（单文件 HTML，可重录）](docs/demo/workbench-demo.html) · [分镜与提示词](docs/demo/PROMPT.md)
+
+> 演示里的 **DSH、工作台、页级编辑台** 是真实界面截图；成品页是 **PowerPoint 实际渲染**；生成中进度卡为界面示意（演示不调用模型、不消耗额度）。
 
 ![效果预览](preview/motion-022.jpg)
 
