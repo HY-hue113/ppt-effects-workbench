@@ -492,7 +492,7 @@ check(serverSrc.includes("if 'palette' in payload:") , '提交组合稿不再把
 // 手改记账 + 重跑保护
 check(serverSrc.includes('def mark_manual') && serverSrc.includes("self.compose.setdefault('manual', {})"),
   '编辑器把改过的页记进 compose.manual')
-check(serverSrc.includes("self.mark_manual(dirty, 'text')") && serverSrc.includes("self.mark_manual(result['pages'], 'image')"),
+check(serverSrc.includes("self.mark_manual(dirty, 'text', changed_texts)") && serverSrc.includes("self.mark_manual(result['pages'], 'image')"),
   '改字/换图/拖框/填文本/局部换色都记一笔')
 check(serverSrc.includes("'manual': self.compose.get('manual') or {}"), '/api/data 下发手改页清单')
 check(editorHtmlSrc.includes("' · 手改 ' + manualCount + ' 页'"), '流程条显示「手改 N 页」')
@@ -566,6 +566,17 @@ check(editorHtmlSrc.includes('traits.anim') && editorHtmlSrc.includes('页带动
   '编辑器体质条告诉用户这册有几页带动画')
 check(editorHtmlSrc.includes('删掉这些页会把该页动画一起删掉'),
   '删带动画的页时先说清后果')
+
+// 手改保护：框级记录 + 提示词规则
+check(serverSrc.includes('def mark_manual(self, pages, field, texts=None)') && serverSrc.includes("'texts': box_texts"),
+  '服务端把「手改」记到具体框（框名 → hash/text/at）')
+check(serverSrc.includes("self.mark_manual(dirty, 'text', changed_texts)") && serverSrc.includes("self.mark_manual(pages_used, 'text', filled_texts)"),
+  '改字(apply) 与自动填文本(fill) 都传具体框名给 mark_manual')
+check(source.includes('手改框清单') && source.includes('手改保护规则'), '提示词里给出手改框清单与保护规则')
+check(source.includes('不要再派给别的框（防重复）') && source.includes('汇总成一次询问'),
+  '提示词写清：同内容视为已填防重复、相似不同汇总一次问')
+check(serverSrc.includes('def _text_hash') && serverSrc.includes("re.sub(r'[\\s\\u3000]+'"),
+  '手改 hash 忽略空白（用于与文档比对同段）')
 
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

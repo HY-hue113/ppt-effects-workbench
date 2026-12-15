@@ -4342,9 +4342,28 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           if (Array.isArray(compose.pages) && compose.pages.length) lines.push('页数：' + compose.pages.length)
           // 页级编辑器记过"手改"的页：内容以用户为准，只加效果/动画
           {
-            const manual = compose.manual && typeof compose.manual === 'object' ? Object.keys(compose.manual) : []
+            const manualObj = compose.manual && typeof compose.manual === 'object' ? compose.manual : {}
+            const manual = Object.keys(manualObj)
             if (manual.length) {
               lines.push('手改页（用户已在页级编辑器逐页调过，内容不要重写）：第 ' + manual.join('、') + ' 页')
+              const detail = []
+              for (const page of manual) {
+                const row = manualObj[page] || {}
+                const boxTexts = row.texts && typeof row.texts === 'object' ? row.texts : {}
+                for (const [shape, rec] of Object.entries(boxTexts)) {
+                  const text = String((rec && rec.text) || '').replace(/\s+/g, ' ').slice(0, 60)
+                  detail.push('第 ' + page + ' 页「' + shape + '」= "' + text + '" (hash ' + String((rec && rec.hash) || '') + ')')
+                }
+              }
+              if (detail.length) {
+                lines.push('手改框清单（这些框的字是用户敲的，不要重写、不要换内容）：')
+                detail.forEach((one) => lines.push('  - ' + one))
+              }
+              lines.push('手改保护规则（必须遵守）：')
+              lines.push('  1) 手改框里的字不要重写、不要换内容；只加效果/动效。页面上别的地方也不要动。')
+              lines.push('  2) 如果用户随后上传了文档：文档里与手改框内容相同（忽略空白/标点/换行）的段落，视为已填 —— 不要改手改框，也不要再派给别的框（防重复）。')
+              lines.push('  3) 相似但不一样（同一段有差异）：不要自行决定；把所有这类情况汇总成一次询问（可以选保留手改 / 用文档的 / 逐条说），默认保留手改。')
+              lines.push('  4) 文档里有、框里没有的新段落：在「数量」那一问里问用户（占哪个空框 / 还是加页），别自己塞。')
             }
           }
         } else if (freePath === '创制') {

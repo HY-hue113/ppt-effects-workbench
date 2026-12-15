@@ -109,6 +109,11 @@ bundle 带客户端半 `client.js`：
     并回到「新建」第 2 步；
   - **我的草稿**：`DraftsModal` 的 `page` 模式，保留导入、查看、继续编辑 / 继续修改、可存？、移除、删除文件、全选删除；
   - **最近成品**：`ResultsPage` 读 `/ppt-workbench/recent`（桌面成品目录 + 工作区 `out/`，按 mtime 倒序，带同名预览图），
+- **手改保护（2026-12-15）**：组合稿 `compose.manual` 从「页+字段」细化为「页 → 框名 → `{hash, text, at}`」；
+  `/api/apply` 改字、`/api/fill` 自动填文本都会记框级记录；提示词把它列成「手改框清单」并附
+  4 条规则（不重写、同内容视为已填防重复、相似不同要汇总问、文档多出的段走数量一问）。
+  `compose.manual` 仍保留旧字段 `fields`（text/image/box/palette）以兼容。
+
     每行给 预览图 / 页级编辑 / 打开 PPT / 复制路径 / 在文件夹中显示。
 - **分模式步骤（2026-12-13）**：`MODE_STEPS` 给每个模式声明自己的步骤，根节点带 `data-mode` + `data-step`，
   收口 CSS 由步骤表生成（`div:has(> div > .w-k-<key>)` 隐藏整张卡，不是只隐藏标题）；卡片标题上的

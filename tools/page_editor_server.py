@@ -261,11 +261,23 @@ class Handler(BaseHTTPRequestHandler):
     def compose_dir(self):
         return Path(self.compose['deck']).parent if self.compose else None
 
-    def mark_manual(self, pages, field):
-        """记一笔「这几页被手改过」。用于重跑自动功能时保护用户的手工微调。"""
+    @staticmethod
+    def _text_hash(text):
+        """规范化后取短哈希：忽略空白/换行，用来比对「手改内容」与「上传文档」是否同一段。"""
+        import hashlib
+        flat = re.sub(r'[\s\u3000]+', '', str(text or ''))
+        return hashlib.sha1(flat.encode('utf-8')).hexdigest()[:12]
+
+    def mark_manual(self, pages, field, texts=None):
+        """记一笔「这几页被手改过」。用于重跑自动功能时保护用户的手工微调。
+
+        texts: {页号: {框名: 文本}} —— 框级记录（hash + 内容摘要 + 时间），
+        给会话填充时判断「这段用户手改过」以及「文档里同一段要视为已填」。
+        """
         if not self.compose:
             return
         manual = self.compose.setdefault('manual', {})
+        texts = texts or {}
         for page in pages or []:
             try:
                 page = int(page)
@@ -277,7 +289,15 @@ class Handler(BaseHTTPRequestHandler):
             fields = list(row.get('fields') or [])
             if field not in fields:
                 fields.append(field)
-            manual[str(page)] = {'fields': fields, 'at': time.strftime('%Y-%m-%dT%H:%M:%S')}
+            box_texts = dict(row.get('texts') or {})
+            for shape, text in (texts.get(page) or texts.get(str(page)) or {}).items():
+                box_texts[str(shape)] = {
+                    'hash': self._text_hash(text),
+                    'text': str(text or '')[:120],
+                    'at': time.strftime('%Y-%m-%dT%H:%M:%S'),
+                }
+            manual[str(page)] = {'fields': fields, 'texts': box_texts,
+                                 'at': time.strftime('%Y-%m-%dT%H:%M:%S')}
 
     def work_deck(self):
         """写入目标：组合模式就是组合稿本身；单文件模式第一次写之前先复制出 <原件>.edited.pptx。
@@ -967,7 +987,18 @@ class Handler(BaseHTTPRequestHandler):
                 if dirty:
                     # 只重渲动过的页（19 页稿原来要等整册 19 秒，现在一页 ~0.5 秒）
                     result['rendered'] = self.refresh_pages(dirty, reason='apply')
-                    self.mark_manual(dirty, 'text')
+                    changed_texts = {}
+                    for op in (payload.get('text') or []):
+                        try:
+                            page_no = int(op.get('page') or 0)
+                        except Exception:  # noqa: BLE001
+                            continue
+                        shape_name = str(op.get('shape') or '')
+                        if page_no and shape_name:
+                            changed_texts.setdefault(page_no, {})[shape_name] = str(op.get('text') or '')
+                    self.mark_manual(dirty, 'text', changed_texts)
+                    if self.compose:
+                        self.save_compose()      # 手改记录落盘：重启/提交后还在
                 else:
                     self.invalidate_previews()
                 mark('refresh-kick')
@@ -1192,12 +1223,14 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError('这些页没有能写进去的文本框')
                     written = 0
                     names = []
+                    filled_texts = {}
                     for page, ops in planned:
                         for shape, text, _kind in ops:
                             set_text_keep_format(shape, text)
                             written += 1
                             if shape.name not in names:
                                 names.append(shape.name)
+                            filled_texts.setdefault(int(page), {})[shape.name] = str(text)
                     # 单文件模式写 .edited.pptx（不动用户原件），并把 deck 指过去，后续按它继续
                     base = Path(getattr(Handler, 'deck_origin', '') or self.deck)
                     target = (str(self.deck) if self.compose
@@ -1209,7 +1242,7 @@ class Handler(BaseHTTPRequestHandler):
                     summary['written'] = written
                     summary['filled'] = names
                     summary['rendered'] = self.refresh_pages(pages_used, reason='fill')
-                    self.mark_manual(pages_used, 'text')
+                    self.mark_manual(pages_used, 'text', filled_texts)
                     note = ('第 %s 页自动填文本' % '、'.join(str(n) for n in pages_used)
                             if len(pages_used) <= 3 else '第 %d 页自动填文本（%d 页）' % (pages_used[0], len(pages_used)))
                     if self.compose:
