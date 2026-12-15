@@ -3867,6 +3867,7 @@ async function readJsonResponse(response, label) {
         } catch (_error) { return false }
       })
       const [tourStep, setTourStep] = React.useState(0)
+      const [tourMenu, setTourMenu] = React.useState(null)
       const closeTour = () => {
         try { localStorage.setItem(TOUR_KEY, '1') } catch (_error) {}
         setTourOpen(false)
@@ -3878,6 +3879,27 @@ async function readJsonResponse(response, label) {
         setStep(1)
         setTourStep(0)
         setTourOpen(true)
+      }
+      // 引导选择浮窗：点「? 引导」/「重看新手导引」先选看哪种模式的引导
+      const TOUR_CHOICES = [
+        { key: 'motion', label: '动效模式', mode: 'motion', hint: '选效果 → 填素材 → 发起' },
+        { key: 'academic', label: '学术模式', mode: 'academic', hint: '选配色 → 选版式 → 校徽 → 发起' },
+        { key: 'free-修改', label: '自由创作 · 修改', mode: 'free', freePath: '修改', hint: '原稿 → 编辑器 → 提交 → 发起' },
+        { key: 'free-创制', label: '自由创作 · 创制', mode: 'free', freePath: '创制', hint: '从零搭 → 编辑器 → 提交 → 发起' },
+      ]
+      const openTourMenu = (event) => {
+        const box = event && event.currentTarget ? event.currentTarget.getBoundingClientRect() : null
+        const width = 292
+        setTourMenu({
+          left: box ? Math.max(10, Math.min(window.innerWidth - width - 10, box.left)) : Math.max(10, (window.innerWidth - width) / 2),
+          top: box ? Math.min(window.innerHeight - 250, box.bottom + 6) : 120,
+        })
+      }
+      const pickTour = (choice) => {
+        setTourMenu(null)
+        setMode(choice.mode)
+        if (choice.freePath) setFreePath(choice.freePath)
+        openTour()
       }
       // 空态「一键体验示例」：只把参数填好，不发会话
       const startDemo = () => {
@@ -6866,6 +6888,45 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             ),
           ),
         )) : null,
+        tourMenu ? h('div', {
+          style: { position: 'fixed', inset: 0, zIndex: 3900 },
+          onClick: () => setTourMenu(null),
+        },
+        h('div', {
+          role: 'dialog', 'aria-label': '选择要看的引导',
+          style: {
+            position: 'fixed', left: tourMenu.left, top: tourMenu.top, width: 292,
+            background: 'var(--dsw-alias-bg-layer-2, #fff)',
+            color: 'var(--dsw-alias-label-primary, #1b2430)',
+            border: '1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08))',
+            borderRadius: 12, padding: 10,
+            boxShadow: '0 16px 44px rgba(0,0,0,.28)',
+          },
+          onClick: (event) => event.stopPropagation(),
+        },
+        h('div', { style: { fontSize: 12.5, fontWeight: 700, padding: '2px 6px 2px' } }, '看哪种模式的引导？'),
+        h('div', { style: { fontSize: 11, opacity: 0.6, padding: '0 6px 8px' } }, '会切到那个模式，再按当前界面走一遍'),
+        TOUR_CHOICES.map((choice) => {
+          const current = mode === choice.mode && (choice.mode !== 'free' || freePath === choice.freePath)
+          return h('button', {
+            key: choice.key, type: 'button',
+            onClick: () => pickTour(choice),
+            style: {
+              display: 'flex', alignItems: 'center', gap: 8, width: '100%',
+              padding: '8px 10px', borderRadius: 8, border: 0, cursor: 'pointer',
+              background: current ? 'var(--dsw-alias-interactive-bg-hover)' : 'transparent',
+              color: 'inherit', textAlign: 'left', fontFamily: 'inherit', fontSize: 13,
+            },
+          },
+          h('span', { style: { display: 'flex', flexDirection: 'column', gap: 1 } },
+            h('span', { style: { fontWeight: current ? 700 : 500 } }, choice.label),
+            h('span', { style: { fontSize: 10.5, opacity: 0.55 } }, choice.hint),
+          ),
+          current ? h('span', { style: { marginLeft: 'auto', fontSize: 10.5, opacity: 0.65 } }, '当前') : null,
+          )
+        }),
+        ),
+        ) : null,
         tourOpen ? h(SpotlightTour, {
           steps: mode === 'free'
             ? ((freeLegacy ? TOUR_BY_MODE_LEGACY.free : TOUR_BY_MODE.free)[freePath]
@@ -7126,8 +7187,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         h('div', { style: S.actionsRow },
           h('button', {
             type: 'button', style: S.button, 'data-tour': 'tour-open',
-            title: '重看当前模式的四步导览（Esc 退出，←/→ 翻步）',
-            onClick: openTour,
+            title: '选一种模式的引导来看（Esc 退出，←/→ 翻步）',
+            onClick: openTourMenu,
           }, '? 引导'),
           h('button', {
             type: 'button', style: S.button, 'data-tour': 'settings-open',
@@ -9079,7 +9140,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         h('div', { style: S.card, className: 'w-help-card' },
           h('div', { style: S.cardHead },
             h('span', { style: S.cardTitle }, '固定顺序'),
-            h('button', { type: 'button', style: S.button, onClick: openTour }, '重看新手导引'),
+            h('button', { type: 'button', style: S.button, onClick: openTourMenu }, '重看新手导引'),
           ),
           STEPS.map(([no, name, text]) => h('div', { key: no, style: S.stepRow },
             h('span', { style: S.stepNo }, no),

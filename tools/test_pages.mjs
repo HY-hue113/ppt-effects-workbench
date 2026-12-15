@@ -691,5 +691,16 @@ check(source.includes("row.id === '效果16'") && source.includes('const EFFECT_
 check(!/background: '#102c52'/.test(source) && source.includes('var(--dsw-alias-bg-layer-2, #102c52)')
   && source.includes('var(--dsw-alias-label-secondary, #cfe0f6)') && source.includes('var(--dsw-alias-state-primary, #1d5fa7)'),
   '侧栏背景 / 文字 / 选中色都跟宿主主题 token（带 fallback）')
+// 引导选择浮窗：点「? 引导」先选看哪种模式（2026-12-15）
+check(source.includes("'看哪种模式的引导？'") && source.includes('const TOUR_CHOICES')
+  && source.includes('const openTourMenu') && source.includes('const pickTour'),
+  '点引导先弹小浮窗，选模式后再开始')
+check(source.includes('动效模式') && source.includes('学术模式') && source.includes('自由创作 · 修改')
+  && source.includes('自由创作 · 创制') && source.includes('选效果 → 填素材 → 发起'),
+  '浮窗列出 4 个入口：动效 / 学术 / 自由创作修改 / 自由创作创制')
+check(source.includes('setMode(choice.mode)') && source.includes('if (choice.freePath) setFreePath(choice.freePath)')
+  && source.includes('openTour()'), '选完会切到对应模式/路径再开始引导')
+check((source.match(/onClick: openTourMenu/g) || []).length === 2,
+  '顶栏「? 引导」和帮助页「重看新手导引」都先出选择浮窗')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
