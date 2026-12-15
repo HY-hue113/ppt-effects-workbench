@@ -3707,6 +3707,7 @@ async function readJsonResponse(response, label) {
       const [showResultMore, setShowResultMore] = React.useState(false)
       const [galleryView, setGalleryView] = React.useState(null)
       const [feedback, setFeedback] = React.useState('')
+      const [demoNote, setDemoNote] = React.useState('')
       const [tasks, setTasks] = React.useState([])
       const [jobQueue, setJobQueue] = React.useState([])
       const [jobBusy, setJobBusy] = React.useState(false)
@@ -3877,6 +3878,18 @@ async function readJsonResponse(response, label) {
         setStep(1)
         setTourStep(0)
         setTourOpen(true)
+      }
+      // 空态「一键体验示例」：只把参数填好，不发会话
+      const startDemo = () => {
+        const list = EFFECT_PREVIEWS || []
+        const item = list.find((row) => row.id === '效果16') || list.find((row) => row.group === 'motion')
+        if (!item) { setDemoNote('效果库里没找到示例效果，换一个也行。'); return }
+        setMode('motion')
+        setEffect(item.id)
+        setImgPaths([])
+        setCount('')
+        setStep(2)
+        setDemoNote('已填好：动效模式 · ' + item.id + ' ' + (item.name || '') + '（第 2 步）；不会自动发会话，点「下一步」继续。')
       }
       const focusTourTarget = (label) => {
         if (!label) return
@@ -6995,14 +7008,16 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           style: {
             width: 148, flex: '0 0 148px', position: 'sticky', top: 0, zIndex: 20,
             height: 'calc(100vh - 96px)', minHeight: 360,
-            background: '#102c52', borderRadius: 14, padding: '12px 8px',
+            background: 'var(--dsw-alias-bg-layer-2, #102c52)',
+            border: '1px solid var(--dsw-alias-border-l2, transparent)',
+            borderRadius: 14, padding: '12px 8px',
             display: 'flex', flexDirection: 'column', gap: 4,
-            color: '#cfe0f6', fontSize: 13,
+            color: 'var(--dsw-alias-label-secondary, #cfe0f6)', fontSize: 13,
           },
         },
         h('div', {
           style: {
-            width: 34, height: 34, borderRadius: 9, background: '#1d5fa7', color: '#fff',
+            width: 34, height: 34, borderRadius: 9, background: 'var(--dsw-alias-state-primary, #1d5fa7)', color: '#fff',
             display: 'grid', placeItems: 'center', fontWeight: 700, margin: '0 0 10px 6px',
           },
         }, 'P'),
@@ -7018,8 +7033,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             display: 'flex', alignItems: 'center', gap: 9, width: '100%',
             padding: '9px 10px', borderRadius: 9, border: 0, cursor: 'pointer',
             fontFamily: 'inherit', fontSize: 13, textAlign: 'left',
-            background: navActive === key ? '#1d5fa7' : 'transparent',
-            color: navActive === key ? '#fff' : '#cfe0f6',
+            background: navActive === key ? 'var(--dsw-alias-state-primary, #1d5fa7)' : 'transparent',
+            color: navActive === key ? '#fff' : 'var(--dsw-alias-label-secondary, #cfe0f6)',
           },
         }, h('span', { style: { width: 18, textAlign: 'center', opacity: 0.95 } }, icon), h('span', null, label))),
         ) : null,
@@ -7124,6 +7139,18 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             },
           }, '工作台设置'),
           h('span', { style: S.cardNote }, '第一次用先看「? 引导」；写正文前仍会先问四要素'),
+        ),
+        h('div', { style: S.card },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
+            h('span', { className: 'w-new-mark', style: { fontSize: 13, fontWeight: 600 } }, '不知道从哪开始？'),
+            h('button', {
+              type: 'button', style: S.primary, 'data-tour': 'demo-fill',
+              title: '只填好动效模式 + 效果16；不会直接发会话',
+              onClick: startDemo,
+            }, '一键体验示例'),
+            h('span', { style: S.cardNote }, '会填好：动效模式 · 效果16 扫光动画（单页、不用图片）；只填参数，不会直接发会话'),
+            demoNote ? h('span', { style: { ...S.cardNote, color: 'var(--dsw-alias-state-primary)' }, role: 'status' }, demoNote) : null,
+          ),
         ),
         h('div', {
           className: (generating || lastStep) ? '' : 'w-hide',

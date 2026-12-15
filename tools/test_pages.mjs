@@ -683,5 +683,13 @@ check(source.includes("event.key === 'ArrowRight'") && source.includes("event.ke
   '引导支持 ←/→ 翻步、Esc 退出，目标不在屏幕上会提示')
 check(source.includes('TOUR_BY_MODE_LEGACY') && source.includes('[data-tour="editor-open"]'),
   '自由创作新版走编辑器卡（editor-open），旧版队列流程用单独的引导')
+// 空态「一键体验示例」+ 侧栏主题跟随
+check(source.includes("'一键体验示例'") && source.includes('const startDemo') && source.includes('setEffect(item.id)')
+  && source.includes('不会直接发会话'), '空态有「一键体验示例」：只填参数，不发会话')
+check(source.includes("row.id === '效果16'") && source.includes('const EFFECT_PREVIEWS'),
+  '示例优先用效果16（单页、不用图片）')
+check(!/background: '#102c52'/.test(source) && source.includes('var(--dsw-alias-bg-layer-2, #102c52)')
+  && source.includes('var(--dsw-alias-label-secondary, #cfe0f6)') && source.includes('var(--dsw-alias-state-primary, #1d5fa7)'),
+  '侧栏背景 / 文字 / 选中色都跟宿主主题 token（带 fallback）')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
