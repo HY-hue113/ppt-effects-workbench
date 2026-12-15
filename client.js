@@ -2612,6 +2612,7 @@ async function readJsonResponse(response, label) {
       const [verifyBusy, setVerifyBusy] = React.useState(false)
       const [verifyNote, setVerifyNote] = React.useState('')
       const [editorBusy, setEditorBusy] = React.useState(false)
+      const [editorUrl, setEditorUrl] = React.useState('')
       const [layoutBusy, setLayoutBusy] = React.useState(false)
       const [layoutNote, setLayoutNote] = React.useState('')
       const runLayoutCheck = async () => {
@@ -2644,12 +2645,15 @@ async function readJsonResponse(response, label) {
         if (editorBusy) return
         setEditorBusy(true)
         setVerifyNote('正在启动页级编辑台…')
+        setEditorUrl('')
         try {
           const response = await fetch('/ppt-workbench/page-editor-open?path=' + encodeURIComponent(String(props.path || '')))
           const data = await response.json()
           if (data && data.ok && data.url) {
-            window.open(data.url, '_blank', 'noopener')
-            setVerifyNote('页级编辑台已打开：' + data.url)
+            setEditorUrl(data.url)
+            const opened = window.open(data.url, '_blank', 'noopener')
+            setVerifyNote(opened ? ('页级编辑台已打开：' + data.url)
+              : ('窗口被拦了 —— 点下面「在新窗口打开」：' + data.url))
           } else {
             setVerifyNote('打不开页级编辑台：' + ((data && data.error) || '未知错误'))
           }
@@ -2699,6 +2703,14 @@ async function readJsonResponse(response, label) {
         h('span', { style: { fontSize: 15.5, fontWeight: 700 } }, '成品已生成'),
         h('span', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)', wordBreak: 'break-all' } }, safeName)),
       verifyNote ? h('p', { style: { ...S.hint, margin: 0, color: 'var(--dsw-alias-label-danger, #c0392b)' } }, verifyNote) : null,
+      editorUrl ? h('p', { style: { ...S.hint, margin: '2px 0 0' } },
+        h('a', {
+          href: editorUrl, target: '_blank', rel: 'noopener noreferrer',
+          style: { color: '#2f6fd0', textDecoration: 'underline', fontWeight: 600 },
+        }, '在新窗口打开页级编辑台'),
+        ' ',
+        h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, editorUrl),
+      ) : null,
       props.blockers && props.blockers.length > 0 ? h('div', {
         style: {
           padding: '8px 10px', borderRadius: 8, fontSize: 12.5, lineHeight: 1.6,
@@ -2718,7 +2730,7 @@ async function readJsonResponse(response, label) {
           type: 'button', style: S.button,
           onClick: props.onPreview,
         }, '预览 PPT'),
-        h('button', {
+        props.mode === 'motion' ? null : h('button', {
           type: 'button', style: S.button, disabled: editorBusy,
           onClick: openPageEditor,
         }, editorBusy ? '打开中…' : '页级编辑'),
@@ -3080,6 +3092,7 @@ async function readJsonResponse(response, label) {
       const items = Array.isArray(props.items) ? props.items : []
       const [busyKey, setBusyKey] = React.useState('')
       const [note, setNote] = React.useState('')
+      const [editorUrl, setEditorUrl] = React.useState('')
       const nameOf = (path) => String(path || '').split(/[\\/]/).pop() || path
       const when = (ms) => {
         if (!ms) return ''
@@ -3101,12 +3114,15 @@ async function readJsonResponse(response, label) {
         if (busyKey) return
         setBusyKey(item.path)
         setNote('正在启动页级编辑台…')
+        setEditorUrl('')
         try {
           const response = await fetch('/ppt-workbench/page-editor-open?path=' + encodeURIComponent(item.path))
           const data = await response.json()
           if (data && data.ok && data.url) {
-            window.open(data.url, '_blank', 'noopener')
-            setNote('页级编辑台已打开：' + data.url)
+            setEditorUrl(data.url)
+            const opened = window.open(data.url, '_blank', 'noopener')
+            setNote(opened ? ('页级编辑台已打开：' + data.url)
+              : ('窗口被拦了 —— 点下面「在新窗口打开」：' + data.url))
           } else {
             setNote('打不开页级编辑台：' + ((data && data.error) || '未知错误'))
           }
@@ -3152,6 +3168,12 @@ async function readJsonResponse(response, label) {
       ),
       props.desktop ? h('p', { style: S.hint }, '成品目录：' + props.desktop) : null,
       note || props.note ? h('p', { style: S.hint }, note || props.note) : null,
+      editorUrl ? h('p', { style: S.hint },
+        h('a', {
+          href: editorUrl, target: '_blank', rel: 'noopener noreferrer',
+          style: { color: '#2f6fd0', textDecoration: 'underline', fontWeight: 600 },
+        }, '在新窗口打开页级编辑台'), ' ', editorUrl,
+      ) : null,
       props.error ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', fontWeight: 600 } }, props.error) : null,
       items.length === 0
         ? h('div', { style: S.empty }, props.busy ? '正在读取…' : '还没有成品。生成完一册后，这里会按时间列出最近的文件。')
@@ -7946,6 +7968,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
               '我停在这里等你选择；回答后继续，不会自动改文件。'),
             hasSaveQuestion ? h(SaveGateDialog, {
               path: productForOpen || latestFile || '',
+              mode: mode,
               busy: saveGateBusy,
               note: saveGateNote,
               blockers: gateBlockers,

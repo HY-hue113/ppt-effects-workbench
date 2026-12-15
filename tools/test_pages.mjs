@@ -546,5 +546,15 @@ check(editorHtmlSrc.includes('id="traitBar"') && editorHtmlSrc.includes('改效�
 check(serverSrc.includes("if self.compose:      # 单文件模式没有组合状态") ,
   '单文件模式换图不再往 None 上写 compose.imageFill')
 
+// 动效成品不推页级编辑 + 弹窗被拦时的兜底链接
+check(clientSrc.includes("props.mode === 'motion' ? null : h('button'") ,
+  '动效模式的保存门禁卡不显示「页级编辑」')
+check(clientSrc.includes('mode: mode,') && clientSrc.includes('SaveGateDialog, {'),
+  'WorkbenchSection 把 mode 传给保存门禁卡')
+check((clientSrc.match(/在新窗口打开页级编辑台/g) || []).length >= 2,
+  '保存门禁卡与最近成品都有「在新窗口打开」兜底链接')
+check(clientSrc.includes('const opened = window.open(data.url') && clientSrc.includes('窗口被拦了'),
+  'window.open 返回值判断，被拦时给出链接而不是谎称已打开')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
