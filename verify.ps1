@@ -36,7 +36,7 @@ $powerpnt = Get-ChildItem "C:\Program Files\Microsoft Office" -Recurse -Filter P
 Check "PowerPoint" ($null -ne $powerpnt) $(if ($powerpnt) { $powerpnt.FullName } else { "未找到（WPS 不支持）" })
 
 try {
-  $mods = & $Python -c "import importlib.util as u;mods=['pptx','lxml','PIL','numpy','yaml','xlsxwriter','pathops','uharfbuzz'];print(','.join(m for m in mods if not u.find_spec(m)))"
+  $mods = & $Python -c "import importlib.util as u;mods=['pptx','lxml','PIL','numpy','yaml','xlsxwriter','pathops','uharfbuzz','pymupdf'];print(','.join(m for m in mods if not u.find_spec(m)))"
   Check "Python 依赖" ([string]::IsNullOrWhiteSpace($mods)) $(if ($mods) { "缺: $mods" } else { "齐全" })
 } catch { Check "Python 依赖" $false "Python 不可用: $Python" }
 

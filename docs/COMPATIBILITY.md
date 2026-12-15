@@ -40,6 +40,12 @@ Linux 只能用 LibreOffice，但：
 
 所以不能把“Windows 能跑”直接当成“Mac 也能跑”。
 
+## AI 模型
+
+插件不绑定具体大模型：在 DSH 里换用任何 DSH 支持的模型都可以，工具由模型通过 Host 的 tools 接口调用。
+但整套流程依赖模型能正确调用 Python / PowerShell 工具、遵守提示词和审批流程——能力弱的模型可能出稿质量差或不会跑工具。
+**非 DSH 的其他 AI 产品**不能直接使用本插件（见下一节），需要拆出 workbench-core 另做 CLI / Web。
+
 ## 非 DSH 用户
 
 这个仓库是 DSH 插件，不是独立程序。

@@ -4185,9 +4185,9 @@ async function readJsonResponse(response, label) {
         if (!rows.length) return
         lines.push('固定页素材（页数不变，只换图）：' + rows.map((row) => row.name + ' 第 ' + (row.pageNo || 1)
           + ' 页（素材共 ' + (row.pages || 1) + ' 页，本页需 ' + (Array.isArray(row.img) ? (row.img[(row.pageNo || 1) - 1] || 0) : 0) + ' 张图）').join('；'))
-        lines.push('固定页素材要求：不要增删页、不要重建形状；用 D:/DSH效果库/ppt-effects/tools/refill_images.py 在素材源（effects/_materials/<素材名>/source.pptx）或成品上换图（--pptx … --images … [--page N]），换好后再拼进页序/成品；整册只需换一次时直接用成品整册换。')
-        lines.push('图片分组：效果/素材目录有 image-groups.json 时，必须用 D:/DSH效果库/ppt-effects/tools/refill_by_groups.py --groups 按组换图（一组一张图，组内背景/图片/填充共用），换完跑 check_image_groups.py 校验同组哈希一致，FAIL 先修再交付。')
-lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/ppt-effects/tools/build_groups_for_pptx.py --pptx 成品 生成 sidecar，再做分组检查；不要跳过。')
+        lines.push('固定页素材要求：不要增删页、不要重建形状；用 ' + LIB_PATH.split('\\').join('/') + '/tools/refill_images.py 在素材源（effects/_materials/<素材名>/source.pptx）或成品上换图（--pptx … --images … [--page N]），换好后再拼进页序/成品；整册只需换一次时直接用成品整册换。')
+        lines.push('图片分组：效果/素材目录有 image-groups.json 时，必须用 ' + LIB_PATH.split('\\').join('/') + '/tools/refill_by_groups.py --groups 按组换图（一组一张图，组内背景/图片/填充共用），换完跑 check_image_groups.py 校验同组哈希一致，FAIL 先修再交付。')
+lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split('\\').join('/') + '/tools/build_groups_for_pptx.py --pptx 成品 生成 sidecar，再做分组检查；不要跳过。')
         if (mode === 'free') {
           lines.push('内容稿（Page Spec）：写正文前先产出逐页内容稿（标题/要点/数字/来源）让用户确认并锁定；确认后改动只复查受影响页（check_against_plan --pages），不要整册重跑。')
           lines.push('多段动效拼接：不要直接用 free_kit merge；用 tools/splice_anim.py --base A.pptx --adds B.pptx --out 成品.pptx，它会做承载归一化（背景图→图片对象）、接缝补对象（画布外/透明对象自动补同名副本）与接缝自检；报告里 fallback=fade 表示接缝已自动降级为淡入，要在回执里说明。')
@@ -4211,7 +4211,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           + ' 张图 → 按规则生成 ' + pagesForImgCount(row.dyn, row.imgCount) + ' 页' + (Array.isArray(row.dyn.recommended) && row.dyn.recommended.length ? '，素材建议 ' + row.dyn.recommended.join('/') + ' 张' + (row.dyn.images && row.dyn.images[1] ? '（最多 ' + row.dyn.images[1] + ' 张）' : '') : '') + '）').join('；'))
         const builders = [...new Set(rows.map((row) => row.dyn && row.dyn.builder).filter(Boolean))]
         lines.push('动态素材生成要求：页数必须按上面的值（规则见效果库 spec.materials），用对应效果的构建脚本重建，不要复用参考件的固定页数；生成后核对页数与图片数。'
-          + (builders.length ? '构建脚本：' + builders.join('、') + '（在 D:/DSH效果库/ppt-effects/tools/ 下）。' : ''))
+          + (builders.length ? '构建脚本：' + builders.join('、') + '（在 ' + LIB_PATH.split('\\').join('/') + '/tools/ 下）。' : ''))
       }
 
       const pushFreeColorLines = (lines) => {
@@ -4512,7 +4512,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         if (freePath === '修改' && mode === 'free') {
           lines.push('改稿前先读结构：对原稿跑 ppt-effects-workbench/tools/analyze_text_structure.py --pptx 原稿 --out free/spec/structure.json --brief，把每页「标题 / 正文块数 / 阅读顺序」回执给我确认；确认后再动稿。')
           lines.push('再跑 ppt-effects-workbench/tools/deck_ir.py --pptx 原稿 --out free/spec/deck-ir.json，按 IR 的页与块定位改动；不要凭猜测改页、改文框。')
-          lines.push('改文字用 D:/DSH效果库/ppt-effects/tools/apply_ir_text.py --pptx 原稿 --ir deck-ir.json --plan 改动.json --out 成品.pptx：按 IR 的块写回，保留段落层级/项目符号/字号；不要整段重建文框。')
+          lines.push('改文字用 ' + LIB_PATH.split('\\').join('/') + '/tools/apply_ir_text.py --pptx 原稿 --ir deck-ir.json --plan 改动.json --out 成品.pptx：按 IR 的块写回，保留段落层级/项目符号/字号；不要整段重建文框。')
           lines.push('回执里说明富文本层级（段落 / 缩进 / 项目符号 / 字号）是否保留；改字时保留原层级，不要压平成一段。')
           lines.push('交付前附「结构报告」：页数、每页标题、正文块数、被改页列表。')
         }
@@ -6950,7 +6950,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
               h('div', { style: S.fieldLabel }, '工作区'),
               h('input', { value: setupConfig.workspaceRoot || '', style: S.fieldInput, placeholder: 'C:\\Users\\你\\Documents\\deepseek-harness\\default-workspace', onChange: (event) => setSetupConfig({ ...setupConfig, workspaceRoot: event.target.value }) }),
               h('div', { style: S.fieldLabel }, '效果库'),
-              h('input', { value: setupConfig.libraryRoot || '', style: S.fieldInput, placeholder: 'D:\\DSH效果库\\ppt-effects', onChange: (event) => setSetupConfig({ ...setupConfig, libraryRoot: event.target.value }) }),
+              h('input', { value: setupConfig.libraryRoot || '', style: S.fieldInput, placeholder: '如 D:\\DSH效果库\\ppt-effects', onChange: (event) => setSetupConfig({ ...setupConfig, libraryRoot: event.target.value }) }),
               h('div', { style: S.fieldLabel }, '桌面成品目录'),
               h('input', { value: setupConfig.desktopDir || '', style: S.fieldInput, placeholder: 'C:\\Users\\你\\Desktop\\Deepseek的ppt', onChange: (event) => setSetupConfig({ ...setupConfig, desktopDir: event.target.value }) }),
               h('div', { style: S.fieldLabel }, 'Python（可留空用 PATH）'),
@@ -8899,7 +8899,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         h('div', { id: 'stage-library', style: { ...S.card, display: advancedTab === 'system' ? 'block' : 'none' } },
           h('div', { style: S.cardHead },
             h('span', { style: S.cardTitle }, '效果库更新'),
-            h('span', { style: S.cardNote }, '读取 D:\\DSH效果库\\ppt-effects 的最近提交'),
+            h('span', { style: S.cardNote }, '读取 ' + LIB_PATH + ' 的最近提交'),
           ),
           h('div', { style: S.actionsRow },
             h('button', { type: 'button', style: S.button, disabled: libBusy, onClick: loadLibraryLog },

@@ -2,7 +2,7 @@
 
 <#
 
-安装 ppt-effects 工作台（测试版）
+安装 ppt-effects 工作台
 
 
 
@@ -99,7 +99,7 @@ if (-not (Test-Path (Join-Path $skillDir "SKILL.md"))) {
   Write-Host "[WARN] 未安装 ppt-master：只能浏览，不能出稿。" -ForegroundColor Yellow
 }
 
-$powerpnt = Get-ChildItem "C:\Program Files\Microsoft Office" -Recurse -Filter POWERPNT.EXE -ErrorAction SilentlyContinue | Select-Object -First 1
+$powerpnt = @("C:\Program Files\Microsoft Office", "C:\Program Files (x86)\Microsoft Office") | ForEach-Object { if (Test-Path $_) { Get-ChildItem $_ -Recurse -Filter POWERPNT.EXE -ErrorAction SilentlyContinue } } | Select-Object -First 1
 
 if (-not $powerpnt) { Warn "没找到 POWERPNT.EXE：生成/渲染会失败，请装 Microsoft PowerPoint 桌面版（WPS 不行）" }
 
@@ -158,7 +158,7 @@ if (-not $SkipDeps) {
 
   Step "安装 Python 依赖"
 
-  & $Python -m pip install --user --disable-pip-version-check python-pptx lxml pillow numpy pyyaml xlsxwriter pathops uharfbuzz
+  & $Python -m pip install --user --disable-pip-version-check python-pptx lxml pillow numpy pyyaml xlsxwriter pathops uharfbuzz "pymupdf<2"
 
   if ($LASTEXITCODE -ne 0) { throw "pip 安装失败，见上面的输出" }
 
@@ -204,7 +204,7 @@ if ($SkipHealth) {
   }
   $checker = Join-Path $pluginTarget "tools\healthcheck.mjs"
   if ($node -and (Test-Path $checker)) {
-    & $node $checker --offline
+    & $node $checker --offline --preinstall
     if ($LASTEXITCODE -ne 0) { Warn "健康检查有 FAIL，请按输出逐项修复后再用" }
     else { Ok "健康检查通过（offline 警告可忽略）" }
   } else { Warn "找不到 node 或 healthcheck.mjs，跳过检查" }
@@ -214,7 +214,8 @@ if ($SkipHealth) {
 
 Write-Host ""
 
-Write-Host "下一步：在 DSH 里安装插件 bundle（本地目录或 zip），然后打开「PPT 工作台」。" -ForegroundColor Cyan
+Write-Host "下一步：在 DSH 插件管理里安装/启用这个 bundle（或按 README 手动链接），然后打开「PPT 工作台」。" -ForegroundColor Cyan
+Write-Host "上面的自检如果提示 profile 未登记/未链接，是还没装进 DSH：装好后再跑 verify.ps1 复查即可。" -ForegroundColor Yellow
 
 Write-Host "如果插件已在 DSH 里，重启 DSH 或刷新页面即可。" -ForegroundColor Cyan
 

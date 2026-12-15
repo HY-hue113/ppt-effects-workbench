@@ -3,6 +3,7 @@
 //   node tools\healthcheck.mjs           （在插件目录下；需要 DSH 的 node 运行时）
 //   tools\workbench_healthcheck.cmd      （工作区包装器，推荐）
 //   ... --offline                        跳过 DeepSeek 网络校验
+//   ... --preinstall                     install.ps1 装完但还没在 DSH 注册插件时用（profile 两项只警告）
 // 退出码：0 = 无 FAIL；1 = 有 FAIL。
 import fs from 'node:fs'
 import os from 'node:os'
@@ -11,7 +12,10 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const offline = process.argv.includes('--offline')
+const preinstall = process.argv.includes('--preinstall')
 const pluginDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const pluginPkg = JSON.parse(fs.readFileSync(path.join(pluginDir, 'package.json'), 'utf8'))
+const pluginId = pluginPkg.name || '@local/ppt-effects-workbench'
 const home = os.homedir()
 const profileDir = path.join(home, '.dsh', 'profiles', process.env.DSH_PROFILE || 'desktop')
 const profilePkgPath = path.join(profileDir, 'package.json')
@@ -59,6 +63,8 @@ const libraryRoot = process.env.PPT_EFFECTS_LIB || cfgValue('libraryRoot') || (f
 const workspaceRoot = process.env.DSH_WORKSPACE || cfgValue('workspaceRoot') || path.join(pluginDir, '..')
 
 function cfgPython() {
+  const fromConfig = cfgValue('pythonPath')
+  if (fromConfig) return fromConfig
   try {
     const yml = fs.readFileSync(path.join(pluginDir, 'cordis.patch.yml'), 'utf8')
     const match = yml.match(/pythonPath:\s*'([^']+)'/) || yml.match(/pythonPath:\s*"([^"]+)"/) || yml.match(/pythonPath:\s*(\S+)/)
@@ -86,27 +92,38 @@ await check('效果预览数据', () => {
 await check('profile 登记', () => {
   const pkg = JSON.parse(fs.readFileSync(profilePkgPath, 'utf8'))
   const bundles = pkg?.dsh?.profile?.bundles ?? []
-  if (!bundles.includes('@local/ppt-effects-workbench')) throw new Error('dsh.profile.bundles 未登记 @local/ppt-effects-workbench')
-  const dep = pkg?.dependencies?.['@local/ppt-effects-workbench']
-  if (!dep) throw new Error('dependencies 缺少 @local/ppt-effects-workbench')
-  pass('profile 登记', 'bundle 已启用，依赖为 link')
+  const dep = pkg?.dependencies?.[pluginId]
+  const bundleRegistered = bundles.includes(pluginId) && Boolean(dep)
+  let patchRegistered = false
+  if (fs.existsSync(profilePatchPath)) {
+    patchRegistered = fs.readFileSync(profilePatchPath, 'utf8').includes(pluginId)
+  }
+  if (!bundleRegistered && !patchRegistered) {
+    const message = '还没有登记 ' + pluginId + '：请在 DSH 插件管理里安装/启用这个 bundle（或按 README 手动链接）'
+    if (preinstall) { warn('profile 登记', message + '（装好后再复查）'); return }
+    throw new Error(message)
+  }
+  pass('profile 登记', bundleRegistered ? ('bundle 已启用（' + pluginId + '）') : ('profile cordis.patch.yml 已登记（' + pluginId + '）'))
 })
 
 await check('profile 链接', () => {
-  const link = path.join(profileDir, 'node_modules', '@local', 'ppt-effects-workbench')
-  const real = fs.realpathSync(link)
-  if (path.resolve(real).toLowerCase() !== pluginDir.toLowerCase()) {
-    throw new Error(`链接指向 ${real}，期望 ${pluginDir}`)
+  const link = path.join(profileDir, 'node_modules', ...pluginId.split('/'))
+  if (!fs.existsSync(link)) {
+    if (preinstall) { warn('profile 链接', '还没装进 profile（装好后再复查）'); return }
+    throw new Error('找不到 profile 里的 ' + pluginId + '（装好后应存在 ' + link + '）')
   }
-  if (!fs.existsSync(path.join(link, 'lib', 'index.js'))) throw new Error('链接下缺少 lib/index.js')
+  if (!fs.existsSync(path.join(link, 'lib', 'index.js'))) throw new Error('profile 安装目录缺少 lib/index.js')
+  const real = fs.realpathSync(link)
   pass('profile 链接', real)
 })
 
 await check('无重复 insert', () => {
   if (!fs.existsSync(profilePatchPath)) return pass('无重复 insert', '无 cordis.patch.yml')
-  const text = fs.readFileSync(profilePatchPath, 'utf8')
-  if (text.includes('ppt-effects-workbench')) {
-    throw new Error('cordis.patch.yml 仍含 ppt-effects-workbench 的 insert，会和 bundle 重复加载')
+  const pkg = JSON.parse(fs.readFileSync(profilePkgPath, 'utf8'))
+  const bundleRegistered = (pkg?.dsh?.profile?.bundles ?? []).includes(pluginId)
+  const patchRegistered = fs.readFileSync(profilePatchPath, 'utf8').includes(pluginId)
+  if (bundleRegistered && patchRegistered) {
+    throw new Error('bundle 已启用，profile cordis.patch.yml 又 insert 了 ' + pluginId + '，会重复加载')
   }
   pass('无重复 insert')
 })
@@ -129,7 +146,7 @@ await check('python 依赖', () => {
   const configured = cfgPython()
   if (configured && !fs.existsSync(configured)) throw new Error(`配置的 python 不存在：${configured}`)
   const python = configured || 'python'
-  const code = 'import importlib.util as u, json, sys; mods=["pptx","lxml","PIL","pathops","uharfbuzz","xlsxwriter","yaml","numpy"]; print(json.dumps({"version":sys.version.split()[0],"mods":{m: bool(u.find_spec(m)) for m in mods}}))'
+  const code = 'import importlib.util as u, json, sys; mods=["pptx","lxml","PIL","pathops","uharfbuzz","xlsxwriter","yaml","numpy","pymupdf"]; print(json.dumps({"version":sys.version.split()[0],"mods":{m: bool(u.find_spec(m)) for m in mods}}))'
   const raw = execFileSync(python, ['-c', code], { encoding: 'utf8', windowsHide: true, timeout: 30000 })
   const info = JSON.parse(raw.trim().split(/\r?\n/).pop())
   const missing = Object.entries(info.mods).filter(([, ok]) => !ok).map(([name]) => name)
@@ -231,7 +248,7 @@ await check('DeepSeek 接受 schema', async () => {
 })
 
 await check('git 状态', () => {
-  if (!fs.existsSync(path.join(pluginDir, '.git'))) throw new Error('未初始化 git 仓库')
+  if (!fs.existsSync(path.join(pluginDir, '.git'))) return pass('git 状态', '发布包/非 git 安装（跳过）')
   const status = execFileSync('git', ['-C', pluginDir, 'status', '--porcelain'], { encoding: 'utf8', windowsHide: true }).trim()
   const log = execFileSync('git', ['-C', pluginDir, 'log', '-1', '--oneline'], { encoding: 'utf8', windowsHide: true }).trim()
   if (status) warn('git 状态', `有未提交改动：${status.split(/\r?\n/).length} 个文件；最近提交 ${log}`)

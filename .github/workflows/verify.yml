@@ -19,8 +19,21 @@ jobs:
         run: |
           node --check client.js
           node --check lib/index.js
+          node --check tools/healthcheck.mjs
+          node --check tools/prepare_release.mjs
+          node --check tools/test_release.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Python syntax
         run: python -m compileall -q tools lib
+      - name: Node test suites
+        run: |
+          node tools/test_ui_smoke.mjs
+          node tools/test_pages.mjs
+          node tools/test_routes.mjs
+          node tools/test_view_model.mjs
+          node tools/test_free_state.mjs
+          node tools/test_image_need.mjs
+      - name: Release package consistency
+        run: node tools/test_release.mjs

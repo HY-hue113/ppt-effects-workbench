@@ -1,108 +1,53 @@
-# 发布清单
+# 发布流程与清单
 
 ## 当前定位
 
-- Windows + Microsoft PowerPoint
-- DSH 桌面插件
+- Windows 10/11 + Microsoft PowerPoint + DSH 桌面版
+- 源仓库用于本地开发（包名本地 id，`private: true`）；**Release 发布包统一改名 `dsh-ppt-workbench`**（`private: false`）
 - 源码公开，**PolyForm Noncommercial 1.0.0**，不是 OSI 开源
-- 效果库 / 字体 / 参考 PPT 单独授权
+- 效果库 / 字体 / 参考 PPT 单独授权，不进本仓库
 
-## 发布前必须改
+## 发布前步骤（2026-12-15 起）
 
-### 1. 统一插件 id
+1. **改版本**：`package.json` 的 `version`（当前 `1.0.0`）；写 `release/RELEASE_NOTES_v<ver>.md`。
+2. **更新文档**：README、AI_INSTALL、docs/COMPATIBILITY 的版本与功能变化。
+3. **生成正式包（改包名 + 脱敏）**：
 
-当前这个仓库为了不破坏本机 profile，仍保留：
+   ```bash
+   node tools/prepare_release.mjs
+   ```
 
-```text
-client.js            id: @local/ppt-effects-workbench
-cordis.patch.yml     本机文件（已 gitignore）
-profile package.json @local/ppt-effects-workbench
-```
+   输出 `dist/dsh-ppt-workbench`：`package.json` 的 `name` 改为 `dsh-ppt-workbench`、`private: false`，`client.js` 模块 id / `cordis.patch.example.yml` 的 `name` 改成正式名，文本里的旧包名与 `C:\Users\Administrator` 被替换；不带 `.github`、`release`、`dist`、`tools/baseline*`、`free` 草稿、`cordis.patch.yml`。
+4. **一致性自检**：
 
-公开版本应统一改为：
+   ```bash
+   node tools/test_release.mjs
+   ```
 
-```text
-dsh-ppt-workbench
-```
+   确认 dist 的包名 / id / patch 名 / 安装文件 / 无本机路径都正确。
+5. **打 Release 资产**：
 
-涉及：
+   ```bash
+   python tools/make_release.py --with-full --with-previews
+   ```
 
-- `client.js` 顶部 `__ModuleLoader__.load({ id: ... })`
-- `cordis.patch.example.yml`
-- 用户的 profile `package.json`：
-  - `dependencies`
-  - `dsh.profile.bundles`
-- DSH profile 重新安装/relink
+   只从 `dist/` 打插件包；三个 zip 与 `release.json`（sha256）都在 `release/`。插件 zip 内会生成 `cordis.patch.yml`（来自 dist 的 example，正式包名）。
+6. **验证安装**：至少在一台干净机器（或全新 `%USERPROFILE%\.dsh\profiles\<profile>` 测试）跑 `install.ps1` → DSH 注册插件 → `verify.ps1` 全 PASS。
+7. **上传 GitHub Releases**：三个 zip + `release.json` + `RELEASE_NOTES_v<ver>.md`。
+8. `release/`、`dist/` 已 gitignore，不提交。不要提交效果库、参考 PPT、字体、用户草稿、本机 `cordis.patch.yml`。
 
-不要在未迁移 profile 的情况下直接改 id，否则本机工作台会加载失败。
+## 发布检查清单
 
-### 2. 确认本机配置未提交
+- [ ] `package.json` 版本 = Release 标签 = 三个 zip 名 = release/notes 文件名
+- [ ] `git status` 干净；`cordis.patch.yml` 不在 `git ls-files`
+- [ ] `node tools/test_release.mjs` 全 PASS
+- [ ] `node tools/healthcheck.mjs --offline` 无 FAIL（本机安装）
+- [ ] `tools\workbench_healthcheck.cmd` 在发布包里存在且可用
+- [ ] 发布包 `package.json` 的 `name` 与 zip 内 `cordis.patch.yml` 的 `name` 一致
+- [ ] 全新环境安装 → 注册 → verify.ps1 全 PASS
+- [ ] LICENSE 与 README 的授权说明一致（PolyForm-Noncommercial-1.0.0，不写"open source"）
 
-```bash
-git status --ignored
-git ls-files | findstr cordis.patch
-```
+## 已知边界
 
-`cordis.patch.yml` 不应出现在公开仓库，只在本地保留。
-
-### 3. 许可证
-
-- `LICENSE`：PolyForm Noncommercial 1.0.0
-- `package.json`：`"license": "PolyForm-Noncommercial-1.0.0"`
-- README 不要写 “open source”，写：
-
-```text
-source-available, noncommercial use only
-```
-
-### 4. 数据和素材
-
-不要提交：
-
-- 效果库 `D:\DSH效果库\ppt-effects`
-- 微软雅黑字体
-- 商业模板 / 参考 PPT / 图片
-- 用户草稿、报告、free 工作区
-- 个人 `cordis.patch.yml`
-
-### 5. 包内容
-
-`package.json` 的 `files` 至少包含：
-
-```text
-lib/
-client.js
-tools/
-preview/
-data/
-locale/
-docs/
-LICENSE
-cordis.patch.example.yml
-```
-
-发布前执行：
-
-```bash
-npm pack --dry-run
-```
-
-确认 `tools/typeset_pptx.py`、`seam_check.py`、`template_editor.py` 都在包里（`slot_plan.py` 已于 2026-11-26 删除）。
-
-### 6. 验证
-
-```text
-node --check client.js
-tools\workbench_healthcheck.cmd
-检查环境 -> 全绿
-新建 profile / 新电脑 -> 安装 -> 首次向导
-```
-
-## 建议的仓库结构
-
-```text
-dsh-ppt-workbench/     # 插件代码
-ppt-effects-library/   # 效果库，单独授权
-```
-
-不要把两者混在一个公开仓库，避免代码许可证和素材许可证冲突。
+- 非 DSH 环境不可安装；macOS / Linux 不支持 PowerPoint COM，详见 `docs/COMPATIBILITY.md`。
+- 旧版 0.1.1 发布包存在包名不一致问题（`package.json` 是本地 id、`cordis.patch.yml` 写了正式名），**不要继续分发 0.1.1 的 zip**。

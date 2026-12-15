@@ -1,109 +1,173 @@
-# PPT 效果库工作台
+# PPT 效果库工作台（dsh-ppt-workbench）
 
 DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `ppt-effects` 效果库封装成可视化工作台。
 
-> 当前定位：**Windows + Microsoft PowerPoint 的 DSH 桌面插件**。不是独立 Web 应用，不支持 macOS / Linux 的生成与预览。
+> 当前定位：**Windows 10/11 + Microsoft PowerPoint + DeepSeek Harness 桌面版**的插件。
+> 不是独立应用，**不支持 macOS / Linux 的生成与预览，也不能装到 DSH 以外的 AI 客户端**。
+> 兼容范围与原因见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
 
-兼容范围见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)：macOS / Linux 只能考虑文件级工具，不能承诺 PowerPoint 渲染；非 DSH 用户不能直接安装本插件。
+[▶ 演示视频（MP4）](docs/demo/workbench-demo.mp4) · [网页版动画（单文件 HTML）](docs/demo/workbench-demo.html) · 分镜与提示词见 [docs/demo/PROMPT.md](docs/demo/PROMPT.md)
 
 ![效果预览](preview/motion-022.jpg)
 
 ## 能力
 
-- 动效 / 学术 / 自由创作三种模式
-- 效果、配色、版式浏览
-- 搭建页与版式槽位分配
-- 自建版式编辑器：基于已有版式或空白画布，保存草稿/导出为可添加版式
-- 搭建文本素材：docx/txt/md 按页数自动拆分正文
+- 动效 / 学术 / 自由创作三种模式；新手引导（`? 引导` 可选动效 / 学术 / 自由创作·修改 / 自由创作·创制）、空态「一键体验示例」
+- 效果、配色、版式浏览（效果库整页，缩略图内嵌，大图/动效视频走预览包）
+- 自由创作改稿 / 创制；页级编辑台（组合模式）：排页序、改字、换图、换色、背景脱钩 / 母版背景替换、自动填文本、清点识别、手动「渲染」、提交前提醒
+- 「我的草稿」草稿箱：继续编辑 / 继续修改、可存？、移除 / 删除文件；「最近成品」
+- 自动排版、接缝检查、前后对照、预览、交付检查等
+- 13 个 `pm_*` 工具（依赖 ppt-master 技能）+ 本插件补充的脚本
+- 自建版式编辑器：基于已有版式或空白画布，保存草稿 / 导出为可添加版式
+- 搭建文本素材：docx / txt / md 按页数自动拆分正文
 - 模板占位符读取、改名、填内容、生成 JSON、填充
-- 自动排版、接缝检查、前后对照、直接导出预览
-- free_kit 素材工具：新建工作区、加入参考件、取景形状、改色、批改字、放图、拼接、填充
-- 队列：预检、自动修复、暂停/继续、拖拽排序、失败重试、任务报告存档
+- `free_kit` 素材工具：新建工作区、加入参考件、取景形状、改色、批改字、放图、拼接、填充
+- 队列：预检、自动修复、暂停 / 继续、拖拽排序、失败重试、任务报告存档
+
+## 兼容性（先看这里）
+
+| 环境 | 界面 | 生成 / 渲染 / 排版 | 说明 |
+|---|---|---|---|
+| Windows + DSH + PowerPoint | 完整 | 完整 | 正式支持的组合 |
+| Windows + DSH，无 PowerPoint | 可开 | 受限 | 预览、拼接、接缝不可用 |
+| macOS / Linux + DSH | 可能可开 | 不支持 | 无 PowerPoint COM；部分 Python 文件工具可能可跑 |
+| 非 DSH 的其他 AI 客户端 | 不可安装 | 不可用 | 本仓库是 DSH bundle，用到 DSH 的工具 / 会话 / 审批 / 页面槽位 |
+
+- **换 AI 模型**：在 DSH 里换用任何 DSH 支持的模型都可以（插件不绑定模型；由模型按工具与提示词调用），但演示 / 生成质量取决于模型的工具调用与指令遵循；**换到别的 AI 产品**不能直接装（需要把 `workbench-core` 拆出来另做 CLI / Web，`docs/COMPATIBILITY.md` 里有路线）。
+- **换系统**：PowerPoint COM、PowerShell、Windows 路径与微软雅黑是硬依赖；macOS 没有等价 COM，Linux 用 LibreOffice 渲染结果与 PowerPoint 不一致。因此只承诺 Windows。
+- WPS 不支持。
 
 ## 环境要求
 
 - Windows 10/11
 - DeepSeek Harness 桌面版
-- Microsoft PowerPoint（生成、渲染、拼接、接缝检查依赖 COM）
-- Python 3.10+（`python-pptx`、`lxml`、`Pillow`、`numpy`、`PyYAML`、`xlsxwriter`、`pathops`、`uharfbuzz`）
-- 微软雅黑 / Noto Sans SC / Noto Serif SC 字体（缺字体会被替换）
-- 本地 `ppt-effects` 效果库（不含在本仓库，需单独放置并配置 `libraryRoot`）
-- 可选：`pillow-heif`（手机 HEIC 图片直接导入；不装则需先转 JPG/PNG）
+- Microsoft PowerPoint 桌面版（生成、渲染、拼接、接缝检查依赖 COM；检测 `Program Files` 与 `Program Files (x86)`）
+- Python 3.10+：`python-pptx`、`lxml`、`Pillow`、`numpy`、`PyYAML`、`xlsxwriter`、`pathops`、`uharfbuzz`、`pymupdf`
+- 已安装 **ppt-master 技能**（`~/.dsh/skills/ppt-master`；13 个 `pm_*` 工具与生成路线依赖它，缺了只能浏览）
+- 本地 `ppt-effects` 效果库（不包含在本仓库，单独放置并配置 `libraryRoot`；官方的效果库 / 预览包在 `release/` 生成后作为 GitHub Release 资产上传）
+- 微软雅黑 / Noto Sans SC / Noto Serif SC（缺字体会被替换）
+- 可选：`pillow-heif`（HEIC 直接导入）
 
-> PowerPoint COM 通过 Windows PowerShell 内联命令调用，不需要 `pywin32`。
+> PowerShell / PowerPoint COM 走 Windows 内联命令，不需要 `pywin32`。
 
 ## 配置
 
-不要把本机路径写死在代码里。可参考根目录的 `cordis.patch.example.yml`，
-复制为 `cordis.patch.yml` 后填写本机路径；`cordis.patch.yml` 已在 `.gitignore` 中，不会进公开仓库。
-插件支持以下配置（插件 config 或环境变量）：
+不要把本机路径写死在代码里。参考根目录 `cordis.patch.example.yml`，复制为 `cordis.patch.yml` 后填本机路径（`cordis.patch.yml` 已在 `.gitignore`，不提交）。
 
 | 配置 | 环境变量 | 说明 |
 |---|---|---|
-| `workspaceRoot` | `DSH_WORKSPACE` | DSH 工作区 |
+| `workspaceRoot` | `DSH_WORKSPACE` | DSH 工作区（草稿 / 报告 / free） |
 | `desktopDir` | `DSH_DESKTOP` | 成品保存目录 |
 | `libraryRoot` | `PPT_EFFECTS_LIB` | 效果库根目录 |
 | `pythonPath` | `DSH_PYTHON` | Python 可执行文件 |
-| `powerPointExe` | `POWERPNT_EXE` | PowerPoint 可执行文件 |
+| `powerPointExe` | `POWERPNT_EXE` | PowerPoint 可执行文件（可留空自动找） |
 | `skillDir` | — | ppt-master 技能目录 |
 
-默认值使用当前用户目录推导，但**效果库仍需显式安装或配置**。
+配置优先级：显式 config / `~/.dsh/ppt-effects-workbench.json` / 环境变量 / 默认值（`libraryRoot` 默认 `%USERPROFILE%\DSH效果库\ppt-effects`，`workspaceRoot` 默认 `%USERPROFILE%\Documents\deepseek-harness\default-workspace`）。
 
-示例：
+示例（`~/.dsh/ppt-effects-workbench.json` 或 profile 的 `cordis.patch.yml` config）：
 
 ```json
 {
   "workspaceRoot": "C:\\Users\\me\\Documents\\deepseek-harness\\default-workspace",
   "desktopDir": "C:\\Users\\me\\Desktop\\Deepseek的ppt",
-  "libraryRoot": "D:\\DSH效果库\\ppt-effects",
+  "libraryRoot": "C:\\Users\\me\\DSH效果库\\ppt-effects",
   "pythonPath": "C:\\...\\python.exe",
   "powerPointExe": "C:\\Program Files\\Microsoft Office\\root\\Office16\\POWERPNT.EXE"
 }
 ```
 
-## 一键安装（测试版）
+## 安装（Release 包，推荐）
 
-发布页下载三个 zip：
-
-```
-ppt-effects-workbench-<ver>.zip        插件（必需）
-ppt-effects-library-full-<ver>.zip     完整效果库：素材+参考件+工具（必需，约 370 MB）
-ppt-effects-previews-<ver>.zip         预览图/视频（必需，约 72 MB；不装则点开大图/动效空白）
+到 Releases 下载同版本的三个 zip：
 
 ```
+ppt-effects-workbench-1.0.0.zip        插件（必需）
+ppt-effects-library-full-1.0.0.zip     效果库完整包（必需，约 350+ MB）
+ppt-effects-previews-1.0.0.zip         预览图 + 动效视频（必需，约 70+ MB；不装则点开大图 / 播放动效空白）
+```
 
-然后交给 AI 按 [AI_INSTALL.md](AI_INSTALL.md) 安装，或手动：
+1. 解压 / 放到任意目录，打开 PowerShell 执行：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
+  -PluginZip .\ppt-effects-workbench-1.0.0.zip `
+  -LibraryZip .\ppt-effects-library-full-1.0.0.zip `
+  -PreviewsZip .\ppt-effects-previews-1.0.0.zip
 ```
 
-安装后跑 `verify.ps1` 验收。前置：DSH + PowerPoint + Python + **ppt-master 技能**。仅支持 Windows。
+`install.ps1` 会检查 DSH / PowerPoint / Python / ppt-master，解压插件到 `%USERPROFILE%\Documents\deepseek-harness\default-workspace\ppt-effects-workbench`，解压效果库到 `%USERPROFILE%\DSH效果库\ppt-effects`，`pip install` 依赖，写 `%USERPROFILE%\.dsh\ppt-effects-workbench.json`，最后跑一次自检。
 
-## 安装（从 GitHub）
+> 此时自检里「profile 登记 / profile 链接」会是警告——因为插件还没装进 DSH，这是正常的。
+> 接着在 DSH 的插件管理里安装 / 启用这个本地 bundle（或按下面的「从仓库运行」手动登记），再打开「PPT 工作台」。
 
-```bash
-git clone https://github.com/HY-hue113/ppt-effects-workbench.git
-cd ppt-effects-workbench
+2. 验收：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\verify.ps1
 ```
 
-1. 把仓库放到 DSH 工作区（或你惯用的插件源码目录）。
-2. 在 DSH profile 里注册/链接该插件（参考 `cordis.patch.example.yml`）。
-3. 准备 `ppt-effects` 效果库并放到本地任意目录，配置 `libraryRoot`。
-4. 启动 DSH，打开「PPT 工作台」。
-5. 首次使用向导填路径 → 保存配置；再点「高级工具 → 环境兼容性 → 检查环境」。
-6. 跑一次 `tools\workbench_healthcheck.cmd --offline`，全绿再开始用。
+全部 PASS 才算装好。也可以单独跑：
+
+```powershell
+.\ppt-effects-workbench\tools\workbench_healthcheck.cmd --offline
+```
+
+`install.ps1` 的更多参数：`-Python <python.exe>`、`-Workspace`、`-Library`、`-Profile`、`-SkipDeps`、`-SkipPreviews`、`-AllowMissingSkill`、`-SkipHealth`。AI 助手安装请看 [AI_INSTALL.md](AI_INSTALL.md)。
+
+## 从仓库运行 / 开发
+
+> Release 包里的包名是 **`dsh-ppt-workbench`**；这个仓库的 `package.json` 是本地开发用的名字。发布包由 `node tools/prepare_release.mjs` 生成到 `dist/dsh-ppt-workbench`（同时改包名 / `client.js` 模块 id / `cordis.patch.example.yml`，并脱敏本机路径），`tools/make_release.py` 只从 `dist/` 打包。
+
+本地方式：
+
+1. 克隆仓库后，复制一份 `cordis.patch.example.yml` 为 `cordis.patch.yml` 并填好路径（至少 `libraryRoot` / `pythonPath`，缺省可走 `~/.dsh/ppt-effects-workbench.json`）。
+2. 在 DSH profile 的 `dependencies` 和 `dsh.profile.bundles` 里登记仓库 `package.json` 的 `name`（本地用 junction / link 或让 DSH 插件管理安装本地目录）；改了 `lib/index.js` 后重启 DSH，改 `client.js` 后刷新页面（链接安装时）。
+3. 自检：`tools\workbench_healthcheck.cmd --offline`；发布包一致性：`node tools/test_release.mjs`。
+
+## 自检与测试
+
+```powershell
+# 语法
+node --check client.js
+node --check lib/index.js
+
+# 环境 / 依赖 / 工具注册 / 页面自检（推荐）
+tools\workbench_healthcheck.cmd --offline
+# 或
+node tools/healthcheck.mjs --offline
+
+# 单项测试
+node tools/test_pages.mjs
+node tools/test_ui_smoke.mjs
+node tools/test_routes.mjs
+node tools/test_view_model.mjs
+node tools/test_free_state.mjs
+node tools/test_image_need.mjs
+node tools/test_release.mjs
+```
+
+`healthcheck` 里 `--preinstall` 用于 `install.ps1` 装完但还没注册进 DSH 的阶段：profile 两项只警告；正常使用 / `verify.ps1` 时不要加它，未登记就是失败。
 
 ## 数据位置
 
-- 草稿：`<workspaceRoot>/drafts`
+- 草稿：`<workspaceRoot>/drafts`（另有「我的草稿」列表在浏览器 localStorage）
 - 队列报告：`<workspaceRoot>/reports`
-- free 工作区：`<workspaceRoot>/free`
+- free 工作区：`<workspaceRoot>/free`（草稿放在 `free/<日期-主题>/`）
 - 队列预设：浏览器 localStorage（不跨设备同步）
+
+## 发布（维护者）
+
+```bash
+node tools/prepare_release.mjs                 # → dist/dsh-ppt-workbench（正式包名 + 脱敏）
+python tools/make_release.py --with-full --with-previews
+```
+
+`release/` 被 `.gitignore` 忽略；把生成的三个 zip、`release.json`（sha256）和 `release/RELEASE_NOTES_v<ver>.md` 上传到 GitHub Releases。不要提交效果库、参考 PPT、字体、用户草稿或本机 `cordis.patch.yml`。
 
 ## 安全说明
 
-工作台会执行本地 Python、PowerShell 和 PowerPoint COM，并读写工作区 / 桌面成品目录 / drafts。
+工作台会执行本地 Python、PowerShell 和 PowerPoint COM，并读写工作区 / 桌面成品目录 / drafts / free。
 请只在可信的本地 DSH 环境使用；不要把 Web 端口暴露到公网。
 
 ## 授权与素材
@@ -116,30 +180,14 @@ cd ppt-effects-workbench
 禁止商业用途；商业使用需要单独的书面授权。
 ```
 
-完整条款见 [LICENSE](LICENSE)，SPDX 标识：
+完整条款见 [LICENSE](LICENSE)，SPDX 标识：`PolyForm-Noncommercial-1.0.0`。
 
-```text
-PolyForm-Noncommercial-1.0.0
-```
-
-`ppt-effects` 效果库、模板、参考 PPT、图片、字体与插件代码分开授权。
-不要重新分发微软雅黑或没有授权的商业素材/模板。
+`ppt-effects` 效果库、模板、参考 PPT、图片、字体与插件代码分开授权。不要重新分发微软雅黑或没有授权的商业素材 / 模板。
 
 ## 相关文档
 
-- [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)：Windows / macOS / Linux / 非 DSH 边界
-- [docs/MIGRATION.md](docs/MIGRATION.md)：插件 id 迁移
-- [docs/PUBLISHING.md](docs/PUBLISHING.md)：发布清单
-- [packages/workbench-core](packages/workbench-core)：跨平台文件级 CLI 骨架
-
-## 开发
-
-```bash
-# 语法检查
-node --check client.js
-
-# 环境检查
-tools\\workbench_healthcheck.cmd
-```
-
-发布前请确认 `package.json` 的 `files` 包含 `tools/`、`preview/`、`data/`，并且没有把本机绝对路径写进配置。
+- [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)：Windows / macOS / Linux / 非 DSH / AI 模型边界
+- [docs/PUBLISHING.md](docs/PUBLISHING.md)：发布流程与清单
+- [docs/DETAIL.md](docs/DETAIL.md)：完整功能与界面说明
+- [docs/WORKFLOW.md](docs/WORKFLOW.md)：三模式流程与门禁
+- [docs/demo/PROMPT.md](docs/demo/PROMPT.md)：演示动画分镜 / 提示词

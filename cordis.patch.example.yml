@@ -2,7 +2,7 @@
 # Do not commit machine-specific absolute paths to the public repository.
 - insert:
     - id: ppt-effects-workbench
-      name: 'dsh-ppt-workbench'
+      name: '@local/ppt-effects-workbench'
       config:
         workspaceRoot: ''
         desktopDir: ''
