@@ -57,7 +57,7 @@ function Warn($text) { Write-Host "WARN $text" -ForegroundColor Yellow }
 
 if (-not $PluginZip) {
 
-  $candidate = Get-ChildItem -Filter "ppt-effects-workbench-*.zip" | Select-Object -First 1
+  $candidate = Get-ChildItem -Filter "ppt-effects-workbench-*.zip" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 
   if ($candidate) { $PluginZip = $candidate.FullName }
 
@@ -65,7 +65,9 @@ if (-not $PluginZip) {
 
 if (-not $LibraryZip) {
 
-  $candidate = Get-ChildItem -Filter "ppt-effects-library-*.zip" | Select-Object -First 1
+  # 优先完整库，其次 core；多个版本时取最新的，避免第一次匹配到旧版 zip
+  $candidate = Get-ChildItem -Filter "ppt-effects-library-full-*.zip" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if (-not $candidate) { $candidate = Get-ChildItem -Filter "ppt-effects-library-*.zip" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 }
 
   if ($candidate) { $LibraryZip = $candidate.FullName }
 
@@ -73,7 +75,7 @@ if (-not $LibraryZip) {
 
 if (-not $PreviewsZip) {
 
-  $candidate = Get-ChildItem -Filter "ppt-effects-previews-*.zip" | Select-Object -First 1
+  $candidate = Get-ChildItem -Filter "ppt-effects-previews-*.zip" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 
   if ($candidate) { $PreviewsZip = $candidate.FullName }
 
@@ -214,7 +216,8 @@ if ($SkipHealth) {
 
 Write-Host ""
 
-Write-Host "下一步：在 DSH 插件管理里安装/启用这个 bundle（或按 README 手动链接），然后打开「PPT 工作台」。" -ForegroundColor Cyan
+Write-Host "下一步：在 DSH 插件管理里安装/启用这个 bundle（或按 README 手动链接），然后打开「PPT 工作台」。" -ForegroundColor Cyan
+
 Write-Host "上面的自检如果提示 profile 未登记/未链接，是还没装进 DSH：装好后再跑 verify.ps1 复查即可。" -ForegroundColor Yellow
 
 Write-Host "如果插件已在 DSH 里，重启 DSH 或刷新页面即可。" -ForegroundColor Cyan
