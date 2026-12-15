@@ -235,6 +235,10 @@
       renderBtn.title = pendingList.length ? ('有 ' + pendingList.length + ' 页改过还没出图，点这里统一渲染') : '重新渲染整册';
     }
     $('file').textContent = data.file + (data.compose ? ' · 组合稿 ' + data.compose.runId : '');
+    const submitBtn = $('submitCompose');
+    if (submitBtn) {
+      submitBtn.textContent = pendingList.length ? ('提交组合稿（' + pendingList.length + ' 页待渲染）') : '提交组合稿';
+    }
     const thumbs = $('thumbs');
     thumbs.innerHTML = '';
     data.pages.forEach((page) => {
@@ -1657,17 +1661,28 @@
     state.stamp = Date.now();
     await load();
   };
+  function askRenderBeforeSubmit() {
+    const pendingRender = (state.data && state.data.pendingRender) || [];
+    if (!pendingRender.length) { doSubmit(false); return; }
+    const show = pendingRender.slice(0, 8).join('、') + (pendingRender.length > 8 ? '…' : '');
+    guardAsk('还有 ' + pendingRender.length + ' 页没渲染',
+      '第 ' + show + ' 页改过但还没重新出图。\n提交后会话按 pptx 生成，不受影响 —— 要先渲染看看吗？',
+      [
+        { label: '取消，我先渲染', onClick: () => {} },
+        { label: '直接提交', primary: true, onClick: () => doSubmit(true) },
+      ]);
+  }
   $('submitCompose').onclick = async () => {
     const pending = state.pendingText.size + state.pendingImage.size;
     if (pending) {
       guardAsk('还有 ' + pending + ' 处没保存', '你改的 ' + pending + ' 处文字/图片还只在浏览器里（没写进组合稿）。\n提交前建议先保存，否则会话拿到的是旧内容。', [
         { label: '取消', onClick: () => {} },
         { label: '放弃改动，直接提交', onClick: () => doSubmit(true) },
-        { label: '先保存再提交', primary: true, onClick: async () => { if (await savePending()) doSubmit(false); } },
+        { label: '先保存再提交', primary: true, onClick: async () => { if (await savePending()) askRenderBeforeSubmit(); } },
       ]);
       return;
     }
-    doSubmit(false);
+    askRenderBeforeSubmit();
   };
 
   async function doSubmit(skipSave) {

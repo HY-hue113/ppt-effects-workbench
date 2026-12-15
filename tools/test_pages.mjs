@@ -659,5 +659,14 @@ check(materialGroupsSrc.includes('mergedPairs') && materialGroupsSrc.includes('s
   && materialGroupsSrc.includes('sourceEffect'),
   '素材分组生成器沿用效果侧的同照片合并/疑似判定')
 
+// 提交前提醒还有待渲染页
+check(editorHtmlSrc.includes('askRenderBeforeSubmit') && editorHtmlSrc.includes('取消，我先渲染')
+  && editorHtmlSrc.includes('页没渲染'),
+  '提交组合稿前若有待渲染页会先确认（取消 / 直接提交）')
+check(editorHtmlSrc.includes('提交组合稿（') && editorHtmlSrc.includes('页待渲染）'),
+  '提交按钮显示「N 页待渲染」')
+check(editorHtmlSrc.includes('if (await savePending()) askRenderBeforeSubmit();'),
+  '先保存再提交也会走待渲染确认')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
