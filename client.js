@@ -320,40 +320,58 @@ async function readJsonResponse(response, label) {
     const TOUR_KEY = 'ppt-workbench-tour-v1'
     const TOUR_BY_MODE = {
       motion: [
-        { target: '动效模式', title: '选模式', body: '动效模式：从效果库挑一个动效，按素材直接发起。' },
-        { selector: '[data-tour="motion-preview"]', title: '挑效果', body: '点「效果预览」打开效果卡片；右键放大，底部可「播放动效」。' },
-        { selector: '[data-tour="launch"]', title: '发起会话', body: '确认效果、图数后点「发起」。' },
-        { target: '工作台设置', title: '设置', body: '默认模式、预览页数、字号都在这里。' },
+        { target: '动效模式', title: '选模式', body: '动效模式：从效果库挑一个动效，按素材直接发起。', workbenchStep: 1 },
+        { selector: '[data-tour="motion-preview"]', title: '挑效果', body: '点「效果库」按图挑：卡片可放大，动效卡片可播视频；选中后编号自动回到这里。', workbenchStep: 2 },
+        { selector: '[data-tour="launch"]', title: '发起会话', body: '确认效果、图数后点「发起」。', workbenchStep: 4 },
+        { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '默认模式、预览页数、字号都在「工作台设置」里；帮助页还有固定顺序、自检与文档。' },
       ],
       academic: [
-        { target: '学术模式', title: '选模式', body: '学术模式：先定模板与配色，再填标题/正文/图片。' },
-        { selector: '[data-tour="academic-preview"]', title: '看模板', body: '点「查看版式预览」看配色与版式缩略图。' },
-        { selector: '[data-tour="launch"]', title: '发起会话', body: '确认模板、配色、校徽后点「发起」。' },
-        { target: '工作台设置', title: '设置', body: '默认配色、版式、页宽与字号在这里调整。' },
+        { target: '学术模式', title: '选模式', body: '学术模式：先定模板与配色，再填标题/正文/图片。', workbenchStep: 1 },
+        { selector: '[data-tour="academic-preview"]', title: '看模板', body: '点「查看版式预览」看配色与版式缩略图。', workbenchStep: 3 },
+        { selector: '[data-tour="launch"]', title: '发起会话', body: '确认模板、配色、校徽后点「发起」。', workbenchStep: 5 },
+        { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '默认配色、版式、页宽与字号在「工作台设置」里；帮助页还有固定顺序、自检与文档。' },
       ],
       free: {
         修改: [
-          { target: '自由创作', title: '选模式', body: '自由创作：用素材从零搭，或改你已有的 PPT。' },
-          { selector: '[data-tour="free-path"]', title: '选路径：修改 / 创制', body: '修改：在你的 PPT 上加减页、换素材；创制：用素材从零搭一册。先选路径。' },
-          { selector: '[data-tour="add-original"]', title: '加入原稿', body: '点「加入原稿」选你的 pptx（或直接把文件拖进路径框），按原稿实际页数一页一张卡加进页序。' },
-          { selector: '[data-tour="page-order-hint"]', title: '调整页序', body: '卡片从左到右就是成品顺序：左键长按拖动换位置，× 删除；素材页可插到两张卡之间。' },
-          { selector: '[data-tour="material-open"]', title: '打开素材弹窗', body: '点「选择素材」挑开场/目录/内容/结尾页；右键放大，动效卡片可播视频。' },
-          { selector: '[data-tour="material-card-head"]', title: '素材与要求', body: '这里填要求：图片张数/路径、文案资料、补充要求；不是选素材。' },
-          { selector: '[data-tour="launch"]', title: '发起会话', body: '确认页序与要求后点「开始制作」。' },
-          { target: '工作台设置', title: '设置', body: '预览每页数量、页面宽度、字号都能在这里改。' },
+          { target: '自由创作', title: '选模式', body: '自由创作：用素材从零搭，或改你已有的 PPT。', workbenchStep: 1 },
+          { selector: '[data-tour="free-path"]', title: '选路径：修改 / 创制', body: '修改：在你的 PPT 上加减页、换素材；创制：用素材从零搭一册。先选路径。', workbenchStep: 2 },
+          { selector: '[data-tour="editor-open"]', title: '打开编辑器', body: '点「打开编辑器」进页级编辑台：排页序、改文案、换图、换色；改完点编辑器里的「提交组合稿」回来。', workbenchStep: 3 },
+          { selector: '[data-tour="launch"]', title: '发起会话', body: '编辑器提交后，回这里点「开始制作（工作台）」→ 确认后发起。', workbenchStep: 4 },
+          { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '预览每页数量、页面宽度、字号都在「工作台设置」里；帮助页还有固定顺序、自检与文档。' },
         ],
         创制: [
-          { target: '自由创作', title: '选模式', body: '自由创作：用素材从零搭，或改你已有的 PPT。' },
-          { selector: '[data-tour="free-path"]', title: '选路径：修改 / 创制', body: '创制：预览区从空开始，用素材从零搭。' },
-          { selector: '[data-tour="page-order-hint"]', title: '预排页序', body: '预览区从空开始；加进来的素材页从左到右就是成品顺序，拖动可换位、× 删除。' },
-          { selector: '[data-tour="material-open"]', title: '打开素材弹窗', body: '点「选择素材」挑开场/目录/内容/结尾页；右键放大，动效卡片可播视频。' },
-          { selector: '[data-tour="material-card-head"]', title: '素材与要求', body: '这里填要求：图片张数/路径、文案资料、补充要求。' },
-          { selector: '[data-tour="launch"]', title: '发起会话', body: '确认页序与要求后点「开始制作」。' },
-          { target: '工作台设置', title: '设置', body: '预览每页数量、页面宽度、字号都能在这里改。' },
+          { target: '自由创作', title: '选模式', body: '自由创作：用素材从零搭，或改你已有的 PPT。', workbenchStep: 1 },
+          { selector: '[data-tour="free-path"]', title: '选路径：修改 / 创制', body: '创制：预览区从空开始，用素材从零搭。', workbenchStep: 2 },
+          { selector: '[data-tour="editor-open"]', title: '打开编辑器', body: '点「打开编辑器」进页级编辑台：排页序、改文案、换图、换色；改完点编辑器里的「提交组合稿」回来。', workbenchStep: 3 },
+          { selector: '[data-tour="launch"]', title: '发起会话', body: '编辑器提交后，回这里点「开始制作（工作台）」→ 确认后发起。', workbenchStep: 4 },
+          { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '预览每页数量、页面宽度、字号都在「工作台设置」里；帮助页还有固定顺序、自检与文档。' },
         ],
       },
     }
-
+    // 旧版队列流程（编辑器打不开才切过来）：卡片在「3. 排页序」「4. 图片与文案」
+    const TOUR_BY_MODE_LEGACY = {
+      free: {
+        修改: [
+          { target: '自由创作', title: '选模式', body: '自由创作：用素材从零搭，或改你已有的 PPT。', workbenchStep: 1 },
+          { selector: '[data-tour="free-path"]', title: '选路径：修改 / 创制', body: '修改：在你的 PPT 上加减页、换素材；创制：用素材从零搭一册。先选路径。', workbenchStep: 2 },
+          { selector: '[data-tour="add-original"]', title: '加入原稿', body: '点「加入原稿」选你的 pptx（或直接把文件拖进路径框），按原稿实际页数一页一张卡加进页序。', workbenchStep: 3 },
+          { selector: '[data-tour="page-order-hint"]', title: '调整页序', body: '卡片从左到右就是成品顺序：左键长按拖动换位置，× 删除；素材页可插到两张卡之间。', workbenchStep: 3 },
+          { selector: '[data-tour="material-open"]', title: '打开素材弹窗', body: '点「选择素材」挑开场/目录/内容/结尾页；右键放大，动效卡片可播视频。', workbenchStep: 3 },
+          { selector: '[data-tour="material-card-head"]', title: '素材与要求', body: '这里填要求：图片张数/路径、文案资料、补充要求；不是选素材。', workbenchStep: 4 },
+          { selector: '[data-tour="launch"]', title: '发起会话', body: '确认页序与要求后点「开始制作」。', workbenchStep: 5 },
+          { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '预览每页数量、页面宽度、字号在「工作台设置」里；帮助页还有固定顺序、自检与文档。' },
+        ],
+        创制: [
+          { target: '自由创作', title: '选模式', body: '自由创作：用素材从零搭，或改你已有的 PPT。', workbenchStep: 1 },
+          { selector: '[data-tour="free-path"]', title: '选路径：修改 / 创制', body: '创制：预览区从空开始，用素材从零搭。', workbenchStep: 2 },
+          { selector: '[data-tour="page-order-hint"]', title: '预排页序', body: '预览区从空开始；加进来的素材页从左到右就是成品顺序，拖动可换位、× 删除。', workbenchStep: 3 },
+          { selector: '[data-tour="material-open"]', title: '打开素材弹窗', body: '点「选择素材」挑开场/目录/内容/结尾页；右键放大，动效卡片可播视频。', workbenchStep: 3 },
+          { selector: '[data-tour="material-card-head"]', title: '素材与要求', body: '这里填要求：图片张数/路径、文案资料、补充要求。', workbenchStep: 4 },
+          { selector: '[data-tour="launch"]', title: '发起会话', body: '确认页序与要求后点「开始制作」。', workbenchStep: 5 },
+          { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '预览每页数量、页面宽度、字号在「工作台设置」里；帮助页还有固定顺序、自检与文档。' },
+        ],
+      },
+    }
     const loadLastRun = () => {
       try {
         const raw = window.localStorage.getItem(LAST_RUN_KEY)
@@ -1433,14 +1451,22 @@ async function readJsonResponse(response, label) {
       const steps = props.steps || []
       const [step, setStep] = React.useState(0)
       const [rect, setRect] = React.useState(null)
+      const [targetMissing, setTargetMissing] = React.useState(false)
       const current = steps[Math.min(step, steps.length - 1)] || null
+      const go = (next) => {
+        const clamped = Math.max(0, Math.min(steps.length - 1, next))
+        setStep(clamped)
+        const targetStep = steps[clamped] && steps[clamped].workbenchStep
+        if (targetStep && props.onWorkbenchStep) props.onWorkbenchStep(targetStep)
+      }
       React.useEffect(() => {
         const selector = current && current.selector
         const label = current && current.target
         const bySelector = selector ? document.querySelector(selector) : null
         const nodes = Array.from(document.querySelectorAll('.ppt-workbench button, .ppt-workbench h2, .ppt-workbench h3, .ppt-workbench .w-stage-bar'))
         const target = bySelector || (label ? nodes.find((node) => (node.textContent || '').trim().includes(label)) : null)
-        if (!target) { setRect(null); return undefined }
+        if (!target) { setRect(null); setTargetMissing(true); return undefined }
+        setTargetMissing(false)
         target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' })
         const update = () => {
           const box = target.getBoundingClientRect()
@@ -1457,10 +1483,14 @@ async function readJsonResponse(response, label) {
         }
       }, [step, current && current.target])
       React.useEffect(() => {
-        const onKey = (event) => { if (event.key === 'Escape') props.onClose() }
+        const onKey = (event) => {
+          if (event.key === 'Escape') { props.onClose(); return }
+          if (event.key === 'ArrowRight') go(step + 1)
+          if (event.key === 'ArrowLeft') go(step - 1)
+        }
         document.addEventListener('keydown', onKey)
         return () => document.removeEventListener('keydown', onKey)
-      }, [props.onClose])
+      }, [step, steps, props.onClose])
       const padding = 8
       const hole = rect ? {
         left: Math.max(0, rect.x - padding),
@@ -1529,20 +1559,33 @@ async function readJsonResponse(response, label) {
             borderRadius: 12, padding: 16, boxShadow: '0 18px 50px rgba(0,0,0,.35)', pointerEvents: 'auto',
           },
         },
-        h('div', { style: { fontSize: 11.5, opacity: 0.6, marginBottom: 4 } }, '第 ' + (step + 1) + ' / ' + steps.length + ' 步'),
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 } },
+          h('span', { style: { fontSize: 11.5, opacity: 0.6 } }, '第 ' + (step + 1) + ' / ' + steps.length + ' 步'),
+          h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 4, marginLeft: 'auto' } },
+            steps.map((entry, index) => h('span', {
+              key: 'tour-dot-' + index,
+              style: {
+                width: index === step ? 16 : 6, height: 6, borderRadius: 3,
+                background: index <= step ? '#f5a623' : 'rgba(120,130,150,.35)',
+              },
+            })),
+          ),
+        ),
         h('div', { style: { fontSize: 15.5, fontWeight: 700, marginBottom: 6 } }, current ? current.title : ''),
         h('p', { style: { margin: '0 0 12px', fontSize: 12.5, lineHeight: 1.7, opacity: 0.85 } }, current ? current.body : ''),
+        targetMissing ? h('p', { style: { margin: '0 0 10px', fontSize: 11.5, opacity: 0.55 } },
+          '这一步的目标当前不在屏幕上，直接点下一步。') : null,
         h('div', { style: { display: 'flex', gap: 8, alignItems: 'center' } },
           h('button', {
             type: 'button', style: { ...S.button },
-            onClick: () => setStep((value) => Math.max(0, value - 1)),
+            onClick: () => go(step - 1),
             disabled: step <= 0,
           }, '上一步'),
           h('button', {
             type: 'button', style: { ...S.primary },
             onClick: () => {
               if (step >= steps.length - 1) props.onClose()
-              else setStep((value) => value + 1)
+              else go(step + 1)
             },
           }, step >= steps.length - 1 ? '完成' : '下一步'),
           h('button', {
@@ -3816,12 +3859,24 @@ async function readJsonResponse(response, label) {
         try { return !localStorage.getItem('ppt-workbench-setup-v1') } catch (_error) { return false }
       })
       const [tourOpen, setTourOpen] = React.useState(() => {
-        try { return !localStorage.getItem(TOUR_KEY) } catch (_error) { return false }
+        try {
+          // 第一次打开：先走「首次使用工作台」检查，检查完再自动开始引导，两个遮罩别叠在一起
+          if (!localStorage.getItem('ppt-workbench-setup-v1')) return false
+          return !localStorage.getItem(TOUR_KEY)
+        } catch (_error) { return false }
       })
       const [tourStep, setTourStep] = React.useState(0)
       const closeTour = () => {
         try { localStorage.setItem(TOUR_KEY, '1') } catch (_error) {}
         setTourOpen(false)
+      }
+      const openTour = () => {
+        try { localStorage.setItem(TOUR_KEY, '1') } catch (_error) {}
+        setView('new')
+        setNavActive('new')
+        setStep(1)
+        setTourStep(0)
+        setTourOpen(true)
       }
       const focusTourTarget = (label) => {
         if (!label) return
@@ -5151,6 +5206,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
       const finishSetup = () => {
         setSetupOpen(false)
         try { localStorage.setItem('ppt-workbench-setup-v1', '1') } catch (_error) { /* ignore */ }
+        try {
+          if (!localStorage.getItem(TOUR_KEY)) { setTourStep(0); setTourOpen(true) }
+        } catch (_error) { /* ignore */ }
       }
 
       const loadLibraryLog = async () => {
@@ -6797,9 +6855,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         )) : null,
         tourOpen ? h(SpotlightTour, {
           steps: mode === 'free'
-            ? (TOUR_BY_MODE.free[freePath] || TOUR_BY_MODE.free['修改'])
+            ? ((freeLegacy ? TOUR_BY_MODE_LEGACY.free : TOUR_BY_MODE.free)[freePath]
+              || (freeLegacy ? TOUR_BY_MODE_LEGACY.free['修改'] : TOUR_BY_MODE.free['修改']))
             : (TOUR_BY_MODE[mode] || TOUR_BY_MODE.motion),
           onClose: closeTour,
+          onWorkbenchStep: (next) => setStep(next),
         }) : null,
         setupOpen ? h('div', {
           style: S.overlay, role: 'dialog', 'aria-modal': 'true', 'aria-label': '首次使用检查',
@@ -7050,10 +7110,20 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
         ),
         h('div', { style: S.actionsRow },
           h('button', {
-            type: 'button', style: { ...S.button, display: 'none' },
-            onClick: () => { setTourStep(0); setTourOpen(true) },
-          }, '新手导引'),
-          h('span', { style: { ...S.cardNote, display: 'none' } }, '第一次用先看这个：模式 → 页序/素材 → 发起 → 预览 → 保存'),
+            type: 'button', style: S.button, 'data-tour': 'tour-open',
+            title: '重看当前模式的四步导览（Esc 退出，←/→ 翻步）',
+            onClick: openTour,
+          }, '? 引导'),
+          h('button', {
+            type: 'button', style: S.button, 'data-tour': 'settings-open',
+            title: '默认模式、预览页数、字号等参数',
+            onClick: () => {
+              setView('help'); setNavActive('help'); setShowSettings(true)
+              const scroller = document.querySelector('.ppt-workbench')
+              if (scroller) scroller.scrollTo({ top: 0 })
+            },
+          }, '工作台设置'),
+          h('span', { style: S.cardNote }, '第一次用先看「? 引导」；写正文前仍会先问四要素'),
         ),
         h('div', {
           className: (generating || lastStep) ? '' : 'w-hide',
@@ -7224,8 +7294,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
               onClick: () => { setMode(value); setStep(2) },
               style: {
                 display: 'flex', alignItems: 'center', gap: 18, width: '100%',
-                minHeight: 120, boxSizing: 'border-box',
-                padding: '34px 26px', borderRadius: 14, cursor: 'pointer',
+                minHeight: 88, boxSizing: 'border-box',
+                padding: '20px 22px', borderRadius: 14, cursor: 'pointer',
                 textAlign: 'left', fontFamily: 'inherit', color: 'inherit',
                 border: mode === value
                   ? '1px solid var(--dsw-alias-label-primary)'
@@ -7259,6 +7329,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             }),
             h('button', {
               type: 'button', style: { ...S.button, height: 52, padding: '0 20px', fontSize: 14 },
+              'data-tour': 'motion-preview',
               onClick: () => { setNavActive('gallery'); setView('gallery') },
             }, '效果库'),
           ),
@@ -7814,6 +7885,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' } },
             h('button', {
               type: 'button', style: { ...S.primary, height: 44, padding: '0 22px', fontSize: 14 },
+              'data-tour': 'editor-open',
               disabled: composeBusy,
               onClick: openComposeEditor,
             }, composeBusy ? '启动中…' : '打开编辑器'),
@@ -8978,7 +9050,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
           ) : null,
         ),
         h('div', { style: S.card, className: 'w-help-card' },
-          h('div', { style: S.cardHead }, h('span', { style: S.cardTitle }, '固定顺序')),
+          h('div', { style: S.cardHead },
+            h('span', { style: S.cardTitle }, '固定顺序'),
+            h('button', { type: 'button', style: S.button, onClick: openTour }, '重看新手导引'),
+          ),
           STEPS.map(([no, name, text]) => h('div', { key: no, style: S.stepRow },
             h('span', { style: S.stepNo }, no),
             h('span', { style: S.stepName }, name),

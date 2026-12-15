@@ -668,5 +668,20 @@ check(editorHtmlSrc.includes('提交组合稿（') && editorHtmlSrc.includes('�
 check(editorHtmlSrc.includes('if (await savePending()) askRenderBeforeSubmit();'),
   '先保存再提交也会走待渲染确认')
 
+// 新手引导（2026-12-15）：常驻入口、步骤联动工作台、目标都存在、首次检查先于引导
+const tourBlock = source.slice(source.indexOf('const TOUR_BY_MODE = {'), source.indexOf('const loadLastRun'))
+check(source.includes("'data-tour': 'tour-open'") && source.includes("'? 引导'"), '顶栏有常驻「? 引导」入口')
+check(source.includes('onWorkbenchStep') && tourBlock.includes('workbenchStep: 2'), '引导翻步会同步切换工作台步骤（目标卡片才会显示）')
+check(tourBlock.includes('[data-tour="settings-open"]') && !tourBlock.includes("target: '工作台设置'"), '引导最后一步指向顶栏设置按钮（真实存在，不再指向隐藏的卡片）')
+const tourAnchors = [...new Set([...tourBlock.matchAll(/\[data-tour="([a-z0-9-]+)"\]/g)].map((m) => m[1]))]
+const missingTourAnchors = tourAnchors.filter((name) => !source.includes("'" + name + "'"))
+check(missingTourAnchors.length === 0, '引导用到的 data-tour 目标都有锚点', missingTourAnchors.join(','))
+check(source.includes("if (!localStorage.getItem('ppt-workbench-setup-v1')) return false")
+  && source.includes('if (!localStorage.getItem(TOUR_KEY)) { setTourStep(0); setTourOpen(true) }'),
+  '首次先完成「首次使用工作台」检查，检查完才自动开始引导（不再两个遮罩叠着）')
+check(source.includes("event.key === 'ArrowRight'") && source.includes("event.key === 'ArrowLeft'") && source.includes('targetMissing'),
+  '引导支持 ←/→ 翻步、Esc 退出，目标不在屏幕上会提示')
+check(source.includes('TOUR_BY_MODE_LEGACY') && source.includes('[data-tour="editor-open"]'),
+  '自由创作新版走编辑器卡（editor-open），旧版队列流程用单独的引导')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
