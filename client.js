@@ -4366,6 +4366,14 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
               lines.push('  4) 文档里有、框里没有的新段落：在「数量」那一问里问用户（占哪个空框 / 还是加页），别自己塞。')
             }
           }
+          // 提交时自动生成的清点清单（识别器）：先看清单再动手
+          if (compose.inventory && compose.inventory.summary) {
+            lines.push('清点清单（编辑器提交时自动识别，先看这份再动手）：' + (compose.inventoryPath || ''))
+            lines.push('  ' + compose.inventory.summary)
+            ;(compose.inventory.issues || []).forEach((one) => lines.push('  · 提醒：' + one))
+            lines.push('  规则：清单是快照，以 pptx 为准；改字只换 txBody（保留 shape id），不要重建形状；'
+              + '换图按载体来 —— 背景(bg) / 图片形状(pic) / 形状图片填充(fill) / 背景填充形状(bgFill，跟着背景走不能单独换)。')
+          }
         } else if (freePath === '创制') {
           lines.push('模式：自由创作模式')
           lines.push('路径：创制')
@@ -7838,6 +7846,16 @@ lines.push('构建器产物没有 image-groups.json 时：跑 D:/DSH效果库/pp
             h('span', { style: S.chip }, compose.submittedAt ? '已提交' : '还没提交'),
           ) : h('p', { style: S.hint }, '还没建组合稿：点「打开编辑器」，排好后点编辑器里的「提交组合稿」。'),
           composeRun ? h('p', { style: S.hint }, '组合稿编号：' + composeRun) : null,
+          compose && compose.inventory && compose.inventory.summary
+            ? h('p', { style: { ...S.hint, marginTop: 2 } }, '清点：' + compose.inventory.summary)
+            : null,
+          compose && compose.inventory && (compose.inventory.issues || []).length
+            ? h('div', { style: { ...S.hint, color: '#b26a00', marginTop: 2 } },
+                compose.inventory.issues.map((one) => '· ' + one).join('　'))
+            : null,
+          compose && compose.inventoryError
+            ? h('p', { style: { ...S.hint, color: '#c0392b' } }, '清点失败：' + compose.inventoryError)
+            : null,
           h('div', { style: { marginTop: 12, paddingTop: 10, borderTop: '1px dashed var(--dsw-alias-border-l2)' } },
             h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
               h('span', { style: { ...S.fieldLabel, fontSize: 14, margin: 0 } }, '自动填文本（单页快填）'),

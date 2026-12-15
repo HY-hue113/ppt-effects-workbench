@@ -1395,8 +1395,28 @@ class Handler(BaseHTTPRequestHandler):
                     if 'notes' in payload:
                         self.compose['notes'] = str(payload.get('notes') or '')
                     self.compose['submittedAt'] = time.strftime('%Y-%m-%dT%H:%M:%S%z')
+                    # 提交时自动跑清点识别器（只读、约 1 秒）：把清单随组合稿一起交给会话
+                    try:
+                        inventory = deck_inventory(self.deck, self.compose.get('manual'))
+                        if inventory.get('ok'):
+                            inv_path = Path(self.deck).parent / 'inventory.json'
+                            inv_path.write_text(json.dumps(inventory, ensure_ascii=False, indent=1),
+                                                encoding='utf-8')
+                            self.compose['inventory'] = {
+                                'at': inventory['at'], 'summary': inventory['summary'],
+                                'totals': inventory['totals'], 'issues': inventory['issues'],
+                                'tables': inventory['tables'], 'charts': inventory['charts'],
+                                'smartart': inventory['smartart'],
+                                'inheritedBgPages': inventory['inheritedBgPages'],
+                            }
+                            self.compose['inventoryPath'] = str(inv_path)
+                        else:
+                            self.compose['inventoryError'] = str(inventory.get('error') or '清点失败')
+                    except Exception as error:  # noqa: BLE001
+                        self.compose['inventoryError'] = str(error)
                     self.save_compose()
-                    self.send_json({'ok': True, 'compose': self.compose})
+                    self.send_json({'ok': True, 'compose': self.compose,
+                                    'inventory': self.compose.get('inventory')})
                     return
                 # 插 / 删 / 复制会改页数：总页数和脏页表跟着对账，否则进度条和预览会错位
                 # 注意 Handler 是每请求新建实例的：这里必须写类属性，写 self 只落在当前实例上
@@ -1645,6 +1665,137 @@ def material_health(deck, material, first_page, pages, folder=None):
         report['flattened'] = len(counts) >= 3 and len(set(counts)) == 1
     except Exception:  # noqa: BLE001
         report['flattened'] = False
+    return report
+
+
+def deck_inventory(deck, manual=None):
+    """清点识别器：这一册到底有什么，提交后给会话前确认。
+
+    覆盖：文本框（textbox/placeholder/autoshape，空框也数）· 四类图片载体
+    （bg / bgFill / fill / pic，含组合图片填充）· 母版/版式继承的背景图 ·
+    表格/图表/SmartArt（标出，暂不支持编辑）· 动画/转场页数 · 手改框。
+    只读，不写盘。
+    """
+    from pptx import Presentation
+    report = {'ok': True, 'deck': str(deck), 'at': time.strftime('%Y-%m-%dT%H:%M:%S'),
+              'pageCount': 0, 'size': {}, 'pages': [],
+              'totals': {'textBoxes': 0, 'emptyTextBoxes': 0,
+                         'textFamilies': {'textbox': 0, 'placeholder': 0, 'autoshape': 0},
+                         'imageSlots': 0, 'byCarrier': {'bg': 0, 'bgFill': 0, 'fill': 0, 'pic': 0},
+                         'morphPages': 0, 'timingPages': 0, 'navPages': 0},
+              'tables': 0, 'charts': 0, 'smartart': 0, 'inheritedBgPages': 0,
+              'issues': []}
+    try:
+        prs = Presentation(str(deck))
+    except Exception as error:  # noqa: BLE001
+        report['ok'] = False
+        report['error'] = str(error)
+        return report
+    flags = page_flags(deck)
+    report['pageCount'] = len(prs.slides)
+    report['size'] = {'wPt': round(prs.slide_width / EMU_PER_PT, 1),
+                      'hPt': round(prs.slide_height / EMU_PER_PT, 1)}
+    totals = report['totals']
+    empty_pages = []
+    for index, slide in enumerate(prs.slides, 1):
+        carriers = slide_carriers(slide)
+        texts = []
+        stack = [slide.shapes]
+        while stack:
+            shapes = stack.pop()
+            for shape in shapes:
+                if getattr(shape, 'shape_type', None) == 6 and hasattr(shape, 'shapes'):
+                    stack.append(shape.shapes)
+                    continue
+                if getattr(shape, 'has_table', False):
+                    report['tables'] += 1
+                if getattr(shape, 'has_chart', False):
+                    report['charts'] += 1
+                stype = str(getattr(shape, 'shape_type', '') or '')
+                if 'GRAPHIC_FRAME' in stype and shape is not None:
+                    xml_shape = ''
+                    try:
+                        xml_shape = shape._element.xml
+                    except Exception:  # noqa: BLE001
+                        xml_shape = ''
+                    if 'dgm' in xml_shape or 'relIds' in xml_shape:
+                        report['smartart'] += 1
+                if not getattr(shape, 'has_text_frame', False):
+                    continue
+                frame = ('placeholder' if 'PLACEHOLDER' in stype
+                         else ('textbox' if 'TEXT_BOX' in stype else 'autoshape'))
+                text_now = shape.text_frame.text or ''
+                if frame == 'autoshape' and not text_now.strip():
+                    continue
+                row = {'shape': shape.name, 'frame': frame,
+                       'empty': not text_now.strip(), 'text': text_now.strip()[:60],
+                       'fontPt': shape_font_pt(shape),
+                       'boxPt': [round(shape.left / EMU_PER_PT), round(shape.top / EMU_PER_PT),
+                                 round(shape.width / EMU_PER_PT), round(shape.height / EMU_PER_PT)]}
+                texts.append(row)
+                totals['textBoxes'] += 1
+                totals['textFamilies'][frame] = totals['textFamilies'].get(frame, 0) + 1
+                if row['empty']:
+                    totals['emptyTextBoxes'] += 1
+        # 母版/版式继承的背景图（外源稿常见：幻灯片自己没 p:bg）
+        inherited = []
+        for label, part in (('layout', slide.slide_layout),
+                            ('master', slide.slide_layout.slide_master)):
+            try:
+                xml_part = part._element.xml
+                segment = xml_part.split('<p:bg>')[1].split('</p:bg>')[0] if '<p:bg>' in xml_part else ''
+                if 'blip' in segment:
+                    inherited.append(label)
+            except Exception:  # noqa: BLE001
+                pass
+        if inherited:
+            report['inheritedBgPages'] += 1
+        counts = {'bg': len(carriers.get('bg') or []), 'bgFill': len(carriers.get('bgFill') or []),
+                  'fill': len(carriers.get('fill') or []), 'pic': len(carriers.get('pic') or [])}
+        for key in totals['byCarrier']:
+            totals['byCarrier'][key] += counts[key]
+        totals['imageSlots'] += sum(counts.values())
+        page_flags_row = flags.get(index) or {}
+        if page_flags_row.get('morph'):
+            totals['morphPages'] += 1
+        if page_flags_row.get('nav'):
+            totals['navPages'] += 1
+        try:
+            if '<p:timing' in slide._element.xml:
+                totals['timingPages'] += 1
+        except Exception:  # noqa: BLE001
+            pass
+        if any(t['empty'] for t in texts):
+            empty_pages.append(index)
+        report['pages'].append({'page': index, 'shapes': len(list(slide.shapes)),
+                                'textBoxes': texts, 'carriers': carriers,
+                                'inheritedBg': inherited,
+                                'flags': {'morph': bool(page_flags_row.get('morph')),
+                                          'timing': '<p:timing' in (slide._element.xml or ''),
+                                          'nav': bool(page_flags_row.get('nav'))}})
+        if manual and str(index) in manual:
+            report['pages'][-1]['manual'] = manual.get(str(index))
+    if totals['emptyTextBoxes']:
+        report['issues'].append('空文本框 %d 个（第 %s 页）——交会话前确认要不要填'
+                                % (totals['emptyTextBoxes'], '、'.join(str(x) for x in empty_pages[:8])))
+    if report['tables'] or report['charts'] or report['smartart']:
+        report['issues'].append('发现表格 %d / 图表 %d / SmartArt %d —— 清点与编辑器暂不处理，需人工确认'
+                                % (report['tables'], report['charts'], report['smartart']))
+    if report['inheritedBgPages']:
+        report['issues'].append('有 %d 页背景图来自母版/版式（换图要改母版，一改全册）'
+                                % report['inheritedBgPages'])
+    if totals['byCarrier']['bgFill']:
+        report['issues'].append('有 %d 个形状用幻灯片背景填充（跟着背景走，不能单独换图）'
+                                % totals['byCarrier']['bgFill'])
+    report['summary'] = ('%d 页 · 文本框 %d（空 %d：文本框 %d / 占位符 %d / 自选图形 %d）'
+                         ' · 图位 %d（背景 %d / 图片形状 %d / 形状图片填充 %d / 背景填充形状 %d）'
+                         ' · 平滑 %d 页 · 动画 %d 页'
+                         % (report['pageCount'], totals['textBoxes'], totals['emptyTextBoxes'],
+                            totals['textFamilies'].get('textbox', 0), totals['textFamilies'].get('placeholder', 0),
+                            totals['textFamilies'].get('autoshape', 0), totals['imageSlots'],
+                            totals['byCarrier']['bg'], totals['byCarrier']['pic'],
+                            totals['byCarrier']['fill'], totals['byCarrier']['bgFill'],
+                            totals['morphPages'], totals['timingPages']))
     return report
 
 

@@ -605,5 +605,17 @@ check(serverSrc.includes("REASONS = {'bg'") && serverSrc.includes("'bgFill': '�
 check(serverSrc.includes("ok = (shape_name in names) if shape_name else bool(names)"),
   '体检带 shape 名逐形状核对')
 
+// 后置清点识别器 + 动效 spec 的两种写法
+check(serverSrc.includes('def deck_inventory') && serverSrc.includes("self.compose['inventory']"),
+  '提交时自动跑清点识别器并写进 compose')
+check(serverSrc.includes("inv_path = Path(self.deck).parent / 'inventory.json'"),
+  '清点结果落盘 inventory.json（和组合稿一起给会话）')
+check(serverSrc.includes('inheritedBgPages') && serverSrc.includes("'tables': 0, 'charts': 0, 'smartart': 0"),
+  '清点覆盖母版/版式背景、表格/图表/SmartArt')
+check(source.includes('清点清单（编辑器提交时自动识别，先看这份再动手）') && source.includes('compose.inventory.summary'),
+  '提示词带上清点清单与提醒')
+check(hostSrc.includes('const variants =') && hostSrc.includes('photoFamilies') && hostSrc.includes('declared'),
+  '动效图片张数：variants（002）与 photoFamilies（023）不再误判成不强制给图')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
