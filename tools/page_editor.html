@@ -1071,6 +1071,7 @@
     const offTotal = allRows.reduce((sum, row) => sum + row.picOff, 0);
     const bgTotal = allRows.reduce((sum, row) => sum + row.bg, 0);
     const current = allRows.find((row) => row.page === state.page) || { slots: [], picVis: 0, picOff: 0, bg: 0, pics: 0 };
+    current.bgSource = (pageData(state.page) || {}).bgSource || 'slide';
     const offNow = current.picOff || 0;
     const body = $('insBody');
     body.innerHTML = `
@@ -1109,15 +1110,54 @@
     renderPageImgs(current);
   }
 
+  async function detachBackground(page) {
+    const row = pageData(state.page) || {};
+    if (!window.confirm('把这一页的背景图从母版/版式复制成它自己的背景？\n只影响这一页，之后就能单页换图。')) return;
+    busyShow('复制背景…', '只改这一页，母版不动');
+    try {
+      const out = await (await fetch('/api/page/background-detach', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ page }),
+      })).json();
+      busyHide();
+      if (!out || !out.ok) { alert('转不了：' + ((out && out.error) || '未知错误')); return; }
+      await load();
+      if (state.insMode === 'image') renderImagePanel();
+    } catch (error) {
+      busyHide();
+      alert('转不了：' + error.message);
+    }
+  }
+
   async function renderPageImgs(current) {
     const box = $('pageImgs');
     if (!box) return;
-    if (!current || !current.slots.length) { box.innerHTML = '<span style="font-size:12px;color:#99a">本页没有图片槽</span>'; return; }
+    const bgSource = current && current.bgSource;
+    const inherited = bgSource === 'layout' || bgSource === 'master';
+    if (!current || !current.slots.length) {
+      box.innerHTML = '<span style="font-size:12px;color:#99a">本页没有图片槽</span>'
+        + (inherited ? '<div style="width:100%;font-size:12px;color:#b26a00;margin-top:6px">本页背景来自'
+            + (bgSource === 'layout' ? '版式' : '母版') + '（全册共用），不能单页换</div>'
+            + '<button id="detachBg" style="margin-top:6px;font:inherit;font-size:12px;padding:5px 10px;'
+            + 'border:1px solid #cfd8e6;border-radius:6px;background:#fff;cursor:pointer">把背景转成本页自己的</button>' : '');
+      if (inherited) $('detachBg').onclick = () => detachBackground(current.page);
+      return;
+    }
     try {
       const out = await (await fetch('/api/page-images?page=' + current.page)).json();
       if (!document.body.contains(box)) return;      // 面板已经被换掉了，别再往废节点上写
       if (!out.ok) { box.textContent = '读图失败'; return; }
       box.innerHTML = '<div style="width:100%;font-size:12px;color:#889;margin-bottom:2px">本页的图（按填充顺序）</div>';
+      if (inherited) {
+        const note = document.createElement('div');
+        note.style.cssText = 'width:100%;font-size:12px;color:#b26a00;margin-bottom:4px';
+        note.textContent = '本页背景来自' + (bgSource === 'layout' ? '版式' : '母版') + '（全册共用），不能单页换：';
+        const btn = document.createElement('button');
+        btn.textContent = '把背景转成本页自己的';
+        btn.style.cssText = 'margin-left:6px;font:inherit;font-size:12px;padding:3px 8px;border:1px solid #cfd8e6;border-radius:6px;background:#fff;cursor:pointer';
+        btn.onclick = () => detachBackground(current.page);
+        note.appendChild(btn);
+        box.appendChild(note);
+      }
       out.items.forEach((item, index) => {
         const wrap = document.createElement('div');
         wrap.style.cssText = 'position:relative';

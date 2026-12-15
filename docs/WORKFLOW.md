@@ -190,6 +190,17 @@
   清点覆盖：文本框（textbox/placeholder/autoshape，空框也数）· 四类图片位 bg/bgFill/fill/pic（含组合图片填充）
   · 母版/版式继承背景 · 表格/图表/SmartArt（标出，暂不支持编辑）· 平滑/动画页数 · 手改框。
   会话接手前先看这份清单；清单是快照、以 pptx 为准；改字只换 txBody 不重建形状；换图按载体。
+- **母版/版式背景（2026-12-15）**：外源稿的背景图常放在 layout/master，不是幻灯片自己的。
+  `/api/data` 每页带 `bgSource`（slide/layout/master），清点里算进 `inheritedBgPages`。
+  单页换图前先点「把背景转成本页自己的」（`/api/page/background-detach`）：把 layout/master 的
+  `p:bg`（含 blipFill）复制进该页 `<p:cSld>` 最前 + 一条本页 rel，母版不动、其他页不受影响。
+  全册替换母版背景（一次改 N 页）尚未做。
+- **变体素材组（2026-12-15）**：002/011/013/017/019 没有 `image-groups.json`，只有
+  `image-groups.<变体>.json`。`load_groups_for(folder, page_count, deck)` 先按 `reference` 文件名对齐，
+  再按页数挑；体检/清点用它会拿到正确声明（以前 declared=0 = 没审）。
+- **素材分组生成（2026-12-15）**：`build_material_groups.py` 现在也收 组合级图片填充（grpSpPr 的 blipFill → pic）
+  与 useBgFill 形状（→ bgFill）。已用新逻辑重生成 内容-环形转盘（分章节）的 image-groups.json
+  （9 组 → 12 组，槽位 25 → 55；备份 image-groups.json.bak-20261215-193231）。
 - **素材预检（2026-11-21）**：清单里的 `preflight` 段有 `missing_material` 就停止；有 `aspect_crop` / `no_image`
   必须先报用户并说明裁掉多少，确认后再生成。
 - **预览渲染（2026-11-21）**：只走 `tools/render_preview.py` 或 `free_kit.py render`；同一文件未改动会命中缓存（0 秒），

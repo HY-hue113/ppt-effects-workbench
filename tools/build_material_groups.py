@@ -5,6 +5,7 @@
 """
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -32,12 +33,15 @@ def media_key(slide, rid):
 def slots_of(slide, page):
     out = []
     root = slide._element
+    bg_key = ''
+    bg_part = ''
     bg = root.find('.//' + qn('p:bg'))
     if bg is not None:
         for blip in bg.iter(qn('a:blip')):
             rid = blip.get(qn('r:embed'))
             if rid:
                 key, part = media_key(slide, rid)
+                bg_key, bg_part = key, str(part)
                 out.append({'page': page, 'carrier': 'bg', 'shape': '', 'order': len(out), 'key': key, 'part': str(part)})
     for pic in root.iter(qn('p:pic')):
         blip = pic.find('.//' + qn('a:blip'))
@@ -51,6 +55,14 @@ def slots_of(slide, page):
         key, part = media_key(slide, rid) if rid else ('', None)
         out.append({'page': page, 'carrier': 'pic', 'shape': name, 'order': len(out), 'key': key, 'part': str(part)})
     for shape in root.iter(qn('p:sp')):
+        if shape.get('useBgFill') == '1':
+            # 形状用「幻灯片背景填充」：没有自己的图片，跟本页背景同源
+            c_nv = shape.find('.//' + qn('p:sp') + '/../..')  # 占位，下面取自己
+            c_nv = shape.find('.//' + qn('p:cNvPr'))
+            name = c_nv.get('name', '') if c_nv is not None else ''
+            out.append({'page': page, 'carrier': 'bgFill', 'shape': name, 'order': len(out),
+                        'key': bg_key, 'part': bg_part})
+            continue
         fill = shape.find('.//' + qn('a:blipFill'))
         if fill is None:
             continue
@@ -62,6 +74,23 @@ def slots_of(slide, page):
         name = c_nv.get('name', '') if c_nv is not None else ''
         key, part = media_key(slide, rid) if rid else ('', None)
         out.append({'page': page, 'carrier': 'fill', 'shape': name, 'order': len(out), 'key': key, 'part': str(part)})
+    # 组合级图片填充（grpSpPr 里的 blipFill）——之前漏了：内容-环形转盘 p11 的三个组合就是这种
+    for group in root.iter(qn('p:grpSp')):
+        grp_pr = group.find(qn('p:grpSpPr'))
+        if grp_pr is None:
+            continue
+        fill = grp_pr.find(qn('a:blipFill'))
+        if fill is None:
+            continue
+        blip = fill.find('.//' + qn('a:blip'))
+        if blip is None:
+            continue
+        rid = blip.get(qn('r:embed'))
+        c_nv = group.find('.//' + qn('p:cNvPr'))
+        name = c_nv.get('name', '') if c_nv is not None else ''
+        key, part = media_key(slide, rid) if rid else ('', None)
+        out.append({'page': page, 'carrier': 'pic', 'shape': name, 'order': len(out),
+                    'key': key, 'part': str(part)})
     return out
 
 

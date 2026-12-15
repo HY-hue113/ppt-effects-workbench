@@ -227,6 +227,7 @@ check(source.includes('组合稿还没提交：先回编辑器点'), '确认页�
 check(source.includes('改用页级编辑器'), '旧版队列能切回新版编辑器')
 const serverSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'page_editor_server.py'), 'utf8')
 const pageEditorSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'page_editor.py'), 'utf8')
+const materialGroupsSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'build_material_groups.py'), 'utf8')
 const editorHtmlSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'page_editor.html'), 'utf8')
 const clientSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'client.js'), 'utf8')
 const freeKitSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'free_kit.py'), 'utf8')
@@ -616,6 +617,25 @@ check(source.includes('清点清单（编辑器提交时自动识别，先看这
   '提示词带上清点清单与提醒')
 check(hostSrc.includes('const variants =') && hostSrc.includes('photoFamilies') && hostSrc.includes('declared'),
   '动效图片张数：variants（002）与 photoFamilies（023）不再误判成不强制给图')
+
+// 母版/版式背景：识别 + 单页脱钩
+check(serverSrc.includes('def page_bg_source') && serverSrc.includes("return 'master'") && serverSrc.includes("'slide'"),
+  '能判断背景图来自 本页/版式/母版')
+check(serverSrc.includes('def detach_page_background') && serverSrc.includes("c_sld.insert(0, bg_copy)"),
+  '把母版背景复制成本页自己的（p:bg 放在 spTree 前）')
+check(serverSrc.includes("'/api/page/background-detach'") && serverSrc.includes('WRITE_SINGLE'),
+  '背景脱钩有独立路由且单文件模式可写')
+check(editorHtmlSrc.includes('detachBackground') && editorHtmlSrc.includes('把背景转成本页自己的'),
+  '编辑器图面板有「把背景转成本页自己的」按钮与说明')
+check(serverSrc.includes("row['bgSource'] = sources.get"), '/api/data 每页带 bgSource')
+
+// 变体素材组解析 + 组合图片填充
+check(serverSrc.includes('def load_groups_for') && serverSrc.includes('name_score'),
+  '变体 groups：先按参考件名对齐，再按页数')
+check(serverSrc.includes('groups, group_file = load_groups_for(folder, total, deck)'),
+  '素材体检用变体解析（不再 declared=0）')
+check(materialGroupsSrc.includes('grpSpPr') && materialGroupsSrc.includes("carrier': 'pic'") && materialGroupsSrc.includes('bgFill'),
+  '素材分组生成器收 组合图片填充 与 幻灯片背景填充 形状')
 
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

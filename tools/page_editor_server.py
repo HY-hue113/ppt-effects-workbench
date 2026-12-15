@@ -706,6 +706,12 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == '/api/data':
             data = scan(self.deck)
             try:
+                sources = bg_sources(self.deck)
+                for row in data.get('pages') or []:
+                    row['bgSource'] = sources.get(row.get('page'))
+            except Exception:  # noqa: BLE001
+                pass
+            try:
                 flags = page_flags(self.deck)
                 if flags:
                     data['flags'] = {
@@ -934,7 +940,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path not in ('/api/apply', '/api/page/insert', '/api/page/delete', '/api/page/delete-many',
                         '/api/page/move', '/api/page/duplicate', '/api/submit', '/api/palette',
-                        '/api/images', '/api/box', '/api/fill', '/api/undo'):
+                        '/api/images', '/api/box', '/api/fill', '/api/undo',
+                        '/api/page/background-detach'):
             self.send_json({'ok': False, 'error': 'not found'}, 404)
             return
         length = int(self.headers.get('content-length', '0'))
@@ -1012,7 +1019,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({'ok': False, 'error': str(error)}, 500)
             return
         WRITE_SINGLE = ('/api/fill', '/api/box', '/api/images', '/api/page/move',
-                        '/api/page/delete', '/api/page/delete-many', '/api/page/duplicate')
+                        '/api/page/delete', '/api/page/delete-many', '/api/page/duplicate',
+                        '/api/page/background-detach')
         if self.compose is None and path not in WRITE_SINGLE:
             self.send_json({'ok': False, 'error': '当前是单文件编辑模式，没有组合状态'}, 400)
             return
@@ -1386,6 +1394,17 @@ class Handler(BaseHTTPRequestHandler):
                                     'changed': changed, 'unchanged': unchanged,
                                     'raw': proc.stdout.decode('utf-8', 'replace')[-160:]})
                     return
+                elif path == '/api/page/background-detach':
+                    page_no = int(payload.get('page') or 0)
+                    self.snapshot('把背景转成本页自己的')
+                    result = detach_page_background(self.deck, page_no)
+                    if result.get('ok'):
+                        self.refresh_pages([page_no], reason='bg-detach')
+                        self.mark_manual([page_no], 'palette')
+                        if self.compose:
+                            self.save_compose()
+                    self.send_json({'ok': True, **result})
+                    return
                 else:  # submit
                     # 只覆盖前端明确传来的字段：以前提交会把 palette 清成空
                     if 'palette' in payload:
@@ -1574,6 +1593,55 @@ def slide_carriers(slide):
     return out
 
 
+def load_groups_for(folder, page_count=None, deck=None):
+    """读图片分组：优先 image-groups.json；没有就按页数从 image-groups.<变体>.json 里挑。
+
+    002/011/013/017/019 这 5 个效果是「多版本各一份 groups」，以前只认 image-groups.json
+    会得到 declared=0（等于没审）。变体文件里的 reference 指向它对应的参考件，用参考件页数对齐。
+    """
+    from pptx import Presentation
+    folder = Path(folder)
+    primary = folder / 'image-groups.json'
+    if primary.exists():
+        try:
+            return json.loads(primary.read_text(encoding='utf-8')).get('groups') or [], 'image-groups.json'
+        except Exception:  # noqa: BLE001
+            return [], 'image-groups.json'
+    best = None
+    deck_name = Path(str(deck)).name if deck else ''
+    for cand in sorted(folder.glob('image-groups.*.json')):
+        try:
+            data = json.loads(cand.read_text(encoding='utf-8'))
+        except Exception:  # noqa: BLE001
+            continue
+        groups = data.get('groups') or []
+        reference = data.get('reference')
+        ref_pages = 0
+        ref_name = ''
+        if isinstance(reference, str) and reference:
+            ref_name = Path(reference).name
+            for base in (folder, folder / 'reference'):
+                rp = base / reference
+                if rp.exists():
+                    try:
+                        ref_pages = len(Presentation(str(rp)).slides)
+                    except Exception:  # noqa: BLE001
+                        ref_pages = 0
+                    break
+        if not ref_pages:
+            pages = [int(sl.get('page') or 0) for g in groups for sl in (g.get('slots') or [])]
+            ref_pages = max(pages or [0])
+        # 先按参考件文件名对齐（多个变体页数可能一样），再按页数
+        name_score = 0 if (deck_name and ref_name == deck_name) else (2 if deck_name else 1)
+        page_score = abs(ref_pages - int(page_count)) if page_count else 0
+        score = (name_score, page_score)
+        if best is None or score < best[0]:
+            best = (score, groups, cand.name)
+    if best is None:
+        return [], ''
+    return best[1], best[2]
+
+
 def material_health(deck, material, first_page, pages, folder=None):
     """素材插入体检：声明 vs 实际。
 
@@ -1587,19 +1655,18 @@ def material_health(deck, material, first_page, pages, folder=None):
         from pptx.oxml.ns import qn
     except Exception:  # noqa: BLE001
         return report
-    groups = []
-    if folder:
-        path = Path(folder) / 'image-groups.json'
-        try:
-            if path.exists():
-                groups = json.loads(path.read_text(encoding='utf-8')).get('groups') or []
-        except Exception:  # noqa: BLE001
-            groups = []
     try:
         prs = Presentation(str(deck))
     except Exception:  # noqa: BLE001
         return report
     total = len(prs.slides)
+    groups = []
+    if folder:
+        try:
+            groups, group_file = load_groups_for(folder, total, deck)
+            report['groupsFile'] = group_file
+        except Exception:  # noqa: BLE001
+            groups = []
     declared = []
     for group in groups:
         for slot in (group.get('slots') or []):
@@ -1797,6 +1864,88 @@ def deck_inventory(deck, manual=None):
                             totals['byCarrier']['fill'], totals['byCarrier']['bgFill'],
                             totals['morphPages'], totals['timingPages']))
     return report
+
+
+def _xml_has_bg_picture(xml):
+    if not xml or '<p:bg>' not in xml:
+        return False
+    seg = xml.split('<p:bg>', 1)[1].split('</p:bg>', 1)[0]
+    return 'blip' in seg
+
+
+def page_bg_source(slide):
+    """这一页的背景图从哪来：slide（本页自己）/ layout / master / none。"""
+    try:
+        if _xml_has_bg_picture(slide._element.xml):
+            return 'slide'
+        if _xml_has_bg_picture(slide.slide_layout._element.xml):
+            return 'layout'
+        if _xml_has_bg_picture(slide.slide_layout.slide_master._element.xml):
+            return 'master'
+    except Exception:  # noqa: BLE001
+        pass
+    return 'none'
+
+
+def bg_sources(deck):
+    from pptx import Presentation
+    out = {}
+    try:
+        prs = Presentation(str(deck))
+        for index, slide in enumerate(prs.slides, 1):
+            out[index] = page_bg_source(slide)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def detach_page_background(deck, page, in_place=True):
+    """把母版/版式的背景图复制成这一页自己的背景，之后就能单页换图。
+
+    只动这一页：slide 自己加一份 <p:bg> + 一条指向同一张图片的 rel；
+    母版/版式原样不动，其他页不受影响。
+    """
+    from copy import deepcopy
+    from pptx import Presentation
+    from pptx.oxml.ns import qn
+    from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+    from safe_export import save_pptx_inplace
+    prs = Presentation(str(deck))
+    total = len(prs.slides)
+    page = int(page or 0)
+    if not 1 <= page <= total:
+        raise ValueError('页号越界：%s（共 %d 页）' % (page, total))
+    slide = prs.slides[page - 1]
+    source = page_bg_source(slide)
+    if source == 'slide':
+        return {'ok': False, 'error': '这页本来就有自己的背景（不用转）'}
+    if source == 'none':
+        return {'ok': False, 'error': '这页背景不是图片（纯色/无），没有可转的图'}
+    part = slide.slide_layout if source == 'layout' else slide.slide_layout.slide_master
+    src_bg = part._element.find('.//' + qn('p:bg'))   # 版式/母版的 p:bg 在 p:cSld 里，要深找
+    if src_bg is None:
+        return {'ok': False, 'error': '版式/母版里没有 p:bg'}
+    bg_copy = deepcopy(src_bg)
+    mapped = 0
+    for blip in bg_copy.iter(qn('a:blip')):
+        old = blip.get(qn('r:embed'))
+        if not old:
+            continue
+        try:
+            image_part = part.part.related_part(old)
+        except Exception:  # noqa: BLE001
+            continue
+        new_rid = slide.part.relate_to(image_part, RT.IMAGE)
+        blip.set(qn('r:embed'), new_rid)
+        mapped += 1
+    c_sld = slide._element.find(qn('p:cSld'))
+    existing = c_sld.find(qn('p:bg'))
+    if existing is not None:
+        c_sld.remove(existing)
+    c_sld.insert(0, bg_copy)   # p:bg 必须在 spTree 前
+    output = str(deck)
+    save_pptx_inplace(prs, output, notes='page_editor.bg-detach')
+    return {'ok': True, 'page': page, 'source': source, 'mapped': mapped, 'file': output}
 
 
 def page_flags(deck):
