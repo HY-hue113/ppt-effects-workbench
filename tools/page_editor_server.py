@@ -1185,6 +1185,17 @@ class Handler(BaseHTTPRequestHandler):
                             continue
                         slide = prs.slides[page - 1]
                         plan, ops = fill_ops(slide, item['title'], item['texts'])
+                        # 手改过的框默认不动：用户敲进去的字比自动分配优先
+                        manual_texts = ((self.compose or {}).get('manual') or {}).get(str(page), {}).get('texts') or {}
+                        overwrite_manual = bool(payload.get('overwriteManual'))
+                        kept_ops = []
+                        skipped = []
+                        for shape, text, kind in ops:
+                            if not overwrite_manual and shape.name in manual_texts:
+                                skipped.append({'shape': shape.name, 'text': str(shape.text_frame.text).strip()[:60]})
+                                continue
+                            kept_ops.append((shape, text, kind))
+                        ops = kept_ops
                         existing = sum(1 for shape, _t, _k in ops if str(shape.text_frame.text).strip())
                         rows.append({
                             'page': page,
@@ -1192,6 +1203,7 @@ class Handler(BaseHTTPRequestHandler):
                             'boxes': len(plan['rows']),
                             'existing': existing,
                             'empty': False,
+                            'skippedManual': skipped,
                             'items': [{'shape': shape.name, 'kind': kind, 'text': text,
                                        'before': str(shape.text_frame.text).strip()[:60]}
                                       for shape, text, kind in ops],
@@ -1207,6 +1219,7 @@ class Handler(BaseHTTPRequestHandler):
                         'boxes': sum(len(row['items']) for row in rows),
                         'split': split_info,
                         'filled': [], 'written': 0, 'rendered': [],
+                        'skippedManual': sum(len(row.get('skippedManual') or []) for row in rows),
                     }
                     # 兼容老调用方（工作台第 3 步那块）：单页时仍给 titleShape / bodies / page
                     if len(rows) == 1:

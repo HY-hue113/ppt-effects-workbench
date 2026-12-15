@@ -1141,6 +1141,7 @@
   const fill = {
     mode: 'one', page: 0, title: '', texts: '', doc: '', start: 1, count: '',
     rows: null, pages: [], hasText: false, note: '', needConfirm: false, busy: false,
+    overwriteManual: false,
   };
   const esc = (value) => String(value === undefined || value === null ? '' : value)
     .replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -1150,6 +1151,7 @@
       const payload = {
         split: { file: String(fill.doc || '').trim(), start: Number(fill.start) || 1 },
         dry: dry === true,
+        overwriteManual: fill.overwriteManual === true,
       };
       if (String(fill.count || '').trim()) payload.count = Number(fill.count);
       return payload;
@@ -1159,6 +1161,7 @@
       title: fill.title,
       texts: String(fill.texts || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
       dry: dry === true,
+      overwriteManual: fill.overwriteManual === true,
     };
   }
 
@@ -1197,6 +1200,10 @@
           </div>
           <div style="font-size:11.5px;color:#889;margin-top:4px">按页数把文档均分（标题取每页第一个小标题）；预览里能看每页写进哪个框、覆盖几个已有的字。</div>
         </div>
+        <label style="display:flex;gap:6px;align-items:center;margin-top:10px;font-size:12px;color:#667">
+          <input type="checkbox" id="fillOverwrite" ${fill.overwriteManual ? 'checked' : ''}>
+          连手改过的框一起覆盖（默认跳过，保留你手改的字）
+        </label>
         <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
           <button class="insBtn primary" id="fillPreview" ${fill.busy ? 'disabled' : ''}>${one ? '预览分配' : '按页拆分预览'}</button>
           <button class="insBtn" id="fillWrite" ${fill.rows && !fill.busy ? '' : 'disabled'}>${one ? '写入本页' : '全部写入'}</button>
@@ -1207,6 +1214,7 @@
       </div>`;
     $('fillModeOne').onclick = () => { fill.mode = 'one'; fill.rows = null; fill.note = ''; renderFillPanel(); };
     $('fillModeDoc').onclick = () => { fill.mode = 'doc'; fill.rows = null; fill.note = ''; renderFillPanel(); };
+    if ($('fillOverwrite')) $('fillOverwrite').onchange = (event) => { fill.overwriteManual = !!event.target.checked; };
     const bind = (id, key) => {
       const el = $(id);
       if (el) el.oninput = () => { fill[key] = el.value; };
@@ -1299,9 +1307,11 @@
       fill.hasText = !!out.hasText;
       fill.needConfirm = false;
       const boxes = fill.rows.reduce((sum, row) => sum + (row.items ? row.items.length : 0), 0);
+      const skipped = Number(out.skippedManual || 0);
       fill.note = !fill.rows.length
-        ? '没有可写的内容'
-        : (fill.hasText ? '有页本来就有文字，点「写入」会先问你' : '预览好了（' + boxes + ' 个框），点「写入」');
+        ? (skipped ? '这一页的框都是你手改过的，没东西可写（跳过 ' + skipped + ' 个）；要覆盖就勾上面的选项' : '没有可写的内容')
+        : (fill.hasText ? '有页本来就有文字，点「写入」会先问你' : '预览好了（' + boxes + ' 个框），点「写入」')
+          + (skipped ? '　· 跳过 ' + skipped + ' 个手改框' : '');
       renderFillPanel();
     } catch (error) {
       fill.busy = false; fill.rows = null;
@@ -1330,7 +1340,8 @@
       renderFillPanel();
       await waitDirty(pages, 30000);
       await load();
-      fill.note = '写好了：' + (out.written || 0) + ' 个框 · ' + pages.length + ' 页已重渲';
+      fill.note = '写好了：' + (out.written || 0) + ' 个框 · ' + pages.length + ' 页已重渲'
+        + (Number(out.skippedManual || 0) ? '　· 跳过 ' + out.skippedManual + ' 个手改框（要覆盖就勾上面的选项再填一次）' : '');
       if (state.insMode === 'fill') renderFillPanel();
     } catch (error) {
       fill.busy = false;

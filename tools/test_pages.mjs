@@ -578,5 +578,15 @@ check(source.includes('不要再派给别的框（防重复）') && source.inclu
 check(serverSrc.includes('def _text_hash') && serverSrc.includes("re.sub(r'[\\s\\u3000]+'"),
   '手改 hash 忽略空白（用于与文档比对同段）')
 
+// 自动填文本默认跳过手改框
+check(serverSrc.includes('overwriteManual') && serverSrc.includes('skippedManual') && serverSrc.includes("manual_texts"),
+  '填文本默认跳过手改框，返回 skippedManual')
+check(editorHtmlSrc.includes('id="fillOverwrite"') && editorHtmlSrc.includes('overwriteManual: fill.overwriteManual === true'),
+  '编辑器填文本面板有「覆盖手改框」勾选并传参')
+check(editorHtmlSrc.includes('跳过') && editorHtmlSrc.includes('手改框'),
+  '界面把「跳过 N 个手改框」说出来')
+check(serverSrc.includes("manual_texts = ((self.compose or {}).get('manual') or {}).get(str(page)"),
+  '按框匹配手改记录（页 → 框名）')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
