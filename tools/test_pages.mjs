@@ -637,5 +637,19 @@ check(serverSrc.includes('groups, group_file = load_groups_for(folder, total, de
 check(materialGroupsSrc.includes('grpSpPr') && materialGroupsSrc.includes("carrier': 'pic'") && materialGroupsSrc.includes('bgFill'),
   '素材分组生成器收 组合图片填充 与 幻灯片背景填充 形状')
 
+// 母版背景：提醒 + 批量脱钩 + 全册替换 + 一键换图跳过提示
+check(serverSrc.includes('def detach_backgrounds') && serverSrc.includes("'/api/page/background-master'"),
+  '批量脱钩与母版背景替换的接口在')
+check(serverSrc.includes("'bgInherited'") && serverSrc.includes("'inheritedBgPages'"),
+  '/api/data 给 flags.bgInherited，/api/images 带 inheritedBgPages')
+check(editorHtmlSrc.includes('detachAllBackgrounds') && editorHtmlSrc.includes('replaceMasterBackground')
+  && editorHtmlSrc.includes('id="bgDetachAll"') && editorHtmlSrc.includes('id="bgMasterReplace"'),
+  '图面板有 批量脱钩 / 替换母版背景 两个按钮')
+check(editorHtmlSrc.includes('换背景要到「换图」页签') && editorHtmlSrc.includes('没换到'),
+  '体质条提示母版背景，换图结果说明哪些页没换到')
+check(materialGroupsSrc.includes('mergedPairs') && materialGroupsSrc.includes('suspiciousPairs')
+  && materialGroupsSrc.includes('sourceEffect'),
+  '素材分组生成器沿用效果侧的同照片合并/疑似判定')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

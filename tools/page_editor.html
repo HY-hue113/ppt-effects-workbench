@@ -560,11 +560,12 @@
     const bar = $('traitBar')
     if (!bar) return
     const traits = deckTraits()
-    if (!traits.morph && !traits.nav && !traits.anim) { bar.style.display = 'none'; return }
+    if (!traits.morph && !traits.nav && !traits.anim && !traits.bgInherited) { bar.style.display = 'none'; return }
     const bits = []
     if (traits.morph) bits.push('<b>' + traits.morph + ' 页用了平滑转场（morph）</b>：改字／换图／调框位置安全，<b>删页或调页序会让动效断掉</b>')
     if (traits.nav) bits.push('<b>' + traits.nav + ' 页带导航／章节文字</b>：调页序会让导航高亮和章节错位')
     if (traits.anim) bits.push('<b>' + traits.anim + ' 页带动画</b>：改字／换图不影响动画，删页会把动画一起删掉')
+    if (traits.bgInherited) bits.push('<b>' + traits.bgInherited + ' 页背景来自母版／版式</b>：换背景要到「换图」页签里先转成本页自己的')
     bar.innerHTML = '<span style="flex:1">' + bits.join('　·　') + '</span>' +
       '<span style="color:#889;font-size:11.5px">改效果/改结构请回工作台重新发起会话</span>'
     bar.style.display = 'flex'
@@ -573,8 +574,9 @@
   // 这册是什么"体质"：morph 转场册 / 带导航的学术册 —— 决定删页、调页序要不要拦一下
   function deckTraits() {
     const flags = (state.data && state.data.flags) || null;
-    if (!flags) return { morph: 0, nav: 0, anim: 0 };
-    return { morph: Number(flags.morph || 0), nav: Number(flags.nav || 0), anim: Number(flags.anim || 0) };
+    if (!flags) return { morph: 0, nav: 0, anim: 0, bgInherited: 0 };
+    return { morph: Number(flags.morph || 0), nav: Number(flags.nav || 0), anim: Number(flags.anim || 0),
+             bgInherited: Number(flags.bgInherited || 0) };
   }
 
   function riskyOpText(action, payload) {
@@ -1087,6 +1089,13 @@
         ${offNow ? '<div style="font-size:12px;color:#b26a00;margin-top:4px">本页另有 ' + offNow + ' 张插入图片在画布外，放映才见</div>' : ''}
         ${(parts || []).filter((p) => p.declaredPages && p.declaredPages !== p.actualPages)
             .map((p) => '<div style="font-size:12px;color:#b26a00;margin-top:2px">' + p.name + ' 声明 ' + p.declaredPages + ' 页，实际 ' + p.actualPages + ' 页</div>').join('')}
+        ${(state.data && state.data.flags && state.data.flags.bgInherited) ? (
+          '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#fff7e8;border:1px solid #f0d9a8;font-size:12px;color:#7a4b00">'
+          + '<b>' + state.data.flags.bgInherited + ' 页背景来自母版／版式</b>：全册共用，下面的换图默认换不到它们'
+          + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
+          + '<button id="bgDetachAll" class="insBtn" style="font-size:12px;padding:4px 10px">把本册全部母版背景转成本页自己的</button>'
+          + '<button id="bgMasterReplace" class="insBtn" style="font-size:12px;padding:4px 10px">用选中的第 1 张图替换母版背景（影响 ' + state.data.flags.bgInherited + ' 页）</button>'
+          + '</div></div>') : ''}
         <div style="display:flex;gap:8px;margin:14px 0 10px;flex-wrap:wrap">
           <label class="insBtn">选图片<input type="file" id="imgFiles" accept="image/*" multiple style="display:none"></label>
           <button class="insBtn primary" id="imgAll">一键换图</button>
@@ -1105,9 +1114,49 @@
     };
     $('imgAll').onclick = () => runImageFill(null);
     $('imgAssignToggle').onclick = () => { assignOpen = !assignOpen; renderImagePanel(); };
+    if ($('bgDetachAll')) $('bgDetachAll').onclick = () => detachAllBackgrounds();
+    if ($('bgMasterReplace')) $('bgMasterReplace').onclick = () => replaceMasterBackground();
     renderPool();
     renderAssignBox();
     renderPageImgs(current);
+  }
+
+  async function detachAllBackgrounds() {
+    const n = Number(((state.data && state.data.flags) || {}).bgInherited || 0);
+    if (!window.confirm('把本册 ' + n + ' 页来自母版/版式的背景，分别复制成本页自己的背景？\n只影响这些页，母版不动。')) return;
+    busyShow('批量复制背景…', '只改这些页，母版不动');
+    try {
+      const out = await (await fetch('/api/page/background-detach', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ all: true }),
+      })).json();
+      busyHide();
+      if (!out || !out.ok) { alert('转不了：' + ((out && out.error) || '未知错误')); return; }
+      await load();
+      if (state.insMode === 'image') renderImagePanel();
+    } catch (error) {
+      busyHide();
+      alert('转不了：' + error.message);
+    }
+  }
+
+  async function replaceMasterBackground() {
+    if (!imgFiles.length) { alert('先在「换图」里选一张图片'); return; }
+    const n = Number(((state.data && state.data.flags) || {}).bgInherited || 0);
+    if (!window.confirm('用选中的第 1 张图替换母版/版式里的背景？\n会影响 ' + n + ' 页（全册共用这组背景）。')) return;
+    busyShow('替换母版背景…', '一改全册');
+    try {
+      const files = [await readAsDataUrl(imgFiles[0])];
+      const out = await (await fetch('/api/page/background-master', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ files }),
+      })).json();
+      busyHide();
+      if (!out || !out.ok) { alert('换不了：' + ((out && out.error) || '未知错误')); return; }
+      await load();
+      if (state.insMode === 'image') renderImagePanel();
+    } catch (error) {
+      busyHide();
+      alert('换不了：' + error.message);
+    }
   }
 
   async function detachBackground(page) {
@@ -1473,7 +1522,9 @@
         body: JSON.stringify({ files, pages: pages || null }),
       })).json();
       if (!out.ok) { if ($('imgMsg')) $('imgMsg').textContent = '失败：' + out.error; return; }
-      if ($('imgMsg')) $('imgMsg').textContent = '换好 ' + out.replaced + ' 张，只重渲第 ' + (out.pages || []).join('、') + ' 页…';
+      const skippedBg = (out.inheritedBgPages || []).length;
+      if ($('imgMsg')) $('imgMsg').textContent = '换好 ' + out.replaced + ' 张，只重渲第 ' + (out.pages || []).join('、') + ' 页…'
+        + (skippedBg ? '（另有 ' + skippedBg + ' 页背景来自母版/版式，没换到 —— 点上面那排「把本册全部母版背景转成本页自己的」）' : '');
       lastSlots = [];
       state.slotTotal = 0;
       await waitDirty(out.pages || [], 15000);

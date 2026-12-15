@@ -195,6 +195,14 @@
   单页换图前先点「把背景转成本页自己的」（`/api/page/background-detach`）：把 layout/master 的
   `p:bg`（含 blipFill）复制进该页 `<p:cSld>` 最前 + 一条本页 rel，母版不动、其他页不受影响。
   全册替换母版背景（一次改 N 页）尚未做。
+- **母版背景的三个出口（2026-12-15）**：体质条会写「N 页背景来自母版／版式：换背景要到『换图』页签里先转成本页自己的」；
+  「换图」页签顶部橙块有两个按钮：**把本册全部母版背景转成本页自己的**（批量脱钩）、
+  **用选中的第 1 张图替换母版背景（影响 N 页）**（全册替换，`/api/page/background-master`，一改 N 页）。
+  「一键换图」若页背景在母版没换到，结果里会写「另有 N 页背景来自母版/版式，没换到」。
+- **同照片不同处理（2026-12-15）**：素材的 image-groups 沿用效果侧判定：`mergedPairs`（同照片清晰/模糊）合并成一组 +
+  `variants`；`suspiciousPairs` 只记不并；并写 `sourceEffect`。目前只有 013 系（内容-模糊遮罩，6 组→3 组）
+  合并；009/014/019/020/022 系的素材只记 suspicious。`build_material_groups.py` 已同步这套逻辑，
+  以后重新生成会自动带上。
 - **变体素材组（2026-12-15）**：002/011/013/017/019 没有 `image-groups.json`，只有
   `image-groups.<变体>.json`。`load_groups_for(folder, page_count, deck)` 先按 `reference` 文件名对齐，
   再按页数挑；体检/清点用它会拿到正确声明（以前 declared=0 = 没审）。

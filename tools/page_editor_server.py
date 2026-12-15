@@ -709,8 +709,10 @@ class Handler(BaseHTTPRequestHandler):
                 sources = bg_sources(self.deck)
                 for row in data.get('pages') or []:
                     row['bgSource'] = sources.get(row.get('page'))
+                inherited_pages = sorted(page_no for page_no, where in sources.items()
+                                         if where in ('layout', 'master'))
             except Exception:  # noqa: BLE001
-                pass
+                inherited_pages = []
             try:
                 flags = page_flags(self.deck)
                 if flags:
@@ -718,6 +720,8 @@ class Handler(BaseHTTPRequestHandler):
                         'morph': sum(1 for f in flags.values() if f['morph']),
                         'nav': sum(1 for f in flags.values() if f['nav']),
                         'anim': sum(1 for f in flags.values() if f.get('anim')),
+                        'bgInherited': len(inherited_pages),
+                        'bgInheritedPages': inherited_pages,
                         'pages': flags,
                     }
             except Exception:  # noqa: BLE001
@@ -786,7 +790,12 @@ class Handler(BaseHTTPRequestHandler):
                     part['declaredPages'] = want
                     part['actualPages'] = (part.get('to') or 0) - (part.get('from') or 0) + 1
             total = sum(len(item['slots']) for item in pages)
-            self.send_json({'ok': True, 'pages': pages, 'parts': parts, 'total': total})
+            try:
+                inherited = sorted(k for k, v in bg_sources(self.deck).items() if v in ('layout', 'master'))
+            except Exception:  # noqa: BLE001
+                inherited = []
+            self.send_json({'ok': True, 'pages': pages, 'parts': parts, 'total': total,
+                            'inheritedBgPages': inherited})
             return
         if url.path == '/api/materials':
             # 每个素材带上「声明需要几张图」（image-groups.json）——旧版按素材需要整体算张数就是照这个
@@ -941,7 +950,7 @@ class Handler(BaseHTTPRequestHandler):
         if path not in ('/api/apply', '/api/page/insert', '/api/page/delete', '/api/page/delete-many',
                         '/api/page/move', '/api/page/duplicate', '/api/submit', '/api/palette',
                         '/api/images', '/api/box', '/api/fill', '/api/undo',
-                        '/api/page/background-detach'):
+                        '/api/page/background-detach', '/api/page/background-master'):
             self.send_json({'ok': False, 'error': 'not found'}, 404)
             return
         length = int(self.headers.get('content-length', '0'))
@@ -1020,7 +1029,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         WRITE_SINGLE = ('/api/fill', '/api/box', '/api/images', '/api/page/move',
                         '/api/page/delete', '/api/page/delete-many', '/api/page/duplicate',
-                        '/api/page/background-detach')
+                        '/api/page/background-detach', '/api/page/background-master')
         if self.compose is None and path not in WRITE_SINGLE:
             self.send_json({'ok': False, 'error': '当前是单文件编辑模式，没有组合状态'}, 400)
             return
@@ -1335,9 +1344,15 @@ class Handler(BaseHTTPRequestHandler):
                         self.compose['imageFill'] = {'count': len(files), 'pages': result['pages'],
                                                      'at': time.strftime('%Y-%m-%dT%H:%M:%S')}
                     self.save_compose()
+                    try:
+                        inherited = sorted(k for k, v in bg_sources(self.deck).items()
+                                           if v in ('layout', 'master'))
+                    except Exception:  # noqa: BLE001
+                        inherited = []
                     self.send_json({'ok': True, 'replaced': result['replaced'],
                                     'slots': result['slots'], 'images': len(files),
-                                    'pages': result['pages']})
+                                    'pages': result['pages'],
+                                    'inheritedBgPages': inherited})
                     return
                 elif path == '/api/palette':
                     name = str(payload.get('name') or '')
@@ -1395,12 +1410,37 @@ class Handler(BaseHTTPRequestHandler):
                                     'raw': proc.stdout.decode('utf-8', 'replace')[-160:]})
                     return
                 elif path == '/api/page/background-detach':
+                    if payload.get('all') or payload.get('pages'):
+                        wanted = None if payload.get('all') else [int(x) for x in payload.get('pages')]
+                        self.snapshot('批量把背景转成本页自己的')
+                        result = detach_backgrounds(self.deck, wanted)
+                        done = result.get('pages') or []
+                        if done:
+                            self.refresh_pages(done, reason='bg-detach')
+                            self.mark_manual(done, 'palette')
+                            if self.compose:
+                                self.save_compose()
+                        self.send_json({'ok': True, **result})
+                        return
                     page_no = int(payload.get('page') or 0)
                     self.snapshot('把背景转成本页自己的')
                     result = detach_page_background(self.deck, page_no)
                     if result.get('ok'):
                         self.refresh_pages([page_no], reason='bg-detach')
                         self.mark_manual([page_no], 'palette')
+                        if self.compose:
+                            self.save_compose()
+                    self.send_json({'ok': True, **result})
+                    return
+                elif path == '/api/page/background-master':
+                    files = payload.get('files') or ([payload.get('data')] if payload.get('data') else [])
+                    if not files:
+                        raise ValueError('先选一张图片')
+                    self.snapshot('替换母版背景（全册）')
+                    result = replace_master_backgrounds(self.deck, files)
+                    if result.get('ok'):
+                        self.refresh_pages(result['pages'], reason='bg-master')
+                        self.mark_manual(result['pages'], 'palette')
                         if self.compose:
                             self.save_compose()
                     self.send_json({'ok': True, **result})
@@ -1946,6 +1986,106 @@ def detach_page_background(deck, page, in_place=True):
     output = str(deck)
     save_pptx_inplace(prs, output, notes='page_editor.bg-detach')
     return {'ok': True, 'page': page, 'source': source, 'mapped': mapped, 'file': output}
+
+
+def detach_backgrounds(deck, pages=None, in_place=True):
+    """批量把母版/版式背景复制成本页自己的背景。pages=None = 所有继承背景的页。"""
+    from copy import deepcopy
+    from pptx import Presentation
+    from pptx.oxml.ns import qn
+    from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+    from safe_export import save_pptx_inplace
+    prs = Presentation(str(deck))
+    total = len(prs.slides)
+    if pages is None:
+        pages = [i for i, slide in enumerate(prs.slides, 1)
+                 if page_bg_source(slide) in ('layout', 'master')]
+    done, skipped = [], []
+    for page in pages:
+        page = int(page or 0)
+        if not 1 <= page <= total:
+            skipped.append({'page': page, 'reason': '页号越界'})
+            continue
+        slide = prs.slides[page - 1]
+        source = page_bg_source(slide)
+        if source not in ('layout', 'master'):
+            skipped.append({'page': page, 'reason': '这页本来就有自己的背景'})
+            continue
+        part = slide.slide_layout if source == 'layout' else slide.slide_layout.slide_master
+        src_bg = part._element.find('.//' + qn('p:bg'))
+        if src_bg is None:
+            skipped.append({'page': page, 'reason': '版式/母版里没有 p:bg'})
+            continue
+        bg_copy = deepcopy(src_bg)
+        for blip in bg_copy.iter(qn('a:blip')):
+            old = blip.get(qn('r:embed'))
+            if not old:
+                continue
+            try:
+                image_part = part.part.related_part(old)
+            except Exception:  # noqa: BLE001
+                continue
+            blip.set(qn('r:embed'), slide.part.relate_to(image_part, RT.IMAGE))
+        c_sld = slide._element.find(qn('p:cSld'))
+        existing = c_sld.find(qn('p:bg'))
+        if existing is not None:
+            c_sld.remove(existing)
+        c_sld.insert(0, bg_copy)
+        done.append(page)
+    if done:
+        save_pptx_inplace(prs, str(deck), notes='page_editor.bg-detach')
+    return {'ok': bool(done), 'pages': done, 'skipped': skipped}
+
+
+def master_bg_parts(prs):
+    """{partname: {'part': part, 'pages': [...]}} —— 各页 layout/master 当背景用的图片。"""
+    from pptx.oxml.ns import qn
+    out = {}
+    for index, slide in enumerate(prs.slides, 1):
+        source = page_bg_source(slide)
+        if source not in ('layout', 'master'):
+            continue
+        part = slide.slide_layout if source == 'layout' else slide.slide_layout.slide_master
+        bg = part._element.find('.//' + qn('p:bg'))
+        if bg is None:
+            continue
+        for blip in bg.iter(qn('a:blip')):
+            rid = blip.get(qn('r:embed'))
+            if not rid:
+                continue
+            try:
+                target = part.part.related_part(rid)
+            except Exception:  # noqa: BLE001
+                continue
+            row = out.setdefault(str(target.partname), {'part': target, 'pages': []})
+            if index not in row['pages']:
+                row['pages'].append(index)
+    return out
+
+
+def replace_master_backgrounds(deck, files, in_place=True):
+    """换母版/版式里的背景图（一改 N 页）——用第一张图，替换所有作为背景的母版图。"""
+    import base64
+    from pptx import Presentation
+    from safe_export import save_pptx_inplace
+    prs = Presentation(str(deck))
+    parts = master_bg_parts(prs)
+    if not parts:
+        return {'ok': False, 'error': '这册没有母版/版式背景图（背景都在幻灯片自己身上）'}
+    payloads = []
+    for item in files:
+        text = str(item)
+        if ',' in text:
+            text = text.split(',', 1)[1]
+        payloads.append(base64.b64decode(text))
+    if not payloads:
+        return {'ok': False, 'error': '没有图片'}
+    pages = set()
+    for row in parts.values():
+        replace_part_image(row['part'], payloads[0])
+        pages.update(row['pages'])
+    save_pptx_inplace(prs, str(deck), notes='page_editor.bg-master')
+    return {'ok': True, 'parts': len(parts), 'pages': sorted(pages)}
 
 
 def page_flags(deck):

@@ -94,6 +94,30 @@ def slots_of(slide, page):
     return out
 
 
+EFFECTS = Path(r'D:/DSH效果库/ppt-effects/effects')
+
+
+def _base(name):
+    return str(name).replace('\\', '/').rsplit('/', 1)[-1]
+
+
+def _effect_pairs(effect):
+    merged, suspicious = [], []
+    folder = EFFECTS / str(effect or '')
+    for candidate in sorted(folder.glob('image-groups*.json')):
+        try:
+            data = json.loads(candidate.read_text(encoding='utf-8'))
+        except Exception:  # noqa: BLE001
+            continue
+        for row in data.get('mergedPairs') or []:
+            if row not in merged:
+                merged.append(row)
+        for row in data.get('suspiciousPairs') or []:
+            if row not in suspicious:
+                suspicious.append(row)
+    return merged, suspicious
+
+
 def build(folder):
     src = folder / 'source.pptx'
     if not src.is_file():
@@ -117,6 +141,35 @@ def build(folder):
             'replaceable': 'decoration' if decoration else 'photo',
             'slots': [{'page': s['page'], 'carrier': s['carrier'], 'shape': s['shape'], 'order': s['order']} for s in slots],
         })
+    # 沿用效果侧的判定：同照片不同处理（清晰/模糊）合并成一组；suspicious 只记不并
+    source_effect = ''
+    try:
+        source_effect = str((json.loads((folder / 'manifest.json').read_text(encoding='utf-8')) or {}).get('sourceEffect') or '')
+    except Exception:  # noqa: BLE001
+        source_effect = ''
+    merged_pairs, suspicious_pairs = _effect_pairs(source_effect) if source_effect else ([], [])
+    if merged_pairs or suspicious_pairs:
+        by_base = {_base(grp.get('media')): grp for grp in items if grp.get('media')}
+        hit_merged = [row for row in merged_pairs if _base(row[0]) in by_base and _base(row[1]) in by_base]
+        hit_susp = [row for row in suspicious_pairs if _base(row[0]) in by_base and _base(row[1]) in by_base]
+        removed = set()
+        for row in hit_merged:
+            first, main = by_base.get(_base(row[0])), by_base.get(_base(row[1]))
+            if first is None or main is None or first is main:
+                continue
+            main['slots'] = sorted((main.get('slots') or []) + (first.get('slots') or []),
+                                   key=lambda slot: (int(slot.get('page') or 0), int(slot.get('order') or 0)))
+            variants = list(main.get('variants') or [])
+            main['variants'] = variants + [v for v in (first.get('variants') or []) if v not in variants]
+            removed.add(id(first))
+        items = [grp for grp in items if id(grp) not in removed]
+        for number, grp in enumerate(items, start=1):
+            grp['id'] = 'img-%d' % number
+        result = {'version': 1, 'reference': 'source.pptx', 'groups': items,
+                  'mergedPairs': [[str(row[0]), str(row[1]), row[2]] for row in hit_merged],
+                  'suspiciousPairs': [[str(row[0]), str(row[1]), row[2]] for row in hit_susp],
+                  'sourceEffect': source_effect}
+        return result
     return {'version': 1, 'reference': 'source.pptx', 'groups': items}
 
 
