@@ -691,6 +691,7 @@ class Handler(BaseHTTPRequestHandler):
                     data['flags'] = {
                         'morph': sum(1 for f in flags.values() if f['morph']),
                         'nav': sum(1 for f in flags.values() if f['nav']),
+                        'anim': sum(1 for f in flags.values() if f.get('anim')),
                         'pages': flags,
                     }
             except Exception:  # noqa: BLE001
@@ -1576,6 +1577,7 @@ def page_flags(deck):
             except Exception:  # noqa: BLE001
                 xml = ''
             morph = 'morph' in xml
+            anim = '<p:timing' in xml
             nav = False
             for shape in slide.shapes:
                 name = str(getattr(shape, 'name', '') or '')
@@ -1588,7 +1590,7 @@ def page_flags(deck):
                     if text_now and (text_now == '目录' or re.match(r'^第[一二三四五六七八九十0-9]{1,3}章', text_now)
                                      or text_now == '附录' or text_now == '参考文献'):
                         nav = True
-            flags[index] = {'morph': morph, 'nav': nav}
+            flags[index] = {'morph': morph, 'nav': nav, 'anim': anim}
     except Exception:  # noqa: BLE001
         return {}
     return flags

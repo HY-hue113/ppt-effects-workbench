@@ -154,6 +154,28 @@ def classify_shape(shape):
     return None
 
 
+def _animated_ids(slide):
+    """这一页里被动画引用的形状 id（入场/强调动画的 spTgt）。
+
+    动效册的入场动画常把形状先放在画布外再飞进来（016 的「组合 35-39」在 ±735px），
+    按静止位置判越界会稳定误报，所以带这类动画的形状跳过越界检查。
+    """
+    ids = set()
+    try:
+        xml = slide._element.xml
+    except Exception:
+        return ids
+    if '<p:timing' not in xml:
+        return ids
+    try:
+        import re as _re
+        for m in _re.finditer(r'<p:spTgt[^>]*spid="(\d+)"', xml):
+            ids.add(int(m.group(1)))
+    except Exception:
+        pass
+    return ids
+
+
 def audit_deck(pptx_path, slide_numbers=None):
     """成品级检查：形状越界 + 跨角色重叠（比槽位自检更接近肉眼看到的问题）。"""
     from pptx import Presentation
@@ -163,17 +185,19 @@ def audit_deck(pptx_path, slide_numbers=None):
         if slide_numbers and position not in slide_numbers:
             continue
         items = []
+        animated = _animated_ids(slide)
+        skipped_anim = 0
         for shape in slide.shapes:
             role = classify_shape(shape)
             if role is None:
                 continue
             box = (float(shape.left) / 9525.0, float(shape.top) / 9525.0,
                    float(shape.width) / 9525.0, float(shape.height) / 9525.0)
-            items.append((role, box, shape.name))
+            items.append((role, box, shape.name, int(shape.shape_id), int(shape.shape_id) in animated))
         errors = []
         warnings = []
         pairs = []
-        for role, box, name in items:
+        for role, box, name, shape_id, is_animated in items:
             x, y, w, h = box
             over = []
             if x < -0.5:
@@ -185,12 +209,17 @@ def audit_deck(pptx_path, slide_numbers=None):
             if y + h > PAGE_H + 0.5:
                 over.append('下 %.0fpx' % (y + h - PAGE_H))
             if over:
-                errors.append({'code': 'shape_out_of_page', 'slot': '%s(%s)' % (name, role),
-                               'detail': '超出页面：' + '、'.join(over)})
+                if is_animated:
+                    skipped_anim += 1
+                    warnings.append({'code': 'shape_out_of_page_animated', 'slot': '%s(%s)' % (name, role),
+                                     'detail': '带动画，入场位置在画布外（已跳过越界判定）：' + '、'.join(over)})
+                else:
+                    errors.append({'code': 'shape_out_of_page', 'slot': '%s(%s)' % (name, role),
+                                   'detail': '超出页面：' + '、'.join(over)})
         for i in range(len(items)):
             for j in range(i + 1, len(items)):
-                role_a, box_a, name_a = items[i]
-                role_b, box_b, name_b = items[j]
+                role_a, box_a, name_a, _id_a, _an_a = items[i]
+                role_b, box_b, name_b, _id_b, _an_b = items[j]
                 if role_a == role_b or {role_a, role_b} == {'导航'}:
                     continue
                 if '导航' in (role_a, role_b):

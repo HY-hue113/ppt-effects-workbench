@@ -556,5 +556,16 @@ check((clientSrc.match(/在新窗口打开页级编辑台/g) || []).length >= 2,
 check(clientSrc.includes('const opened = window.open(data.url') && clientSrc.includes('窗口被拦了'),
   'window.open 返回值判断，被拦时给出链接而不是谎称已打开')
 
+// 带动画的形状不算越界 + 编辑器认得出"这页有动画"
+const slotsSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'check_slots.py'), 'utf8')
+check(slotsSrc.includes('_animated_ids') && slotsSrc.includes('shape_out_of_page_animated'),
+  '体检：带动画形状的越界只 WARN，不判 FAIL')
+check(serverSrc.includes("anim = '<p:timing' in xml") && serverSrc.includes("'anim': sum("),
+  '服务端按页标记带动画（p:timing）')
+check(editorHtmlSrc.includes('traits.anim') && editorHtmlSrc.includes('页带动画'),
+  '编辑器体质条告诉用户这册有几页带动画')
+check(editorHtmlSrc.includes('删掉这些页会把该页动画一起删掉'),
+  '删带动画的页时先说清后果')
+
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

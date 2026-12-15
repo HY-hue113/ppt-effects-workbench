@@ -560,10 +560,11 @@
     const bar = $('traitBar')
     if (!bar) return
     const traits = deckTraits()
-    if (!traits.morph && !traits.nav) { bar.style.display = 'none'; return }
+    if (!traits.morph && !traits.nav && !traits.anim) { bar.style.display = 'none'; return }
     const bits = []
     if (traits.morph) bits.push('<b>' + traits.morph + ' 页用了平滑转场（morph）</b>：改字／换图／调框位置安全，<b>删页或调页序会让动效断掉</b>')
     if (traits.nav) bits.push('<b>' + traits.nav + ' 页带导航／章节文字</b>：调页序会让导航高亮和章节错位')
+    if (traits.anim) bits.push('<b>' + traits.anim + ' 页带动画</b>：改字／换图不影响动画，删页会把动画一起删掉')
     bar.innerHTML = '<span style="flex:1">' + bits.join('　·　') + '</span>' +
       '<span style="color:#889;font-size:11.5px">改效果/改结构请回工作台重新发起会话</span>'
     bar.style.display = 'flex'
@@ -572,8 +573,8 @@
   // 这册是什么"体质"：morph 转场册 / 带导航的学术册 —— 决定删页、调页序要不要拦一下
   function deckTraits() {
     const flags = (state.data && state.data.flags) || null;
-    if (!flags) return { morph: 0, nav: 0 };
-    return { morph: Number(flags.morph || 0), nav: Number(flags.nav || 0) };
+    if (!flags) return { morph: 0, nav: 0, anim: 0 };
+    return { morph: Number(flags.morph || 0), nav: Number(flags.nav || 0), anim: Number(flags.anim || 0) };
   }
 
   function riskyOpText(action, payload) {
@@ -585,6 +586,7 @@
     } else if (action === 'delete' || action === 'delete-many') {
       if (traits.morph) bits.push('这册有 ' + traits.morph + ' 页用了平滑转场（morph），删页会让相邻页配不上，动效会断');
       if (traits.nav) bits.push('这册有导航/章节形状，删页会让导航与章节对不上');
+      if (traits.anim) bits.push('这册有 ' + traits.anim + ' 页带动画，删掉这些页会把该页动画一起删掉');
     }
     return bits.join('；');
   }
