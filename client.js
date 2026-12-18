@@ -320,6 +320,8 @@ async function readJsonResponse(response, label) {
     // 断点恢复：记住最近一次真的发出去的提示词，重开会话可一键载回
     const LAST_RUN_KEY = 'ppt-workbench-last-run'
     const TOUR_KEY = 'ppt-workbench-tour-v1'
+    // 从对话页浮层点「打开 PPT 工作台」时先记一笔，等工作台面板挂载后消费「打开新建」动作。
+    let pendingWorkbenchOpenNew = false
     const TOUR_BY_MODE = {
       motion: [
         { target: '动效模式', title: '选模式', body: '动效模式：从效果库挑一个动效，按素材直接发起。', workbenchStep: 1 },
@@ -3331,6 +3333,7 @@ async function readJsonResponse(response, label) {
       }, [page, run && run.sessionId])
       React.useEffect(() => {
         const openNew = () => {
+          pendingWorkbenchOpenNew = false
           setView('new')
           setNavActive('new')
           setStep(1)
@@ -3338,6 +3341,7 @@ async function readJsonResponse(response, label) {
           if (scroller) scroller.scrollTo({ top: 0 })
         }
         window.addEventListener('ppt-workbench-open-new', openNew)
+        if (pendingWorkbenchOpenNew) openNew()
         return () => window.removeEventListener('ppt-workbench-open-new', openNew)
       }, [])
       React.useEffect(() => {
@@ -9194,7 +9198,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
     }
 
     return {
-      inject: ['slots', 'remote', 'remote.session', 'remote.userQuestions', 'sessions', 'uiWorkspace'],
+      inject: ['slots', 'remote', 'remote.session', 'remote.userQuestions', 'sessions', 'uiWorkspace', 'layout'],
       apply(ctx) {
         const normalizeOpenPath = (value) => {
           const text = String(value || '').trim()
@@ -9542,10 +9546,22 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
         }
         const openWorkbenchPanel = () => {
+          let navigated = false
           try {
-            if (ctx.layout && typeof ctx.layout.selectPanel === 'function') ctx.layout.selectPanel(PANEL_ID)
-          } catch (_error) { /* ignore */ }
+            if (ctx.layout && typeof ctx.layout.selectPanel === 'function') {
+              ctx.layout.selectPanel(PANEL_ID)
+              navigated = true
+            }
+          } catch (error) {
+            logBridge('open-panel failed: ' + (error && error.message ? error.message : String(error)))
+          }
+          if (!navigated) {
+            logBridge('open-panel unavailable: layout.selectPanel')
+            return false
+          }
+          pendingWorkbenchOpenNew = true
           try { window.dispatchEvent(new CustomEvent('ppt-workbench-open-new')) } catch (_error) { /* ignore */ }
+          return true
         }
         const SAVE_QUESTION_RE = /落盘|保存|可存|存不存|存\s*[/／]\s*不存|要不要存|成品存|存到|存盘/
 
@@ -9661,6 +9677,14 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             borderColor: 'var(--dsw-alias-state-primary, #1d5fa7)', color: '#fff', fontWeight: 600,
           }
           const styleNote = { fontSize: 12, color: 'var(--dsw-alias-label-secondary)', margin: '8px 0 0' }
+          const refreshQuestions = () => {
+            setRefreshTick((value) => value + 1)
+            setNote('已重新检查；如果会话还在等待回答，这个提示会继续显示。')
+          }
+          const openWorkbenchSafely = () => {
+            if (openWorkbenchPanel()) return
+            setNote('打开工作台失败：请点左侧「PPT 工作台」入口，或刷新页面后重试。')
+          }
 
           if (headQuestion && headQuestion.questions.length === 0) {
             return h('div', {
@@ -9675,9 +9699,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 h('p', { style: { margin: '10px 0 8px' } },
                   '这一轮的问题内容没解析出来（可能是工具参数被截断成 MALFORMED_RESPONSE）。请到工作台里按提示继续，或让 AI 重新把问题拆小再问。'),
                 h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
-                  h('button', { type: 'button', style: stylePrimary, onClick: openWorkbenchPanel }, '打开 PPT 工作台'),
-                  h('button', { type: 'button', style: styleButton, onClick: () => setRefreshTick((value) => value + 1) }, '刷新'),
+                  h('button', { type: 'button', style: stylePrimary, onClick: openWorkbenchSafely }, '打开 PPT 工作台'),
+                  h('button', { type: 'button', style: styleButton, onClick: refreshQuestions }, '刷新'),
                 ),
+                note ? h('p', { style: { ...styleNote, color: /失败|错误/.test(note) ? 'var(--dsw-alias-label-danger, #c0392b)' : styleNote.color } }, note) : null,
               ),
             )
           }
@@ -9842,8 +9867,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                         headQuestion.questions.map((question) => [question.header, question.question].filter(Boolean).join(' · ')).join('\n'))
                       : null,
                     h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
-                      h('button', { type: 'button', style: stylePrimary, onClick: openWorkbenchPanel }, '打开 PPT 工作台'),
-                      h('button', { type: 'button', style: styleButton, onClick: () => setRefreshTick((value) => value + 1) }, '刷新'),
+                      h('button', { type: 'button', style: stylePrimary, onClick: openWorkbenchSafely }, '打开 PPT 工作台'),
+                      h('button', { type: 'button', style: styleButton, onClick: refreshQuestions }, '刷新'),
                     ),
                   )
                   : h('div', null,
@@ -9852,8 +9877,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                     headQuestion.questions.map(renderQuestion),
                     h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14, alignItems: 'center' } },
                       h('button', { type: 'button', style: stylePrimary, disabled: busy, onClick: submitQuestion }, busy ? '提交中…' : '提交回答'),
-                      h('button', { type: 'button', style: styleButton, onClick: openWorkbenchPanel }, '打开 PPT 工作台'),
-                      h('button', { type: 'button', style: styleButton, onClick: () => setRefreshTick((value) => value + 1) }, '刷新'),
+                      h('button', { type: 'button', style: styleButton, onClick: openWorkbenchSafely }, '打开 PPT 工作台'),
+                      h('button', { type: 'button', style: styleButton, onClick: refreshQuestions }, '刷新'),
                     ),
                   ),
                 note ? h('p', { style: { ...styleNote, color: /失败|错误/.test(note) ? 'var(--dsw-alias-label-danger, #c0392b)' : styleNote.color } }, note) : null,
@@ -9876,7 +9901,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 } },
                 h('button', { type: 'button', style: stylePrimary, disabled: busy, onClick: () => answerApproval('allowed-once') }, busy ? '提交中…' : '允许一次'),
                 h('button', { type: 'button', style: styleButton, disabled: busy, onClick: () => answerApproval('rejected') }, '拒绝'),
-                h('button', { type: 'button', style: styleButton, onClick: openWorkbenchPanel }, '打开 PPT 工作台'),
+                h('button', { type: 'button', style: styleButton, onClick: openWorkbenchSafely }, '打开 PPT 工作台'),
               ),
               note ? h('p', { style: { ...styleNote, color: 'var(--dsw-alias-label-danger, #c0392b)' } }, note) : null,
             ),

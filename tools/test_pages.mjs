@@ -745,5 +745,15 @@ check(source.includes("ctx.slots.inject('shell.overlay'")
   '全局提问浮层注册在 shell.overlay，并与工作台页面可见性协调')
 check(source.includes('ppt-workbench-open-new') && source.includes('ctx.layout.selectPanel'),
   '全局浮层可切回 PPT 工作台新建视图处理保存确认')
+check(source.includes("inject: ['slots', 'remote', 'remote.session', 'remote.userQuestions', 'sessions', 'uiWorkspace', 'layout']"),
+  '客户端插件注入 layout 服务，浮层才能切换主面板')
+check(source.includes('pendingWorkbenchOpenNew') && source.includes('if (pendingWorkbenchOpenNew) openNew()')
+  && source.includes("logBridge('open-panel unavailable: layout.selectPanel')")
+  && source.includes("setNote('打开工作台失败")
+  && !source.includes('onClick: openWorkbenchPanel'),
+  '打开工作台：挂载前事件不丢，失败不再静默')
+check(source.includes('const refreshQuestions = () => {')
+  && source.includes("setNote('已重新检查；如果会话还在等待回答，这个提示会继续显示。')"),
+  '保存确认浮层「刷新」有可见反馈')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
