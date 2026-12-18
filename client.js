@@ -9721,7 +9721,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           React.useEffect(() => {
             if (hidden) return undefined
             let cancelled = false
+            let polling = false
             const poll = async () => {
+              if (polling || cancelled) return
+              polling = true
+              try {
               const sessions = new Set(activeRunSessions)
               try {
                 const raw = window.localStorage.getItem(RUN_KEY)
@@ -9774,6 +9778,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 })
               }
               if (!cancelled) setPending({ questions: merged, approvals })
+              } finally {
+                polling = false
+              }
             }
             poll()
             const timer = setInterval(poll, 1200)
@@ -9817,7 +9824,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           const styleNote = { fontSize: 12, color: 'var(--dsw-alias-label-secondary)', margin: '8px 0 0' }
           const refreshQuestions = () => {
             setRefreshTick((value) => value + 1)
-            setNote('已重新检查；如果会话还在等待回答，这个提示会继续显示。')
+            setNote('已发起重新检查；如果提示还在，说明会话仍在等待回答，或读取会话状态失败后会自动重试。')
           }
           const openWorkbenchSafely = () => {
             if (openWorkbenchPanel()) return

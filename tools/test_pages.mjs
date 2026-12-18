@@ -767,8 +767,12 @@ check(source.includes('pendingWorkbenchOpenNew') && source.includes('const openP
   && !source.includes('onClick: openWorkbenchPanel'),
   '打开工作台：挂载前事件不丢，失败不再静默')
 check(source.includes('const refreshQuestions = () => {')
-  && source.includes("setNote('已重新检查；如果会话还在等待回答，这个提示会继续显示。')"),
+  && source.includes("setNote('已发起重新检查；如果提示还在，说明会话仍在等待回答，或读取会话状态失败后会自动重试。')"),
   '保存确认浮层「刷新」有可见反馈')
+check(source.includes('let polling = false')
+  && source.includes('if (polling || cancelled) return')
+  && source.includes("if (!cancelled) setPending({ questions: merged, approvals })"),
+  '全局浮层轮询不会重入叠加，慢请求时不越积越多')
 check(source.includes("const UI_STATE_KEY = 'ppt-workbench-ui-v1'")
   && source.includes('const [uiRestore] = React.useState(loadUiState)')
   && source.includes('window.localStorage.setItem(UI_STATE_KEY, JSON.stringify({')
