@@ -941,6 +941,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path not in ('/api/apply', '/api/page/insert', '/api/page/delete', '/api/page/delete-many',
                         '/api/page/move', '/api/page/duplicate', '/api/submit', '/api/palette',
+                        '/api/fill-document',
                         '/api/images', '/api/box', '/api/fill', '/api/undo',
                         '/api/page/background-detach', '/api/page/background-master', '/api/render'):
             self.send_json({'ok': False, 'error': 'not found'}, 404)
@@ -1019,6 +1020,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({'ok': False, 'error': str(error)}, 400)
             except Exception as error:  # noqa: BLE001
                 self.send_json({'ok': False, 'error': str(error)}, 500)
+            return
+        if path == '/api/fill-document':
+            try:
+                target, safe = save_fill_document(self.tmp, payload.get('name'), payload.get('data'))
+                self.send_json({'ok': True, 'path': str(target), 'name': safe})
+            except Exception as error:  # noqa: BLE001
+                self.send_json({'ok': False, 'error': '文档读取失败：' + str(error)}, 400)
             return
         WRITE_SINGLE = ('/api/fill', '/api/box', '/api/images', '/api/page/move',
                         '/api/page/delete', '/api/page/delete-many', '/api/page/duplicate',
@@ -2458,6 +2466,33 @@ def fill_slide(slide, title, texts):
         if shape.name not in done:
             done.append(shape.name)
     return done
+
+
+def save_fill_document(tmp, name, data):
+    """保存浏览器选中的整份文档临时副本；只允许 docx / txt / md。"""
+    import base64
+    from uuid import uuid4
+
+    safe = Path(str(name or 'document.docx')).name or 'document.docx'
+    suffix = Path(safe).suffix.lower()
+    if suffix not in ('.docx', '.txt', '.md', '.markdown'):
+        raise ValueError('只支持 docx / txt / md')
+    text = str(data or '')
+    if ',' in text:
+        text = text.split(',', 1)[1]
+    try:
+        raw = base64.b64decode(text)
+    except Exception as error:  # noqa: BLE001
+        raise ValueError('文档内容解码失败：%s' % error)
+    if not raw:
+        raise ValueError('文档为空')
+    if len(raw) > 50 * 1024 * 1024:
+        raise ValueError('文档太大（上限 50 MB）')
+    folder = Path(tmp) / 'fill-documents'
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / (Path(safe).stem[:80] + '-' + uuid4().hex[:8] + suffix)
+    target.write_bytes(raw)
+    return target, safe
 
 
 def split_for_pages(file, start, count):

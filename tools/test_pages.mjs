@@ -313,6 +313,10 @@ check(editorHtmlSrc.includes("fetch('/api/fill'"), '编辑器调 /api/fill')
 check(editorHtmlSrc.includes('本来就有文字，写入会覆盖'), '写入前有覆盖门禁')
 check(serverSrc.includes('def split_for_pages') && serverSrc.includes('from split_text import'),
   '服务端复用 split_text.py 按页拆')
+check(editorHtmlSrc.includes('插入文档') && editorHtmlSrc.includes('fillDocFile')
+  && editorHtmlSrc.includes('/api/fill-document') && editorHtmlSrc.includes('docName')
+  && serverSrc.includes("'/api/fill-document'") && serverSrc.includes('def save_fill_document'),
+  '整份文档可用“插入文档”选文件，上传为临时副本')
 check(serverSrc.includes("payload.get('split')") && serverSrc.includes("payload.get('items')"),
   '/api/fill 支持 split / items / 单页三种入参')
 check(serverSrc.includes("summary['titleShape']"), '批量接口仍给单页兼容字段（工作台那块不坏）')

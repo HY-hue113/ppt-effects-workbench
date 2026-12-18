@@ -1345,7 +1345,7 @@
   // ---------- 填文本：单页（可预览分配）+ 整份文档按页拆 ----------
   const fill = {
     mode: 'one', page: 0, title: '', texts: '', doc: '', start: 1, count: '',
-    rows: null, pages: [], hasText: false, note: '', needConfirm: false, busy: false,
+    docName: '', rows: null, pages: [], hasText: false, note: '', needConfirm: false, busy: false,
     overwriteManual: false,
   };
   const esc = (value) => String(value === undefined || value === null ? '' : value)
@@ -1394,6 +1394,10 @@
           <div style="font-size:11.5px;color:#889;margin-top:4px">标题 → 标题框；每行 → 一个正文框，按阅读顺序从上到下、从左到右。</div>
         </div>
         <div id="fillDoc" style="display:${one ? 'none' : 'block'}">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+            <label class="insBtn" title="选择本机 docx / txt / md 文件；会复制到本次编辑的临时目录">插入文档<input type="file" id="fillDocFile" accept=".docx,.txt,.md,.markdown" style="display:none"></label>
+            <span id="fillDocPicked" style="font-size:11.5px;color:${fill.docName ? '#2a7' : '#889'}">${fill.docName ? '已选：' + esc(fill.docName) + '（临时副本，原文件不改）' : '也可以直接粘贴绝对路径'}</span>
+          </div>
           <input id="fillDocPath" value="${esc(fill.doc)}" placeholder="docx / txt / md 绝对路径（按页拆分）"
             style="width:100%;padding:7px 9px;border:1px solid #cfd8e6;border-radius:6px;font:inherit">
           <div style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:#667">
@@ -1427,10 +1431,60 @@
     bind('fillPage', 'page');
     bind('fillTitle', 'title');
     bind('fillTexts', 'texts');
-    bind('fillDocPath', 'doc');
+    const docPathEl = $('fillDocPath');
+    if (docPathEl) docPathEl.oninput = () => { fill.doc = docPathEl.value; fill.docName = ''; };
     bind('fillStart', 'start');
     bind('fillCount', 'count');
     $('fillUseCur').onclick = () => { fill.page = state.page; if ($('fillPage')) $('fillPage').value = state.page; };
+    if ($('fillDocFile')) $('fillDocFile').onchange = async (event) => {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file || fill.busy) return;
+      const suffix = (file.name.match(/\.[^.]+$/) || [''])[0].toLowerCase();
+      if (!['.docx', '.txt', '.md', '.markdown'].includes(suffix)) {
+        fill.note = '只支持 docx / txt / md'; renderFillPanel(); return;
+      }
+      if (file.size > 50 * 1024 * 1024) {
+        fill.note = '文档太大（上限 50 MB）'; renderFillPanel(); return;
+      }
+      const bridge = window.__DSH_HOST_PATHS__;
+      let localPath = '';
+      if (bridge && typeof bridge.pathFor === 'function') {
+        try { localPath = bridge.pathFor(file) || ''; } catch (_error) { localPath = ''; }
+      }
+      if (localPath) {
+        fill.doc = localPath;
+        fill.docName = file.name;
+        fill.rows = null; fill.pages = []; fill.hasText = false; fill.needConfirm = false;
+        fill.note = '已插入文档：' + file.name + '。确认开始页和页数后点「按页拆分预览」。';
+        renderFillPanel();
+        return;
+      }
+      fill.busy = true;
+      fill.note = '正在插入文档…';
+      renderFillPanel();
+      try {
+        const data = await readAsDataUrl(file);
+        const out = await (await fetch('/api/fill-document', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: file.name, data }),
+        })).json();
+        fill.busy = false;
+        if (!out || !out.ok) {
+          fill.note = '插入文档失败：' + ((out && out.error) || '未知错误');
+          renderFillPanel(); return;
+        }
+        fill.doc = out.path;
+        fill.docName = out.name || file.name;
+        fill.rows = null; fill.pages = []; fill.hasText = false; fill.needConfirm = false;
+        fill.note = '已插入文档：' + fill.docName + '（临时副本，原文件不改）。确认开始页和页数后点「按页拆分预览」。';
+        renderFillPanel();
+      } catch (error) {
+        fill.busy = false;
+        fill.note = '插入文档失败：' + error.message;
+        renderFillPanel();
+      }
+    };
     $('fillPreview').onclick = requestFillPreview;
     $('fillWrite').onclick = () => {
       if (!fill.rows) return;
