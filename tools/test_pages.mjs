@@ -795,12 +795,58 @@ check(source.includes('const stillRunning = !turnedOver && saved.cleared !== tru
   && source.includes('const waitingOnUserOrTool = Boolean(waitingForUser || (lastStep && lastStep.done === false))')
   && source.includes('if (waitingOnUserOrTool) return'),
   '长工具/等待回答跨会话不被误判为已结束，恢复后顶部运行态不闪掉')
-check(source.includes('cleared: runCleared') && source.includes('setRunCleared(saved.cleared === true)')
+check(source.includes('cleared: runCleared') && source.includes('cleared: saved.cleared === true')
   && source.includes('setRunCleared(true)') && source.includes("if (frame.kind === 'event') setRunCleared(false)"),
   '手动清除运行状态不会被跨会话恢复重新弹成运行中')
+check(source.includes('const [runUiRestore] = React.useState(() => deriveRunUi(loadRunState()))')
+  && source.includes('useState(() => runUiRestore.stillRunning)')
+  && source.includes('useState(() => runUiRestore.runIssue)')
+  && source.includes('if (!runUiRestore.sessionId) return'),
+  '运行态从首帧恢复，切面板/会话时顶部进度不先空闲再跳成运行')
 check(source.includes('const persistRunSnapshot = (overrides = {}) => {')
   && source.includes('persistRunSnapshot({ cleared: true })')
   && source.includes('persistRunSnapshot()'),
   '手动清除运行状态立刻落盘，不等 600ms 防抖')
+
+// 运行态恢复是纯函数；抽出来做行为测试（不是只查字符串）
+const deriveStartAt = source.indexOf('    const deriveRunUi = (saved) => {')
+const deriveEndAt = source.indexOf('    const loadAnswerMemory = () => {', deriveStartAt)
+const deriveSlice = deriveStartAt >= 0 && deriveEndAt > deriveStartAt ? source.slice(deriveStartAt, deriveEndAt) : ''
+let runRestoreDerive = null
+try {
+  const deriveExpr = deriveSlice.slice(deriveSlice.indexOf('=') + 1).trim().replace(/;\s*$/, '')
+  runRestoreDerive = new Function('return (' + deriveExpr + ')')()
+} catch (_error) {
+  runRestoreDerive = null
+}
+const runBase = {
+  sessionId: 's1', events: [], savedAt: Date.now(), stopped: false,
+  stats: { events: 0, turns: 0, tools: 0, results: 0, last: '' },
+  lastAnswer: '', submitted: false, cleared: false, runId: 'r1',
+}
+const openToolCall = {
+  kind: 'event',
+  event: { type: 'tool/call', data: { callId: 'c1', name: 'pm_pptx_to_svg', arguments: '{}' } },
+}
+const oldOpen = runRestoreDerive
+  ? runRestoreDerive({ ...runBase, events: [openToolCall], savedAt: Date.now() - 10 * 60 * 1000 })
+  : null
+const oldIdle = runRestoreDerive
+  ? runRestoreDerive({
+    ...runBase,
+    events: [{ kind: 'event', event: { type: 'assistant/message', data: { message: { content: [] } } } }],
+    savedAt: Date.now() - 10 * 60 * 1000,
+  })
+  : null
+const clearedOpen = runRestoreDerive
+  ? runRestoreDerive({ ...runBase, events: [openToolCall], savedAt: Date.now() - 10 * 60 * 1000, cleared: true })
+  : null
+check(Boolean(runRestoreDerive)
+  && runRestoreDerive(null).sessionId === ''
+  && runRestoreDerive(runBase).stillRunning === false
+  && oldOpen && oldOpen.stillRunning === true && oldOpen.lastStep && oldOpen.lastStep.name === 'pm_pptx_to_svg'
+  && oldIdle && oldIdle.stillRunning === false
+  && clearedOpen && clearedOpen.stillRunning === false,
+  '运行态恢复纯函数：取消/旧空闲会停下，未完成工具保持运行，手动清除优先')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

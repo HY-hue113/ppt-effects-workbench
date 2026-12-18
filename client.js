@@ -403,6 +403,75 @@ async function readJsonResponse(response, label) {
         return null
       }
     }
+    // 首帧就带出上次运行状态，避免工作台顶栏先空闲、下一帧才变成“运行中”。
+    const deriveRunUi = (saved) => {
+      const emptyStats = { events: 0, turns: 0, tools: 0, results: 0, last: '' }
+      const sessionId = saved && saved.sessionId ? String(saved.sessionId) : ''
+      const savedEvents = saved && Array.isArray(saved.events) ? saved.events : []
+      if (!sessionId) {
+        return {
+          sessionId: '', run: null, events: [], stillRunning: false, lastStep: null,
+          runIssue: null, stats: emptyStats, lastAnswer: '', submitted: false,
+          cleared: false, runId: '',
+        }
+      }
+      const lastEventFrame = [...savedEvents].reverse().find((frame) => frame.kind === 'event' && frame.event)
+      const turnedOver = !lastEventFrame || (lastEventFrame.event && lastEventFrame.event.type === 'turn/end')
+      const fresh = typeof saved.savedAt === 'number' ? (Date.now() - saved.savedAt < 3 * 60 * 1000) : false
+      // 主动作（长工具）或等待用户回答时，即使离开工作台较久，也不能判成“已结束”。
+      const open = new Map()
+      for (const frame of savedEvents) {
+        if (frame.kind !== 'event' || !frame.event) continue
+        const event = frame.event
+        if (event.type === 'tool/call' && event.data && event.data.callId) {
+          let detail = ''
+          try {
+            const callArgs = typeof event.data.arguments === 'string'
+              ? JSON.parse(event.data.arguments)
+              : event.data.arguments
+            if (callArgs && callArgs.command) detail = String(callArgs.command).split(/\r?\n/)[0].trim().slice(0, 70)
+            else if (callArgs && callArgs.file_path) detail = String(callArgs.file_path).split(/[\\/]/).pop()
+          } catch (_error) {
+            // 参数不是 JSON 就只留工具名
+          }
+          open.set(event.data.callId, { name: event.data.name, detail })
+        } else if (event.type === 'tool/result' && event.data) {
+          const callId = event.data.toolCallId || (event.data.message && event.data.message.toolCallId)
+          if (callId) open.delete(callId)
+        }
+      }
+      const stillRunning = !turnedOver && saved.cleared !== true && (fresh || open.size > 0)
+      let lastStep = null
+      if (stillRunning) {
+        const rest = [...open.values()]
+        if (rest.length > 0) lastStep = { ...rest[rest.length - 1], at: Date.now(), done: false }
+      }
+      let runIssue = null
+      const lastEnd = [...savedEvents].reverse().find((frame) => (
+        frame.kind === 'event' && frame.event && frame.event.type === 'turn/end'
+      ))
+      const lastReason = lastEnd && lastEnd.event.data && lastEnd.event.data.reason
+      if (lastReason && lastReason.kind === 'error') {
+        const err = lastReason.error || {}
+        runIssue = {
+          message: String(err.message || err.code || '本回合异常结束'),
+          code: String(err.code || ''),
+        }
+      }
+      return {
+        sessionId,
+        run: { phase: 'done', sessionId, stopped: saved.stopped === true },
+        events: savedEvents,
+        stillRunning,
+        lastStep,
+        runIssue,
+        stats: saved.stats || emptyStats,
+        lastAnswer: typeof saved.lastAnswer === 'string' ? saved.lastAnswer : '',
+        submitted: saved.submitted === true,
+        cleared: saved.cleared === true,
+        runId: typeof saved.runId === 'string' ? saved.runId : '',
+      }
+    }
     const loadAnswerMemory = () => {
       try {
         const raw = window.localStorage.getItem(ANSWER_MEMORY_KEY)
@@ -3288,6 +3357,7 @@ async function readJsonResponse(response, label) {
       const [uiRestore] = React.useState(loadUiState)
       const initialView = uiRestore.view || 'new'
       const viewToNav = { new: 'new', gallery: 'gallery', drafts: 'drafts', results: 'result', help: 'help' }
+      const [runUiRestore] = React.useState(() => deriveRunUi(loadRunState()))
       const [settings, setSettings] = React.useState(loadSettings)
       const [showSettings, setShowSettings] = React.useState(false)
       const [navActive, setNavActive] = React.useState(() => uiRestore.navActive || viewToNav[initialView] || 'new')
@@ -3303,24 +3373,24 @@ async function readJsonResponse(response, label) {
       const [activeStage, setActiveStage] = React.useState(() => uiRestore.activeStage || '')
       const [probe, setProbe] = React.useState(null)
       const [probing, setProbing] = React.useState(false)
-      const [run, setRun] = React.useState(null)
-      const [runEvents, setRunEvents] = React.useState([])
-      const [turnRunning, setTurnRunning] = React.useState(false)
-      const [runActive, setRunActive] = React.useState(false)
-      const [runCleared, setRunCleared] = React.useState(false)
-      const [runIssue, setRunIssue] = React.useState(null)
+      const [run, setRun] = React.useState(() => runUiRestore.run)
+      const [runEvents, setRunEvents] = React.useState(() => runUiRestore.events)
+      const [turnRunning, setTurnRunning] = React.useState(() => runUiRestore.stillRunning)
+      const [runActive, setRunActive] = React.useState(() => runUiRestore.stillRunning)
+      const [runCleared, setRunCleared] = React.useState(() => runUiRestore.cleared)
+      const [runIssue, setRunIssue] = React.useState(() => runUiRestore.runIssue)
       const [runIssueBusy, setRunIssueBusy] = React.useState(false)
-      const [lastStep, setLastStep] = React.useState(null)
+      const [lastStep, setLastStep] = React.useState(() => runUiRestore.lastStep)
       const [clockTick, setClockTick] = React.useState(0)
       const [planCheck, setPlanCheck] = React.useState(null)
       const lastFrameAtRef = React.useRef(Date.now())
       const saveBypassRef = React.useRef('')
       const [runs, setRuns] = React.useState([])
-      const runSessionRef = React.useRef('')
-      const runIdRef = React.useRef('')
+      const runSessionRef = React.useRef(runUiRestore.sessionId)
+      const runIdRef = React.useRef(runUiRestore.runId)
       const latestFileRef = React.useRef('')
       const lastStatsPostRef = React.useRef(0)
-      const [runStats, setRunStats] = React.useState({ events: 0, turns: 0, tools: 0, results: 0, last: '' })
+      const [runStats, setRunStats] = React.useState(() => runUiRestore.stats)
       const [logCopy, setLogCopy] = React.useState('')
       const [showRawLog, setShowRawLog] = React.useState(false)
       const [showTimeline, setShowTimeline] = React.useState(false)
@@ -3338,10 +3408,10 @@ async function readJsonResponse(response, label) {
       const [approvalAsk, setApprovalAsk] = React.useState(null)
       const [approvalBusy, setApprovalBusy] = React.useState(false)
       const [answering, setAnswering] = React.useState(false)
-      const [answerSubmitted, setAnswerSubmitted] = React.useState(false)
-      const answerSubmittedRef = React.useRef(false)
+      const [answerSubmitted, setAnswerSubmitted] = React.useState(() => runUiRestore.submitted)
+      const answerSubmittedRef = React.useRef(runUiRestore.submitted)
       const [answerNote, setAnswerNote] = React.useState('')
-      const [lastAnswer, setLastAnswer] = React.useState('')
+      const [lastAnswer, setLastAnswer] = React.useState(() => runUiRestore.lastAnswer)
       const restoredRef = React.useRef(false)
       React.useEffect(() => {
         if (!page) return undefined
@@ -6728,68 +6798,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
       React.useEffect(() => {
         if (restoredRef.current) return
         restoredRef.current = true
-        const saved = loadRunState()
-        if (!saved || !saved.sessionId) return
-        runIdRef.current = typeof saved.runId === 'string' ? saved.runId : ''
-        setRun({ phase: 'done', sessionId: saved.sessionId, stopped: saved.stopped === true })
-        setRunEvents(Array.isArray(saved.events) ? saved.events : [])
-        const savedEvents = Array.isArray(saved.events) ? saved.events : []
-        // 恢复运行态：最后一个事件不是 turn/end 就认为还在跑（即使当初没订到 turn/start）；
-        // 用 savedAt 兜底，避免进程崩溃留下的“永远在跑”。
-        const lastEventFrame = [...savedEvents].reverse().find((frame) => frame.kind === 'event' && frame.event)
-        const turnedOver = !lastEventFrame || (lastEventFrame.event && lastEventFrame.event.type === 'turn/end')
-        const fresh = typeof saved.savedAt === 'number' ? (Date.now() - saved.savedAt < 3 * 60 * 1000) : false
-        // 主动作（长工具）或等待用户回答时，即使离开工作台较久，也不能判成“已结束”。
-        const open = new Map()
-        for (const frame of savedEvents) {
-          if (frame.kind !== 'event' || !frame.event) continue
-          const event = frame.event
-          if (event.type === 'tool/call' && event.data && event.data.callId) {
-            let detail = ''
-            try {
-              const callArgs = typeof event.data.arguments === 'string'
-                ? JSON.parse(event.data.arguments)
-                : event.data.arguments
-              if (callArgs && callArgs.command) detail = String(callArgs.command).split(/\r?\n/)[0].trim().slice(0, 70)
-              else if (callArgs && callArgs.file_path) detail = String(callArgs.file_path).split(/[\\/]/).pop()
-            } catch (_error) {
-              // 参数不是 JSON 就只留工具名
-            }
-            open.set(event.data.callId, { name: event.data.name, detail })
-          } else if (event.type === 'tool/result' && event.data) {
-            const callId = event.data.toolCallId || (event.data.message && event.data.message.toolCallId)
-            if (callId) open.delete(callId)
-          }
-        }
-        setRunCleared(saved.cleared === true)
-        const stillRunning = !turnedOver && saved.cleared !== true && (fresh || open.size > 0)
-        setTurnRunning(stillRunning)
-        setRunActive(stillRunning)
-        if (stillRunning) {
-          const rest = [...open.values()]
-          if (rest.length > 0) setLastStep({ ...rest[rest.length - 1], at: Date.now(), done: false })
-        }
-        const lastEnd = [...savedEvents].reverse().find((frame) => (
-          frame.kind === 'event' && frame.event && frame.event.type === 'turn/end'
-        ))
-        const lastReason = lastEnd && lastEnd.event.data && lastEnd.event.data.reason
-        if (lastReason && lastReason.kind === 'error') {
-          const err = lastReason.error || {}
-          setRunIssue({
-            message: String(err.message || err.code || '本回合异常结束'),
-            code: String(err.code || ''),
-          })
-        }
-        setRunStats(saved.stats || { events: 0, turns: 0, tools: 0, results: 0, last: '' })
-        setLastAnswer(typeof saved.lastAnswer === 'string' ? saved.lastAnswer : '')
-        if (saved.submitted === true) {
-          answerSubmittedRef.current = true
-          setAnswerSubmitted(true)
-        }
+        if (!runUiRestore.sessionId) return
         if (typeof props.watchSession === 'function') {
           const controller = new AbortController()
           runAbort.current = controller
-          props.watchSession(saved.sessionId, handleFrame, controller.signal).catch(() => {})
+          props.watchSession(runUiRestore.sessionId, handleFrame, controller.signal).catch(() => {})
         }
       }, [])
       React.useEffect(() => {
