@@ -315,11 +315,14 @@ check(source.includes("setTextGate({ kind: 'overwrite', detail: where, action })
 check(source.includes("if (typeof action === 'function') action()"), '门禁确认后执行填文本（不是直接发起会话）')
 check(source.includes("'/api/fill'") || source.includes("base + 'api/fill'"), '客户端调编辑器 /api/fill')
 
-// 填文本内置进编辑器（单页预览分配 + 整份文档按页拆）
+// 填文本代码保留；页级编辑器里暂时后置，只留手动改字
 check(editorHtmlSrc.includes('data-mode="fill"') && editorHtmlSrc.includes('renderFillPanel'),
-  '编辑器有「填文本」页签')
-check(editorHtmlSrc.includes('整份文档') && editorHtmlSrc.includes('按页拆分预览'), '填文本支持整份文档按页拆')
-check(editorHtmlSrc.includes('预览分配') && editorHtmlSrc.includes('renderFillPreviewBox'), '单页能预览写进哪个框')
+  '编辑器有「文本」页签')
+check(editorHtmlSrc.includes('const BATCH_FILL_ENABLED = false')
+  && editorHtmlSrc.includes('批量填文本已后置')
+  && editorHtmlSrc.includes('未填（点文字框改内容）'), '页级编辑器批量填文本后置，只保留手动改字')
+check(editorHtmlSrc.includes('整份文档') && editorHtmlSrc.includes('按页拆分预览'), '填文本整份文档代码保留（UI 后置）')
+check(editorHtmlSrc.includes('预览分配') && editorHtmlSrc.includes('renderFillPreviewBox'), '单页预览代码保留（UI 后置）')
 check(editorHtmlSrc.includes("fetch('/api/fill'"), '编辑器调 /api/fill')
 const runFillSrc = (editorHtmlSrc.match(/async function runFill\(\) \{[\s\S]*?\n  \}/) || [''])[0]
 check(runFillSrc.includes('finally') && runFillSrc.includes('busyHide()'),

@@ -180,6 +180,8 @@
     insMode: 'image', data: null, page: 1, selected: null, pendingText: new Map(), pendingImage: new Map(),
     picked: new Set(),          // 换色范围（Ctrl 点缩略图加进来的页号）
     stamp: Date.now() };
+  // 页级编辑器的批量填文本暂时后置：只保留当前文本框手动改字；代码和接口保留，后续再接回主流程。
+  const BATCH_FILL_ENABLED = false;
   const $ = (id) => document.getElementById(id);
   const key = (page, shape) => page + '::' + shape;
 
@@ -520,7 +522,8 @@
       step('mat', '① 素材', parts.length ? parts.length + ' 个 ✓' : '未加', 'mat', !parts.length),
       step('img', '② 图片', '需 ' + need + ' 张 · 已给 ' + given + ' 张'
         + (imgPages ? '（换过 ' + imgPages + ' 页）' : '') + (given ? ' ✓' : ''), 'img', !given),
-      step('txt', '③ 文字', txtPages ? '已填 ' + txtPages + ' 页 ✓' : '未填（可整份文档填充）', 'txt', !txtPages),
+    step('txt', '③ 文字', txtPages ? '已填 ' + txtPages + ' 页 ✓'
+      : (BATCH_FILL_ENABLED ? '未填（可整份文档填充）' : '未填（点文字框改内容）'), 'txt', !txtPages),
       step('save', '④ 保存', (pending ? pending + ' 处未存' : '已同步 ✓')
         + (manualCount ? ' · 手改 ' + manualCount + ' 页' : ''), 'save', pending > 0),
       step('submit', '⑤ 提交', submitted ? '已提交 ✓' : '未提交', 'submit', !submitted),
@@ -1312,6 +1315,16 @@
 
   function renderFillPanel() {
     if (!fill.page) fill.page = state.page;
+    if (!BATCH_FILL_ENABLED) {
+      const body = $('insBody');
+      body.innerHTML = `
+        <div style="padding:12px 14px">
+          <div id="fillObjectSection"></div>
+          <div style="font-size:11.5px;color:#889;margin-top:10px;line-height:1.6">批量填文本已后置；这里先改当前文本框（暂存，点顶部「保存改字/换图」写盘）。</div>
+        </div>`;
+      renderSelectedObjectEditor($('fillObjectSection'), 'text');
+      return;
+    }
     const one = fill.mode === 'one';
     const body = $('insBody');
     body.innerHTML = `
