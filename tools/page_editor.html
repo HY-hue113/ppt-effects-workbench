@@ -939,7 +939,7 @@
     const save = $('save');
     if (save) {
       const compose = state.data && state.data.compose;
-      // 只有「改字 / 换图」是暂存的，其它操作（拖框/换色/填文本/一键换图/页操作）点了就已经写盘
+  // 只有「改字 / 换图」是暂存的，其它操作（拖框/换色/填文本/全册换图/页操作）点了就已经写盘
       save.textContent = pending
         ? '保存改字/换图 · ' + pending + ' 处'
         : (compose ? '没有未保存的改动' : '保存为新文件');
@@ -1075,6 +1075,9 @@
   let lastSlots = [];
   let lastParts = [];
   let assignOpen = false;
+  let imgAdvancedOpen = false;
+  let imgNote = '';
+  let imgPanelPage = 0;
 
   const readAsDataUrl = (file) => new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -1122,50 +1125,113 @@
     const current = allRows.find((row) => row.page === state.page) || { slots: [], picVis: 0, picOff: 0, bg: 0, pics: 0 };
     current.bgSource = (pageData(state.page) || {}).bgSource || 'slide';
     const offNow = current.picOff || 0;
+    if (imgPanelPage !== state.page) {
+      imgPanelPage = state.page;
+      imgNote = '';
+    }
+    const page = state.page;
+    const pageSlotCount = current.slots.length;
     const body = $('insBody');
     body.innerHTML = `
       <div style="padding:12px 14px">
-        <div style="display:flex;align-items:baseline;gap:6px">
-          <b style="font-size:32px;line-height:1">${rows.length}</b>
-          <span style="font-size:13px;color:#667">页有图片位</span>
-          <span style="margin-left:auto;font-size:13px;color:#334">本页 ${current.slots.length} 个</span>
+        <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
+          <b style="font-size:19px;line-height:1.2">本页换图</b>
+          <span style="font-size:13px;color:#667">第 ${page} 页</span>
+          <span style="margin-left:auto;font-size:13px;color:#334">本页 ${pageSlotCount} 个图片位</span>
         </div>
-        <div style="font-size:12px;color:#99a;margin-top:4px">共 ${picTotal + bgTotal} 个图片位：插入图片 ${picTotal}（画布内 ${picVisTotal}）+ 整页底图 ${bgTotal}；「一键换图」会把它们全部换掉</div>
-        ${offTotal ? '<div style="font-size:12px;color:#889;margin-top:2px">其中 ' + offTotal + ' 张插入图片在画布外（素材自带动画图，放映才见）</div>' : ''}
-      ${''}
+        <div style="font-size:12px;color:#667;margin-top:6px;line-height:1.6">只改第 ${page} 页，其他页的图不会动。替换会覆盖本页图片位里的原图（可用「撤销」回退）。</div>
         ${offNow ? '<div style="font-size:12px;color:#b26a00;margin-top:4px">本页另有 ' + offNow + ' 张插入图片在画布外，放映才见</div>' : ''}
-        ${(parts || []).filter((p) => p.declaredPages && p.declaredPages !== p.actualPages)
-            .map((p) => '<div style="font-size:12px;color:#b26a00;margin-top:2px">' + p.name + ' 声明 ' + p.declaredPages + ' 页，实际 ' + p.actualPages + ' 页</div>').join('')}
-        ${(state.data && state.data.flags && state.data.flags.bgInherited) ? (
-          '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#fff7e8;border:1px solid #f0d9a8;font-size:12px;color:#7a4b00">'
-          + '<b>' + state.data.flags.bgInherited + ' 页背景来自母版／版式</b>：全册共用，下面的换图默认换不到它们'
-          + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
-          + '<button id="bgDetachAll" class="insBtn" style="font-size:12px;padding:4px 10px">把本册全部母版背景转成本页自己的</button>'
-          + '<button id="bgMasterReplace" class="insBtn" style="font-size:12px;padding:4px 10px">用选中的第 1 张图替换母版背景（影响 ' + state.data.flags.bgInherited + ' 页）</button>'
-          + '</div></div>') : ''}
-        <div style="display:flex;gap:8px;margin:14px 0 10px;flex-wrap:wrap">
-          <label class="insBtn">选图片<input type="file" id="imgFiles" accept="image/*" multiple style="display:none"></label>
-          <button class="insBtn primary" id="imgAll">一键换图</button>
-          <button class="insBtn" id="imgAssignToggle">按页分配</button>
+        <div style="font-size:12px;font-weight:600;color:#445;margin:12px 0 2px">本页原图（全部会被替换）</div>
+        <div id="pageImgs" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"></div>
+        <div style="font-size:12px;font-weight:600;color:#445;margin:14px 0 2px">替换用图片</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px">
+          <label class="insBtn">选图片（可追加）<input type="file" id="imgFiles" accept="image/*" multiple style="display:none"></label>
+          <button class="insBtn" id="imgClear">清空选图</button>
         </div>
-        <div id="pageImgs" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"></div>
-        <div id="imgPicked" style="font-size:13px;color:${imgFiles.length ? '#2a7' : '#889'}">${imgFiles.length ? '已选 ' + imgFiles.length + ' 张' : '还没选图片'}</div>
-        <div id="imgPool" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
-        <div id="assignBox" style="display:${assignOpen ? 'block' : 'none'};margin-top:12px;border-top:1px solid #eef2f7;padding-top:10px"></div>
-        <div id="imgMsg" style="font-size:12px;color:#667;margin-top:8px"></div>
+        <div id="imgPicked" style="font-size:13px;color:${imgFiles.length ? '#2a7' : '#889'};margin-top:6px">${imgFiles.length ? '已选 ' + imgFiles.length + ' 张（下面带 × 的可移除）' : '还没选图片'}</div>
+        <div id="imgPool" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"></div>
+        <div id="imgPagePlan" style="font-size:12px;color:#445;margin-top:8px;line-height:1.6"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">
+          <button class="insBtn primary" id="imgReplacePage">替换本页</button>
+          <button class="insBtn" id="imgAdvancedToggle" title="全册或跨多页批量换图">高级：全册 / 多页批量换图</button>
+        </div>
+        <div id="imgMsg" style="font-size:12px;color:#667;margin-top:8px;min-height:18px"></div>
+        <div id="imgAdvanced" style="display:${imgAdvancedOpen ? 'block' : 'none'};margin-top:12px;border-top:1px solid #eef2f7;padding-top:10px">
+          <div style="font-size:12px;font-weight:600;color:#445">高级：全册 / 多页批量</div>
+          <div style="font-size:12px;color:#889;margin-top:4px;line-height:1.6">共 ${rows.length} 页有图片位；共 ${picTotal + bgTotal} 个图片位：插入图片 ${picTotal}（画布内 ${picVisTotal}）+ 整页底图 ${bgTotal}；「全册换图」会把它们全部换掉（含画布外图片和整页底图）。</div>
+          ${offTotal ? '<div style="font-size:12px;color:#889;margin-top:2px">其中 ' + offTotal + ' 张插入图片在画布外（素材自带动画图，放映才见）</div>' : ''}
+          ${(parts || []).filter((p) => p.declaredPages && p.declaredPages !== p.actualPages)
+              .map((p) => '<div style="font-size:12px;color:#b26a00;margin-top:2px">' + p.name + ' 声明 ' + p.declaredPages + ' 页，实际 ' + p.actualPages + ' 页</div>').join('')}
+          ${(state.data && state.data.flags && state.data.flags.bgInherited) ? (
+            '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#fff7e8;border:1px solid #f0d9a8;font-size:12px;color:#7a4b00">'
+            + '<b>' + state.data.flags.bgInherited + ' 页背景来自母版／版式</b>：全册共用，下面的换图默认换不到它们'
+            + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
+            + '<button id="bgDetachAll" class="insBtn" style="font-size:12px;padding:4px 10px">把本册全部母版背景转成本页自己的</button>'
+            + '<button id="bgMasterReplace" class="insBtn" style="font-size:12px;padding:4px 10px">用选中的第 1 张图替换母版背景（影响 ' + state.data.flags.bgInherited + ' 页）</button>'
+            + '</div></div>') : ''}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <button class="insBtn" id="imgAll">全册换图（覆盖 ${picTotal + bgTotal} 个位）</button>
+            <button class="insBtn" id="imgAssignToggle">按页分配</button>
+          </div>
+          <div id="assignBox" style="display:${assignOpen ? 'block' : 'none'};margin-top:12px"></div>
+        </div>
       </div>`;
     $('imgFiles').onchange = (event) => {
-      imgFiles = Array.from(event.target.files || []);
+      const picked = Array.from(event.target.files || []);
+      const keyOf = (file) => [file.name, file.size, file.lastModified].join('|');
+      const seen = new Set(imgFiles.map(keyOf));
+      let added = 0;
+      for (const file of picked) {
+        const key = keyOf(file);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        imgFiles.push(file);
+        added += 1;
+      }
       imgAssign = {};
+      event.target.value = '';
+      imgNote = added ? '已添加 ' + added + ' 张（当前共 ' + imgFiles.length + ' 张）' : '';
       renderImagePanel();
     };
-    $('imgAll').onclick = () => runImageFill(null);
-    $('imgAssignToggle').onclick = () => { assignOpen = !assignOpen; renderImagePanel(); };
+    $('imgClear').onclick = () => {
+      imgFiles = [];
+      imgAssign = {};
+      imgNote = '已清空选图';
+      renderImagePanel();
+    };
+    $('imgReplacePage').onclick = () => {
+      if (!imgFiles.length) { imgNote = '先选替换用图片'; renderImagePanel(); return; }
+      const count = pageSlotCount;
+      if (!count) { imgNote = '本页没有图片位'; renderImagePanel(); return; }
+      if (!window.confirm('替换本页：将把第 ' + page + ' 页的 ' + count + ' 个图片位（含画布外图片和整页底图，如有）替换为已选的 '
+        + imgFiles.length + ' 张源图（按顺序循环）。\n只影响第 ' + page + ' 页；其他页和母版/版式共享背景不换。原图会被覆盖，可撤销。继续？')) return;
+      imgNote = '';
+      runImageFill([page]);
+    };
+    $('imgAdvancedToggle').onclick = () => {
+      imgAdvancedOpen = !imgAdvancedOpen;
+      if (imgAdvancedOpen) assignTarget = state.page;
+      renderImagePanel();
+    };
+    $('imgAll').onclick = () => {
+      if (!imgFiles.length) { imgNote = '先选替换用图片'; renderImagePanel(); return; }
+      if (!window.confirm('全册换图：将替换全册 ' + rows.length + ' 页里的 ' + (picTotal + bgTotal) + ' 个图片位'
+        + '（含画布外图片和整页底图）。\n母版/版式共享背景不会换。原图会被覆盖，可撤销。继续？')) return;
+      imgNote = '';
+      runImageFill(null);
+    };
+    $('imgAssignToggle').onclick = () => {
+      assignOpen = !assignOpen;
+      if (assignOpen) assignTarget = state.page;
+      renderImagePanel();
+    };
     if ($('bgDetachAll')) $('bgDetachAll').onclick = () => detachAllBackgrounds();
     if ($('bgMasterReplace')) $('bgMasterReplace').onclick = () => replaceMasterBackground();
     renderPool();
     renderAssignBox();
     renderPageImgs(current);
+    updateImagePagePlan(current);
+    if ($('imgMsg')) $('imgMsg').textContent = imgNote;
   }
 
   async function detachAllBackgrounds() {
@@ -1242,7 +1308,7 @@
       const out = await (await fetch('/api/page-images?page=' + current.page)).json();
       if (!document.body.contains(box)) return;      // 面板已经被换掉了，别再往废节点上写
       if (!out.ok) { box.textContent = '读图失败'; return; }
-      box.innerHTML = '<div style="width:100%;font-size:12px;color:#889;margin-bottom:2px">本页的图（按填充顺序）</div>';
+      box.innerHTML = '';
       if (inherited) {
         const note = document.createElement('div');
         note.style.cssText = 'width:100%;font-size:12px;color:#b26a00;margin-bottom:4px';
@@ -1256,7 +1322,7 @@
       }
       out.items.forEach((item, index) => {
         const wrap = document.createElement('div');
-        wrap.style.cssText = 'position:relative';
+        wrap.style.cssText = 'position:relative;width:78px';
         const img = document.createElement('img');
         img.src = item.data;
         img.title = item.label + (item.offscreen ? '（画布外）' : '');
@@ -1265,7 +1331,10 @@
         const badge = document.createElement('span');
         badge.textContent = '#' + (index + 1);
         badge.style.cssText = 'position:absolute;left:2px;top:2px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:0 4px;border-radius:3px';
-        wrap.append(img, badge);
+        const cap = document.createElement('div');
+        cap.textContent = item.label + (item.offscreen ? '（画布外）' : '');
+        cap.style.cssText = 'width:74px;margin-top:2px;font-size:10px;line-height:1.3;color:#667;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+        wrap.append(img, badge, cap);
         box.appendChild(wrap);
       });
     } catch (error) {
@@ -1495,13 +1564,47 @@
       wrap.style.cssText = 'position:relative';
       const img = document.createElement('img');
       img.src = URL.createObjectURL(file);
-      img.style.cssText = 'width:64px;height:36px;object-fit:cover;border-radius:4px;border:1px solid #dbe3ee';
+      img.title = '替换源图 #' + (index + 1) + '：' + file.name;
+      img.style.cssText = 'width:64px;height:36px;object-fit:cover;border-radius:4px;border:2px solid #2a7';
       const badge = document.createElement('span');
-      badge.textContent = '#' + (index + 1);
-      badge.style.cssText = 'position:absolute;left:2px;top:2px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:0 4px;border-radius:3px';
-      wrap.append(img, badge);
+      badge.textContent = '源图 ' + (index + 1);
+      badge.style.cssText = 'position:absolute;left:2px;top:2px;background:rgba(0,0,0,.72);color:#fff;font-size:10px;padding:0 4px;border-radius:3px';
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = '×';
+      remove.title = '移除这张替换图';
+      remove.style.cssText = 'position:absolute;right:-6px;top:-6px;width:18px;height:18px;padding:0;border:0;border-radius:999px;background:#d9534f;color:#fff;cursor:pointer;font-size:13px;line-height:18px;';
+      remove.onclick = (event) => {
+        event.stopPropagation();
+        imgFiles.splice(index, 1);
+        imgAssign = {};
+        imgNote = '已移除替换图 #' + (index + 1);
+        renderImagePanel();
+      };
+      wrap.append(img, badge, remove);
       pool.appendChild(wrap);
     });
+  }
+
+  function updateImagePagePlan(current) {
+    const plan = $('imgPagePlan');
+    const button = $('imgReplacePage');
+    if (!plan) return;
+    const count = current && Array.isArray(current.slots) ? current.slots.length : 0;
+    if (!count) {
+      plan.textContent = '本页没有可替换的图片位。';
+    } else if (!imgFiles.length) {
+      plan.textContent = '本页 ' + count + ' 个图片位，还没有选替换图。';
+    } else {
+      plan.textContent = '将替换第 ' + state.page + ' 页的全部 ' + count + ' 个图片位（使用已选 '
+        + imgFiles.length + ' 张源图，按顺序循环）。其他页不动；可撤销。';
+    }
+    if (button) {
+      const disabled = !count || !imgFiles.length;
+      button.disabled = disabled;
+      button.textContent = disabled ? '替换本页' : '替换本页 ' + count + ' 个位';
+      button.title = !count ? '本页没有图片位' : (!imgFiles.length ? '先选替换用图片' : '');
+    }
   }
 
   function renderAssignBox() {
@@ -1558,7 +1661,7 @@
   }
 
   async function runImageFill(pages) {
-    if (!imgFiles.length) { if ($('imgMsg')) $('imgMsg').textContent = '先选图片'; return; }
+    if (!imgFiles.length) { imgNote = '先选替换用图片'; renderImagePanel(); return; }
     busyShow('正在换图…', '换图（不自动渲染，之后点「渲染」）');
     if ($('imgMsg')) $('imgMsg').textContent = '正在换图…';
     try {
@@ -1568,15 +1671,24 @@
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ files, pages: pages || null }),
       })).json();
-      if (!out.ok) { if ($('imgMsg')) $('imgMsg').textContent = '失败：' + out.error; return; }
+      if (!out.ok) {
+        imgNote = '失败：' + out.error;
+        if (state.insMode === 'image') renderImagePanel();
+        return;
+      }
       const skippedBg = (out.inheritedBgPages || []).length;
-      if ($('imgMsg')) $('imgMsg').textContent = '换好 ' + out.replaced + ' 张（' + (out.pages || []).length + ' 页待渲染 —— 点「渲染」统一出图）'
-        + (skippedBg ? '（另有 ' + skippedBg + ' 页背景来自母版/版式，没换到 —— 点上面那排「把本册全部母版背景转成本页自己的」）' : '');
+      const scope = Array.isArray(pages) && pages.length ? ('第 ' + pages.join('、') + ' 页') : '全册';
+      imgNote = '换好 ' + out.replaced + ' 张（' + scope + '，' + (out.pages || []).length + ' 页待渲染 —— 点「渲染」统一出图）'
+        + (skippedBg ? '（另有 ' + skippedBg + ' 页背景来自母版/版式，没换到 —— 在「高级」里点「把本册全部母版背景转成本页自己的」）' : '');
+      imgFiles = [];
+      imgAssign = {};
       lastSlots = [];
       state.slotTotal = 0;
       await load();
+      if (state.insMode === 'image') renderImagePanel();
     } catch (error) {
-      if ($('imgMsg')) $('imgMsg').textContent = '失败：' + error.message;
+      imgNote = '失败：' + error.message;
+      if (state.insMode === 'image') renderImagePanel();
     } finally {
       busyHide();
     }
@@ -1584,8 +1696,9 @@
 
   async function runAssign() {
     const pages = Object.keys(imgAssign).map((key) => Number(key));
-    if (!imgFiles.length) { $('imgMsg').textContent = '先选图片'; return; }
-    if (!pages.length) { $('imgMsg').textContent = '先给页面排图'; return; }
+    if (!imgFiles.length) { imgNote = '先选替换用图片'; renderImagePanel(); return; }
+    if (!pages.length) { imgNote = '先给页面排图'; renderImagePanel(); return; }
+    if (!window.confirm('应用分配：将替换第 ' + pages.join('、') + ' 页的图片位（每页的全部图片位）。\n其他页不动；原图会被覆盖，可撤销。继续？')) return;
     $('imgMsg').textContent = '正在换图…';
     try {
       const files = [];
@@ -1594,13 +1707,20 @@
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ files, pages, assign: imgAssign }),
       })).json();
-      if (!out.ok) { $('imgMsg').textContent = '失败：' + out.error; return; }
-      $('imgMsg').textContent = '换好 ' + out.replaced + ' 张（页 ' + (out.pages || []).join(',') + '）—— 点「渲染」统一出图';
+      if (!out.ok) {
+        imgNote = '失败：' + out.error;
+        if (state.insMode === 'image') renderImagePanel();
+        return;
+      }
+      imgNote = '换好 ' + out.replaced + ' 张（页 ' + (out.pages || []).join(',') + '）—— 点「渲染」统一出图';
+      imgFiles = [];
       imgAssign = {};
       lastSlots = [];
       await load();
+      if (state.insMode === 'image') renderImagePanel();
     } catch (error) {
-      $('imgMsg').textContent = '失败：' + error.message;
+      imgNote = '失败：' + error.message;
+      if (state.insMode === 'image') renderImagePanel();
     }
   }
 

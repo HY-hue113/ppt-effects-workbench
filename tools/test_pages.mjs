@@ -231,6 +231,13 @@ const materialGroupsSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'build
 const editorHtmlSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'page_editor.html'), 'utf8')
 const clientSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'client.js'), 'utf8')
 const freeKitSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'tools', 'free_kit.py'), 'utf8')
+const editorScripts = [...editorHtmlSrc.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
+let editorScriptError = ''
+for (const match of editorScripts) {
+  try { new Function(match[1]) } catch (error) { editorScriptError = error.message; break }
+}
+check(editorScripts.length > 0 && !editorScriptError,
+  '页级编辑器的内联脚本语法正确' + (editorScriptError ? '：' + editorScriptError : ''))
 check(serverSrc.includes("'/api/render-status'") && serverSrc.includes('total_pages'), '编辑器有渲染进度接口')
 check(editorHtmlSrc.includes('预览渲染中 ') && editorHtmlSrc.includes('renderNote'), '编辑器显示渲染进度（N / 总页数）')
 check(serverSrc.includes('def image_refs') && serverSrc.includes('def apply_images'), '图片槽覆盖背景/填充/图片形状')
@@ -241,7 +248,7 @@ check(serverSrc.includes("'/api/page-images'") && editorHtmlSrc.includes('render
 check(!editorHtmlSrc.includes('id="imgDrawer"'), '换图抽屉已移除')
 check(editorHtmlSrc.includes('按页分配') && editorHtmlSrc.includes('renderAssignBox'), '面板里有按页分配')
 check(serverSrc.includes('def image_refs') && serverSrc.includes("'/api/images'"), '换图接口：槽位统计 + 批量替换')
-check(editorHtmlSrc.includes('一键换图') && editorHtmlSrc.includes('runImageFill'), '一键换图（右侧面板）')
+check(editorHtmlSrc.includes('全册换图') && editorHtmlSrc.includes('runImageFill'), '换图（本页默认 + 全册高级）')
 check(serverSrc.includes("'/api/box'") && serverSrc.includes('save_pptx_inplace'), '拖拽改框能写回 PPTX')
 check(editorHtmlSrc.includes('function attachDrag') && editorHtmlSrc.includes('hnd.h5') === false || editorHtmlSrc.includes('attachDrag'), '画布支持拖拽移动/缩放')
 check(editorHtmlSrc.includes('class="hnd ') || editorHtmlSrc.includes("'hnd '"), '选中文字/图片有选框与控制点')
@@ -426,10 +433,16 @@ check(serverSrc.includes('Handler.rendered_stamp = _pdf_stamp(self.deck)'),
 // 换图面板：插入图片和整页底图都要能换，标注写清各是几位
 check(editorHtmlSrc.includes('页有图片位') && editorHtmlSrc.includes('整页底图 ${bgTotal}'),
   '换图面板统计"共 N 个图片位：插入 X + 整页底图 Y"')
-check(editorHtmlSrc.includes('「一键换图」会把它们全部换掉'), '一键换图的覆盖范围写清楚')
+check(editorHtmlSrc.includes('「全册换图」会把它们全部换掉'), '全册换图的覆盖范围写清楚')
 check(editorHtmlSrc.includes("' 位</span>'") && editorHtmlSrc.includes("bits.join(' · ')"),
   '按页分配每行标出 插入/画布外/底图 各几位')
 check(editorHtmlSrc.includes('点 1 张会循环填满这一页所有位，含底图'), '按页分配说明循环填充规则')
+check(editorHtmlSrc.includes('本页换图') && editorHtmlSrc.includes('只改第 ${page} 页，其他页的图不会动'),
+  '换图默认只呈现当前页，并写明不改其他页')
+check(editorHtmlSrc.includes('imgReplacePage') && editorHtmlSrc.includes('runImageFill([page])')
+  && editorHtmlSrc.includes('imgAdvancedToggle'), '有独立的“替换本页”和高级全册入口')
+check(editorHtmlSrc.includes('imgFiles.push(file)') && editorHtmlSrc.includes('imgFiles.splice(index, 1)')
+  && editorHtmlSrc.includes('imgClear'), '选入的源图可追加、逐张移除、清空')
 
 // 单文件模式：改字/换图/填文本/拖框/调页序 都要能用，且只写编辑副本
 check(serverSrc.includes('def work_deck') && serverSrc.includes("stem + '.edited.pptx'"),
