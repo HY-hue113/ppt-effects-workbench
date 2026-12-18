@@ -330,9 +330,10 @@ bundle 带客户端半 `client.js`：
 - **Host 本地路由**（需重启 DSH 生效）：`/ppt-workbench/open`（启动 PowerPoint）、
   `/ppt-workbench/preview`（返回图片字节）、`/ppt-workbench/drafts`（扫描草稿）、
   `/ppt-workbench/recent`（最近成品：桌面成品目录 + 工作区 `out/`，按 mtime 倒序）、
-  `/ppt-workbench/file`（save/delete/draft）、`/ppt-workbench/claim`（登记工作台会话）、
-  `/ppt-workbench/question`（领取 Host 暂存的待答问题）、`/ppt-workbench/answer`（回答）。
+   `/ppt-workbench/file`（save/delete/draft）、`/ppt-workbench/claim`（登记工作台会话）、
+   `/ppt-workbench/question`（领取 Host 暂存的待答问题）、`/ppt-workbench/answer`（回答）。
   只接受工作区、桌面成品目录和 drafts 下的绝对路径。
+- **效果目录契约**：`/ppt-workbench/effect-catalog` 只读效果库的 `libraryRoot/effect-catalog.json` 并校验；字段、状态位与接入范围见 [EFFECT-CATALOG.md](EFFECT-CATALOG.md)。当前只提供接收端，客户端动态消费和库侧目录产出待接。
 - **素材工具（free_kit）**：工作台内折叠面板，操作白名单为
   `list / shape / render / recolor / text / place / merge`；Host `/ppt-workbench/freekit`
   用参数数组调 `free-mode/free_kit.py`，不经过 shell。路径限制在工作区/桌面成品/drafts；

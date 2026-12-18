@@ -1,4 +1,4 @@
-﻿// ppt-effects 工作台健康检查（只读，不修改任何文件）
+// ppt-effects 工作台健康检查（只读，不修改任何文件）
 // 用法：
 //   node tools\healthcheck.mjs           （在插件目录下；需要 DSH 的 node 运行时）
 //   tools\workbench_healthcheck.cmd      （工作区包装器，推荐）
@@ -336,7 +336,7 @@ await check('素材与分组一致性', () => {
 })
 
 await check('界面与自由创作自检', () => {
-  const suite = ['test_ui_smoke.mjs', 'test_pages.mjs', 'test_free_state.mjs', 'test_image_need.mjs', 'test_routes.mjs']
+  const suite = ['test_ui_smoke.mjs', 'test_pages.mjs', 'test_free_state.mjs', 'test_image_need.mjs', 'test_routes.mjs', 'test_effect_catalog.mjs']
   let pagesCount = 0
   for (const file of suite) {
     let out = ''
