@@ -16,7 +16,7 @@
   button:disabled { opacity: .45; cursor: default; }
   header button { border-color: rgba(255,255,255,.45); background: rgba(255,255,255,.12); color: #fff; white-space: nowrap; }
   header button.primary { background: #fff; color: #153a69; border-color: #fff; }
-  #save.pending { box-shadow: inset 0 0 0 2px #f0a13b; }   /* 有没存的改字/换图：按钮描个琥珀边 */
+  #save.pending { box-shadow: inset 0 0 0 2px #f0a13b; }   /* 有没存的换图：按钮描个琥珀边 */
   main { flex: 1; display: grid; grid-template-columns: 176px minmax(0,1fr) 340px; gap: 10px; padding: 10px; min-height: 0; }
   .pane { background: #fff; border-radius: 10px; border: 1px solid #dfe6f0; min-height: 0; }
   #thumbsPane { display: flex; flex-direction: column; overflow: hidden; }
@@ -126,7 +126,7 @@
   <label style="font-size:12px;display:flex;align-items:center;gap:5px;white-space:nowrap;flex:0 0 auto"><input type="checkbox" id="showHot" checked>显示热区</label>
   <button id="render" title="把改过的页统一渲染（编辑不会自动渲染）">渲染</button>
   <button class="primary" id="save">保存为新文件</button>
-  <button id="undo" title="有未保存的改字/换图时＝放弃它们；没有时＝撤销上一次写盘的操作（页操作 / 填文本 / 换图 / 换色）">撤销</button>
+  <button id="undo" title="有未保存的换图时＝放弃它们；没有时＝撤销上一次写盘的操作（页操作 / 换图 / 换色）">撤销</button>
   <button id="show" title="在 PowerPoint 里放映本页（会抢焦点，快捷键 Shift+F5）">▶</button>
 </header>
 <div id="traitBar" style="display:none; align-items:center; gap:8px; padding:6px 14px; background:#fff7e8;
@@ -165,7 +165,6 @@
   <aside class="pane" id="inspector">
     <div id="insTabs">
       <button class="insTab on" id="tabImage" data-mode="image">图片</button>
-      <button class="insTab" id="tabFill" data-mode="fill">文本</button>
     </div>
     <div id="insBody"></div>
   </aside>
@@ -177,11 +176,9 @@
 </footer>
 <script>
   const state = {
-    insMode: 'image', data: null, page: 1, selected: null, pendingText: new Map(), pendingImage: new Map(),
+    insMode: 'image', data: null, page: 1, selected: null, pendingImage: new Map(),
     picked: new Set(),          // 换色范围（Ctrl 点缩略图加进来的页号）
     stamp: Date.now() };
-  // 页级编辑器的批量填文本暂时后置：只保留当前文本框手动改字；代码和接口保留，后续再接回主流程。
-  const BATCH_FILL_ENABLED = false;
   const $ = (id) => document.getElementById(id);
   const key = (page, shape) => page + '::' + shape;
 
@@ -392,7 +389,7 @@
     });
   }
 
-  // 改字/换图后只等脏页重渲（服务端只重画动过的页），再刷新这几张缩略图
+  // 换图后只等脏页重渲（服务端只重画动过的页），再刷新这几张缩略图
   async function waitDirty(pages, timeout, force) {
     const list = (pages || []).filter(Boolean);
     if (!list.length) return 0;
@@ -482,7 +479,7 @@
     state.cat = '全部';
   }
 
-  // ---------- 顶部流程条：加素材 → 给图 → 文字 → 保存 → 提交 ----------
+  // ---------- 顶部流程条：加素材 → 给图 → 保存 → 提交（文本回工作台后台处理） ----------
   function renderFlow() {
     const bar = $('flowBar');
     if (!bar) return;
@@ -506,13 +503,12 @@
       need += Math.round((m.imageCount || 0) * (span / base));
     });
     const slots = state.slotTotal || 0;
-    const pending = state.pendingText.size + state.pendingImage.size;
+    const pending = state.pendingImage.size;
     const submitted = !!compose.submitted;
     const manual = compose.manual || {};
     const manualCount = Object.keys(manual).length;
-    // 进度：手改记录里分别数「换过图的页」「填过字的页」
+    // 进度：手改记录里数「换过图的页」
     const imgPages = Object.values(manual).filter((row) => (row.fields || []).includes('image')).length;
-    const txtPages = Object.values(manual).filter((row) => (row.fields || []).includes('text')).length;
     // 「给了几张图」比「换过几页」更贴近栏上的"需 N 张"
     const given = Number((compose.imageFill || {}).count || 0);
     const step = (id, label, value, act, on) =>
@@ -522,18 +518,15 @@
       step('mat', '① 素材', parts.length ? parts.length + ' 个 ✓' : '未加', 'mat', !parts.length),
       step('img', '② 图片', '需 ' + need + ' 张 · 已给 ' + given + ' 张'
         + (imgPages ? '（换过 ' + imgPages + ' 页）' : '') + (given ? ' ✓' : ''), 'img', !given),
-    step('txt', '③ 文字', txtPages ? '已填 ' + txtPages + ' 页 ✓'
-      : (BATCH_FILL_ENABLED ? '未填（可整份文档填充）' : '未填（点文字框改内容）'), 'txt', !txtPages),
-      step('save', '④ 保存', (pending ? pending + ' 处未存' : '已同步 ✓')
+      step('save', '③ 保存', (pending ? pending + ' 处未存' : '已同步 ✓')
         + (manualCount ? ' · 手改 ' + manualCount + ' 页' : ''), 'save', pending > 0),
-      step('submit', '⑤ 提交', submitted ? '已提交 ✓' : '未提交', 'submit', !submitted),
+      step('submit', '④ 提交', submitted ? '已提交 ✓' : '未提交', 'submit', !submitted),
     ].join('<span class="farrow">›</span>');
     bar.querySelectorAll('.fstep').forEach((el) => {
       el.onclick = () => {
         const act = el.dataset.act;
         if (act === 'mat') $('addMat') && $('addMat').click();
         else if (act === 'img') setInsMode('image');
-        else if (act === 'txt') { if (!fill.page) fill.page = state.page; setInsMode('fill'); }
         else if (act === 'save') $('save') && $('save').click();
         else if (act === 'submit') $('submitCompose') && $('submitCompose').click();
       };
@@ -575,10 +568,10 @@
     const traits = deckTraits()
     if (!traits.morph && !traits.nav && !traits.anim && !traits.bgInherited) { bar.style.display = 'none'; return }
     const bits = []
-    if (traits.morph) bits.push('<b>' + traits.morph + ' 页用了平滑转场（morph）</b>：改字／换图／调框位置安全，<b>删页或调页序会让动效断掉</b>')
+    if (traits.morph) bits.push('<b>' + traits.morph + ' 页用了平滑转场（morph）</b>：换图安全，<b>删页或调页序会让动效断掉</b>')
     if (traits.nav) bits.push('<b>' + traits.nav + ' 页带导航／章节文字</b>：调页序会让导航高亮和章节错位')
-    if (traits.anim) bits.push('<b>' + traits.anim + ' 页带动画</b>：改字／换图不影响动画，删页会把动画一起删掉')
-    if (traits.bgInherited) bits.push('<b>' + traits.bgInherited + ' 页背景来自母版／版式</b>：换背景要到「换图」页签里先转成本页自己的')
+    if (traits.anim) bits.push('<b>' + traits.anim + ' 页带动画</b>：换图不影响动画，删页会把动画一起删掉')
+    if (traits.bgInherited) bits.push('<b>' + traits.bgInherited + ' 页背景来自母版／版式</b>：换背景要到「图片」页签里先转成本页自己的')
     bar.innerHTML = '<span style="flex:1">' + bits.join('　·　') + '</span>' +
       '<span style="color:#889;font-size:11.5px">改效果/改结构请回工作台重新发起会话</span>'
     bar.style.display = 'flex'
@@ -612,7 +605,7 @@
     const risk = riskyOpText(action, payload);
     if (risk) {
       const go = await new Promise((resolve) => {
-        guardAsk('这一步会动到动效/结构', risk + '。\n改字、换图、微调框位置是安全的；要继续吗？', [
+        guardAsk('这一步会动到动效/结构', risk + '。\n换图是安全的；要继续吗？', [
           { label: '取消', onClick: () => resolve(false) },
           { label: '我确认，继续', primary: true, onClick: () => resolve(true) },
         ])
@@ -756,6 +749,7 @@
     const page = pageData(state.page);
     const { wPt, hPt } = state.data.size;
     page.shapes.forEach((shape) => {
+      if (shape.kind !== 'image') return;
       const [x, y, w, h] = shape.boxPt;
       const el = document.createElement('div');
       el.className = 'hot';
@@ -763,8 +757,9 @@
       el.style.top = (y / hPt * 100) + '%';
       el.style.width = Math.max(0.4, w / wPt * 100) + '%';
       el.style.height = Math.max(0.4, h / hPt * 100) + '%';
-      el.title = (shape.kind === 'text' ? '文字' : '图片') + '：' + shape.shape;
-      el.dataset.label = (shape.kind === 'text' ? '文字' : '图片') + ' · ' + shape.shape;
+      el.title = '图片：' + shape.shape;
+      el.dataset.label = '图片 · ' + shape.shape;
+      el.dataset.shape = shape.shape;
       el.onclick = (event) => { event.stopPropagation(); select(shape); };
       stage.appendChild(el);
     });
@@ -781,31 +776,28 @@
   function select(shape) {
     clearSelection();
     state.selected = shape;
-    const page = pageData(state.page);
-    const index = page.shapes.indexOf(shape);
-    const el = $('stage').querySelectorAll('.hot')[index];
+    const el = Array.from($('stage').querySelectorAll('.hot'))
+      .find((item) => item.dataset.shape === shape.shape);
     if (el) {
       el.classList.add('on');
     }
-    setInsMode(shape.kind === 'text' ? 'fill' : 'image');
+    renderPanel();
   }
 
-  function renderSelectedObjectEditor(host, kind) {
+  function renderSelectedObjectEditor(host) {
     if (!host) return;
     host.innerHTML = '';
-    const shape = state.selected && state.selected.kind === kind ? state.selected : null;
+    const shape = state.selected && state.selected.kind === 'image' ? state.selected : null;
     if (!shape) {
       const hint = document.createElement('div');
       hint.className = 'meta';
-      hint.textContent = kind === 'text'
-        ? '点画布上的文字框，可只改这一个框（暂存，点顶部保存写盘）。'
-        : '点画布上的一张图，可只换这一张（暂存，点顶部保存写盘）。';
+      hint.textContent = '点画布上的一张图，可只换这一张（暂存，点顶部保存写盘）。';
       host.appendChild(hint);
       return;
     }
     const k = key(state.page, shape.shape);
     const h = document.createElement('h3');
-    h.textContent = (kind === 'text' ? '当前文本框' : '当前图片') + ' · ' + shape.shape;
+    h.textContent = '当前图片 · ' + shape.shape;
     host.appendChild(h);
     const readOnlyNote = document.createElement('div');
     readOnlyNote.className = 'meta';
@@ -814,56 +806,40 @@
     host.appendChild(readOnlyNote);
     const stagingNote = document.createElement('div');
     stagingNote.className = 'meta';
-    stagingNote.textContent = '当前对象改动先暂存，请先点顶部「保存改字/换图」；下方批量操作会直接写盘。';
+    stagingNote.textContent = '当前图片改动先暂存，请先点顶部「保存换图」；下方批量操作会直接写盘。';
     host.appendChild(stagingNote);
     const field = document.createElement('div');
     field.className = 'field';
-    if (kind === 'text') {
-      const label = document.createElement('label');
-      label.textContent = '文字内容（支持多段；改动先暂存）';
-      const area = document.createElement('textarea');
-      area.value = state.pendingText.has(k) ? state.pendingText.get(k) : shape.text;
-      area.oninput = () => { state.pendingText.set(k, area.value); updateMeta(); updateCounts(); };
-      const meta = document.createElement('div'); meta.className = 'meta';
-      const updateMeta = () => {
-        const count = area.value.replace(/\n/g, '').length;
-        meta.textContent = `${count} 字 · ${shape.fontPt || '?'}pt · 位置 ${shape.boxPt[0]},${shape.boxPt[1]} · 框 ${shape.boxPt[2]}×${shape.boxPt[3]}pt`;
+    const label = document.createElement('label');
+    label.textContent = '更换图片（选择或拖入；改动先暂存）';
+    const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*';
+    const prev = document.createElement('img'); prev.id = 'imgPrev';
+    input.onchange = () => {
+      const f = input.files[0]; if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.pendingImage.set(k, { data: reader.result, name: f.name });
+        prev.src = reader.result; prev.style.display = 'block'; updateCounts();
       };
-      updateMeta();
-      field.append(label, area, meta);
-      host.appendChild(field);
-    } else {
-      const label = document.createElement('label');
-      label.textContent = '更换图片（选择或拖入；改动先暂存）';
-      const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*';
-      const prev = document.createElement('img'); prev.id = 'imgPrev';
-      input.onchange = () => {
-        const f = input.files[0]; if (!f) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          state.pendingImage.set(k, { data: reader.result, name: f.name });
-          prev.src = reader.result; prev.style.display = 'block'; updateCounts();
-        };
-        reader.readAsDataURL(f);
-      };
-      field.ondragover = (event) => { event.preventDefault(); };
-      field.ondrop = (event) => {
-        event.preventDefault();
-        const f = event.dataTransfer.files[0];
-        if (!f) return;
-        input.files = event.dataTransfer.files;
-        input.dispatchEvent(new Event('change'));
-      };
-      field.append(label, input, prev);
-      host.appendChild(field);
-      const meta = document.createElement('div'); meta.className = 'meta';
-      meta.textContent = `位置 ${shape.boxPt[0]},${shape.boxPt[1]} · 框 ${shape.boxPt[2]}×${shape.boxPt[3]}pt · 只换图片，形状 id 与动画不变`;
-      host.appendChild(meta);
-    }
+      reader.readAsDataURL(f);
+    };
+    field.ondragover = (event) => { event.preventDefault(); };
+    field.ondrop = (event) => {
+      event.preventDefault();
+      const f = event.dataTransfer.files[0];
+      if (!f) return;
+      input.files = event.dataTransfer.files;
+      input.dispatchEvent(new Event('change'));
+    };
+    field.append(label, input, prev);
+    host.appendChild(field);
+    const meta = document.createElement('div'); meta.className = 'meta';
+    meta.textContent = `位置 ${shape.boxPt[0]},${shape.boxPt[1]} · 框 ${shape.boxPt[2]}×${shape.boxPt[3]}pt · 只换图片，形状 id 与动画不变`;
+    host.appendChild(meta);
     const reset = document.createElement('button');
     reset.textContent = '恢复此框';
     reset.onclick = () => {
-      state.pendingText.delete(k); state.pendingImage.delete(k);
+      state.pendingImage.delete(k);
       updateCounts();
       renderPanel();
     };
@@ -874,42 +850,41 @@
     const page = pageData(state.page);
     const text = page.shapes.filter((s) => s.kind === 'text').length;
     const image = page.shapes.filter((s) => s.kind === 'image').length;
-    const pending = state.pendingText.size + state.pendingImage.size;
+    const pending = state.pendingImage.size;
     $('counts').textContent = `本页：文字 ${text} / 图片 ${image} · 待保存 ${pending} 处`;
     $('counts').style.color = pending ? '#b26a00' : '';
-    // 改字/换图是"暂存"的（填文本和页操作是立即生效），按钮上直接写清有几处没存
+    // 换图是"暂存"的（页操作是立即生效），按钮上直接写清有几处没存
     const save = $('save');
     if (save) {
       const compose = state.data && state.data.compose;
-  // 只有「改字 / 换图」是暂存的，其它操作（换色/填文本/全册换图/页操作）点了就已经写盘
+  // 只有「换图」是暂存的，其它操作（换色/全册换图/页操作）点了就已经写盘
       save.textContent = pending
-        ? '保存改字/换图 · ' + pending + ' 处'
+        ? '保存换图 · ' + pending + ' 处'
         : (compose ? '没有未保存的改动' : '保存为新文件');
       save.classList.toggle('pending', pending > 0);
       save.disabled = !!compose && pending === 0;
       save.title = compose
-        ? '把暂存的改字/换图写进组合稿（其它操作已经是即时写盘）'
+        ? '把暂存的换图写进组合稿（其它操作已经是即时写盘）'
         : '另存为新文件';
     }
     const bar = $('pendingBar');
     if (bar) {
       bar.style.display = pending ? 'flex' : 'none';
-      if (pending) $('pendingText').textContent = '有 ' + pending + ' 处改动还没保存（改字 / 换图是暂存的）';
+      if (pending) $('pendingText').textContent = '有 ' + pending + ' 处改动还没保存（换图是暂存的）';
     }
     renderFlow();
   }
 
   async function savePending() {
-    const text = [], images = [];
-    state.pendingText.forEach((value, k) => { const [page, shape] = k.split('::'); text.push({ page: Number(page), shape, text: value }); });
+    const images = [];
     state.pendingImage.forEach((value, k) => { const [page, shape] = k.split('::'); images.push({ page: Number(page), shape, data: value.data, name: value.name }); });
-    if (!text.length && !images.length) {
-      $('msg').textContent = '没有未保存的改字/换图（其它操作点下去就已经写盘了）';
+    if (!images.length) {
+      $('msg').textContent = '没有未保存的换图（其它操作点下去就已经写盘了）';
       return true;
     }
     busyShow('保存中…', '写回组合稿（不自动渲染，之后点「渲染」）');
     $('msg').textContent = '保存中…';
-    const res = await fetch('/api/apply', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, images }) });
+    const res = await fetch('/api/apply', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ images }) });
     const out = await res.json();
     busyHide();
     if (!out.ok) { $('msg').textContent = '失败：' + out.error; return false; }
@@ -918,7 +893,7 @@
     const pending = out.pendingRender || [];
     $('msg').textContent = '已保存：' + out.file
       + (pending.length ? '（' + pending.length + ' 页待渲染，点右上角「渲染」统一出图）' : '');
-    state.pendingText.clear(); state.pendingImage.clear();
+    state.pendingImage.clear();
     await load();
     return true;
   }
@@ -949,12 +924,11 @@
   if ($('render')) $('render').onclick = () => renderPending();
 
   $('undo').onclick = async () => {
-    const pending = state.pendingText.size + state.pendingImage.size;
+    const pending = state.pendingImage.size;
     if (pending) {                       // 还有没保存的：先放弃它们（不碰盘）
-      guardAsk('放弃未保存的改动？', '现在有 ' + pending + ' 处改字/换图还没写进组合稿。撤销会先把它们丢掉。', [
+      guardAsk('放弃未保存的改动？', '现在有 ' + pending + ' 处换图还没写进组合稿。撤销会先把它们丢掉。', [
         { label: '取消', onClick: () => {} },
         { label: '放弃这 ' + pending + ' 处', primary: true, onClick: async () => {
-          state.pendingText.clear();
           state.pendingImage.clear();
           $('msg').textContent = '已放弃 ' + pending + ' 处未保存的修改';
           await load();
@@ -963,7 +937,7 @@
       return;
     }
     if (!(state.data && state.data.compose)) { $('msg').textContent = '单文件模式没有撤销'; return; }
-    if (!window.confirm('撤销上一次写盘的操作？\n组合稿会恢复到那一步之前（换色、填文本、页操作都会回退）。')) return;
+    if (!window.confirm('撤销上一次写盘的操作？\n组合稿会恢复到那一步之前（换色、页操作都会回退）。')) return;
     busyShow('撤销中…', '恢复上一次操作前的版本');
     $('msg').textContent = '正在撤销…';
     try {
@@ -1035,7 +1009,6 @@
   }
 
   function renderPanel() {
-    if (state.insMode === 'fill') { renderFillPanel(); return; }
     renderImagePanel();
   }
 
@@ -1173,7 +1146,7 @@
     renderAssignBox();
     renderPageImgs(current);
     updateImagePagePlan(current);
-    renderSelectedObjectEditor($('imgObjectSection'), 'image');
+    renderSelectedObjectEditor($('imgObjectSection'));
     if ($('imgMsg')) $('imgMsg').textContent = imgNote;
   }
 
@@ -1282,289 +1255,6 @@
       });
     } catch (error) {
       box.textContent = '读图失败：' + error.message;
-    }
-  }
-
-  // ---------- 填文本：单页（可预览分配）+ 整份文档按页拆 ----------
-  const fill = {
-    mode: 'one', page: 0, title: '', texts: '', doc: '', start: 1, count: '',
-    docName: '', rows: null, pages: [], hasText: false, note: '', needConfirm: false, busy: false,
-    overwriteManual: false,
-  };
-  const esc = (value) => String(value === undefined || value === null ? '' : value)
-    .replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-
-  function fillPayload(dry) {
-    if (fill.mode === 'doc') {
-      const payload = {
-        split: { file: String(fill.doc || '').trim(), start: Number(fill.start) || 1 },
-        dry: dry === true,
-        overwriteManual: fill.overwriteManual === true,
-      };
-      if (String(fill.count || '').trim()) payload.count = Number(fill.count);
-      return payload;
-    }
-    return {
-      page: Number(fill.page) || state.page,
-      title: fill.title,
-      texts: String(fill.texts || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
-      dry: dry === true,
-      overwriteManual: fill.overwriteManual === true,
-    };
-  }
-
-  function renderFillPanel() {
-    if (!fill.page) fill.page = state.page;
-    if (!BATCH_FILL_ENABLED) {
-      const body = $('insBody');
-      body.innerHTML = `
-        <div style="padding:12px 14px">
-          <div id="fillObjectSection"></div>
-          <div style="font-size:11.5px;color:#889;margin-top:10px;line-height:1.6">批量填文本已后置；这里先改当前文本框（暂存，点顶部「保存改字/换图」写盘）。</div>
-        </div>`;
-      renderSelectedObjectEditor($('fillObjectSection'), 'text');
-      return;
-    }
-    const one = fill.mode === 'one';
-    const body = $('insBody');
-    body.innerHTML = `
-      <div style="padding:12px 14px">
-        <div id="fillObjectSection" style="padding-bottom:10px;border-bottom:1px solid #eef2f7;margin-bottom:12px"></div>
-        <div style="font-size:12px;font-weight:600;color:#445;margin-bottom:6px">批量填充（预览后直接写入）</div>
-        <div style="display:flex;gap:6px;margin-bottom:12px">
-          <button class="insBtn ${one ? 'primary' : ''}" id="fillModeOne">单页</button>
-          <button class="insBtn ${one ? '' : 'primary'}" id="fillModeDoc">整份文档</button>
-        </div>
-        <div id="fillOne" style="display:${one ? 'block' : 'none'}">
-          <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
-            <span style="font-size:12px;color:#667">第</span>
-            <input id="fillPage" value="${esc(fill.page)}" style="width:66px;text-align:center;padding:6px;border:1px solid #cfd8e6;border-radius:6px;font:inherit">
-            <span style="font-size:12px;color:#667">页</span>
-            <button class="insBtn" id="fillUseCur" style="margin-left:auto;font-size:12px;padding:5px 10px">用当前页</button>
-          </div>
-          <input id="fillTitle" value="${esc(fill.title)}" placeholder="标题（留空就只填正文）"
-            style="width:100%;padding:7px 9px;border:1px solid #cfd8e6;border-radius:6px;font:inherit">
-          <textarea id="fillTexts" placeholder="正文，一行一段；正文比正文框多时，剩下的并进最后一个框"
-            style="width:100%;min-height:96px;margin-top:6px;padding:7px 9px;border:1px solid #cfd8e6;border-radius:6px;font:inherit;resize:vertical">${esc(fill.texts)}</textarea>
-          <div style="font-size:11.5px;color:#889;margin-top:4px">标题 → 标题框；每行 → 一个正文框，按阅读顺序从上到下、从左到右。</div>
-        </div>
-        <div id="fillDoc" style="display:${one ? 'none' : 'block'}">
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
-            <label class="insBtn" title="选择本机 docx / txt / md 文件；会复制到本次编辑的临时目录">插入文档<input type="file" id="fillDocFile" accept=".docx,.txt,.md,.markdown" style="display:none"></label>
-            <span id="fillDocPicked" style="font-size:11.5px;color:${fill.docName ? '#2a7' : '#889'}">${fill.docName ? '已选：' + esc(fill.docName) + '（临时副本，原文件不改）' : '也可以直接粘贴绝对路径'}</span>
-          </div>
-          <input id="fillDocPath" value="${esc(fill.doc)}" placeholder="docx / txt / md 绝对路径（按页拆分）"
-            style="width:100%;padding:7px 9px;border:1px solid #cfd8e6;border-radius:6px;font:inherit">
-          <div style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:#667">
-            从第
-            <input id="fillStart" value="${esc(fill.start)}" style="width:56px;text-align:center;padding:5px;border:1px solid #cfd8e6;border-radius:6px;font:inherit">
-            页开始，填
-            <input id="fillCount" value="${esc(fill.count)}" placeholder="到末尾" style="width:66px;text-align:center;padding:5px;border:1px solid #cfd8e6;border-radius:6px;font:inherit">
-            页
-          </div>
-          <div style="font-size:11.5px;color:#889;margin-top:4px">按页数把文档均分（标题取每页第一个小标题）；预览里能看每页写进哪个框、覆盖几个已有的字。</div>
-        </div>
-        <label style="display:flex;gap:6px;align-items:center;margin-top:10px;font-size:12px;color:#667">
-          <input type="checkbox" id="fillOverwrite" ${fill.overwriteManual ? 'checked' : ''}>
-          连手改过的框一起覆盖（默认跳过，保留你手改的字）
-        </label>
-        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-          <button class="insBtn primary" id="fillPreview" ${fill.busy ? 'disabled' : ''}>${one ? '预览分配' : '按页拆分预览'}</button>
-          <button class="insBtn" id="fillWrite" ${fill.rows && !fill.busy ? '' : 'disabled'}>${one ? '写入本页' : '全部写入'}</button>
-        </div>
-        <div id="fillGate" style="margin-top:10px"></div>
-        <div id="fillPreviewBox" style="margin-top:10px"></div>
-        <div id="fillMsg" style="font-size:12px;color:#667;margin-top:8px">${esc(fill.note)}</div>
-      </div>`;
-    $('fillModeOne').onclick = () => { fill.mode = 'one'; fill.rows = null; fill.note = ''; renderFillPanel(); };
-    $('fillModeDoc').onclick = () => { fill.mode = 'doc'; fill.rows = null; fill.note = ''; renderFillPanel(); };
-    if ($('fillOverwrite')) $('fillOverwrite').onchange = (event) => { fill.overwriteManual = !!event.target.checked; };
-    const bind = (id, key) => {
-      const el = $(id);
-      if (el) el.oninput = () => { fill[key] = el.value; };
-    };
-    bind('fillPage', 'page');
-    bind('fillTitle', 'title');
-    bind('fillTexts', 'texts');
-    const docPathEl = $('fillDocPath');
-    if (docPathEl) docPathEl.oninput = () => { fill.doc = docPathEl.value; fill.docName = ''; };
-    bind('fillStart', 'start');
-    bind('fillCount', 'count');
-    $('fillUseCur').onclick = () => { fill.page = state.page; if ($('fillPage')) $('fillPage').value = state.page; };
-    if ($('fillDocFile')) $('fillDocFile').onchange = async (event) => {
-      const file = event.target.files && event.target.files[0];
-      event.target.value = '';
-      if (!file || fill.busy) return;
-      const suffix = (file.name.match(/\.[^.]+$/) || [''])[0].toLowerCase();
-      if (!['.docx', '.txt', '.md', '.markdown'].includes(suffix)) {
-        fill.note = '只支持 docx / txt / md'; renderFillPanel(); return;
-      }
-      if (file.size > 50 * 1024 * 1024) {
-        fill.note = '文档太大（上限 50 MB）'; renderFillPanel(); return;
-      }
-      const bridge = window.__DSH_HOST_PATHS__;
-      let localPath = '';
-      if (bridge && typeof bridge.pathFor === 'function') {
-        try { localPath = bridge.pathFor(file) || ''; } catch (_error) { localPath = ''; }
-      }
-      if (localPath) {
-        fill.doc = localPath;
-        fill.docName = file.name;
-        fill.rows = null; fill.pages = []; fill.hasText = false; fill.needConfirm = false;
-        fill.note = '已插入文档：' + file.name + '。确认开始页和页数后点「按页拆分预览」。';
-        renderFillPanel();
-        return;
-      }
-      fill.busy = true;
-      fill.note = '正在插入文档…';
-      renderFillPanel();
-      try {
-        const data = await readAsDataUrl(file);
-        const out = await (await fetch('/api/fill-document', {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ name: file.name, data }),
-        })).json();
-        fill.busy = false;
-        if (!out || !out.ok) {
-          fill.note = '插入文档失败：' + ((out && out.error) || '未知错误');
-          renderFillPanel(); return;
-        }
-        fill.doc = out.path;
-        fill.docName = out.name || file.name;
-        fill.rows = null; fill.pages = []; fill.hasText = false; fill.needConfirm = false;
-        fill.note = '已插入文档：' + fill.docName + '（临时副本，原文件不改）。确认开始页和页数后点「按页拆分预览」。';
-        renderFillPanel();
-      } catch (error) {
-        fill.busy = false;
-        fill.note = '插入文档失败：' + error.message;
-        renderFillPanel();
-      }
-    };
-    $('fillPreview').onclick = requestFillPreview;
-    $('fillWrite').onclick = () => {
-      if (!fill.rows) return;
-      if (fill.hasText) { fill.needConfirm = true; renderFillGate(); return; }
-      runFill();
-    };
-    renderFillPreviewBox();
-    renderFillGate();
-    renderSelectedObjectEditor($('fillObjectSection'), 'text');
-  }
-
-  function renderFillPreviewBox() {
-    const box = $('fillPreviewBox');
-    if (!box) return;
-    if (!fill.rows) { box.innerHTML = ''; return; }
-    const rows = fill.rows;
-    const pages = fill.pages || [];
-    const boxes = rows.reduce((sum, row) => sum + (row.items ? row.items.length : 0), 0);
-    let html = '<div style="font-size:12px;color:#334;margin-bottom:6px">'
-      + (pages.length
-        ? '写 <b>' + pages.length + '</b> 页（第 ' + pages.join('、') + ' 页）· 共 <b>' + boxes + '</b> 个框'
-        : '没有可写的内容')
-      + '</div>';
-    rows.forEach((row) => {
-      html += '<div style="border:1px solid #e6ecf4;border-radius:6px;padding:6px 8px;margin-bottom:6px">'
-        + '<div style="font-size:12px;font-weight:600">第 ' + row.page + ' 页'
-        + (row.existing ? '<span style="color:#b26a00;font-weight:400"> · 覆盖 ' + row.existing + ' 个已有文字</span>' : '')
-        + '</div>'
-        + ((row.items || []).length
-          ? row.items.map((item) => '<div style="font-size:11.5px;color:#556;margin-top:2px">'
-            + esc(item.shape)
-            + (item.before ? ' <span style="color:#99a">（原：' + esc(item.before.slice(0, 16)) + '）</span>' : '')
-            + ' ← ' + esc(String(item.text || '').slice(0, 40))
-            + '</div>').join('')
-          : '<div style="font-size:11.5px;color:#99a">没有能写的文本框</div>')
-        + '</div>';
-    });
-    box.innerHTML = html;
-  }
-
-  function renderFillGate() {
-    const box = $('fillGate');
-    if (!box) return;
-    if (!fill.needConfirm) { box.innerHTML = ''; return; }
-    const pages = (fill.rows || []).filter((row) => row.existing).map((row) => '第 ' + row.page + ' 页');
-    box.innerHTML = '<div style="border:1px solid #f0c27a;background:#fff8ec;border-radius:6px;padding:8px 10px">'
-      + '<div style="font-size:12.5px;color:#8a5a00">' + (pages.length ? pages.join('、') : '这些页')
-      + ' 本来就有文字，写入会覆盖它们。</div>'
-      + '<div style="display:flex;gap:8px;margin-top:6px">'
-      + '<button class="insBtn primary" id="fillConfirmYes" style="padding:4px 10px">继续写入</button>'
-      + '<button class="insBtn" id="fillConfirmNo" style="padding:4px 10px">取消</button></div></div>';
-    $('fillConfirmYes').onclick = () => { fill.needConfirm = false; runFill(); };
-    $('fillConfirmNo').onclick = () => {
-      fill.needConfirm = false; fill.rows = null; fill.pages = []; fill.hasText = false;
-      fill.note = '已取消'; renderFillPanel();
-    };
-    try { box.scrollIntoView({ block: 'nearest' }); } catch (_error) { /* 忽略 */ }
-  }
-
-  async function requestFillPreview() {
-    if (fill.busy) return;
-    if (fill.mode === 'doc' && !String(fill.doc || '').trim()) {
-      fill.note = '先填文档路径（docx / txt / md）'; renderFillPanel(); return;
-    }
-    fill.busy = true; fill.note = fill.mode === 'doc' ? '拆分 / 分配中…' : '算分配中…';
-    renderFillPanel();
-    try {
-      const out = await (await fetch('/api/fill', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(fillPayload(true)),
-      })).json();
-      fill.busy = false;
-      busyHide();
-      if (!out || !out.ok) {
-        fill.rows = null; fill.note = '预览失败：' + ((out && out.error) || '未知错误');
-        renderFillPanel(); return;
-      }
-      fill.rows = out.rows || [];
-      fill.pages = out.pages || [];
-      fill.hasText = !!out.hasText;
-      fill.needConfirm = false;
-      const boxes = fill.rows.reduce((sum, row) => sum + (row.items ? row.items.length : 0), 0);
-      const skipped = Number(out.skippedManual || 0);
-      fill.note = !fill.rows.length
-        ? (skipped ? '这一页的框都是你手改过的，没东西可写（跳过 ' + skipped + ' 个）；要覆盖就勾上面的选项' : '没有可写的内容')
-        : (fill.hasText ? '有页本来就有文字，点「写入」会先问你' : '预览好了（' + boxes + ' 个框），点「写入」')
-          + (skipped ? '　· 跳过 ' + skipped + ' 个手改框' : '');
-      renderFillPanel();
-    } catch (error) {
-      fill.busy = false; fill.rows = null;
-      fill.note = '预览失败：' + error.message; renderFillPanel();
-    }
-  }
-
-  async function runFill() {
-    if (fill.busy) return;
-    fill.busy = true; fill.needConfirm = false; fill.note = '正在写入…';
-    busyShow('自动填文本…', '写入（不自动渲染，之后点「渲染」）');
-    renderFillPanel();
-    try {
-      const out = await (await fetch('/api/fill', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(fillPayload(false)),
-      })).json();
-      fill.busy = false;
-      if (!out || !out.ok) {
-        fill.note = '写入失败：' + ((out && out.error) || '未知错误');
-        renderFillPanel(); return;
-      }
-      const pendingFill = out.pendingRender || [];
-      fill.rows = null; fill.pages = []; fill.hasText = false;
-      fill.note = '已写入 ' + (out.written || 0) + ' 个框（' + pendingFill.length + ' 页待渲染）';
-      renderFillPanel();
-      await load();
-      fill.note = '写好了：' + (out.written || 0) + ' 个框'
-        + (pendingFill.length ? ' · ' + pendingFill.length + ' 页待渲染 —— 点右上角「渲染」统一出图' : '')
-        + (Number(out.skippedManual || 0) ? '　· 跳过 ' + out.skippedManual + ' 个手改框（要覆盖就勾上面的选项再填一次）' : '');
-      if (state.insMode === 'fill') renderFillPanel();
-    } catch (error) {
-      fill.busy = false;
-      fill.note = '写入失败：' + error.message;
-      renderFillPanel();
-    } finally {
-      // 成功/失败/中途返回都要关掉等待遮罩，否则「整份文档写入」会一直转
-      busyHide();
     }
   }
 
@@ -1738,10 +1428,7 @@
   }
 
   document.querySelectorAll('.insTab').forEach((tab) => {
-    tab.onclick = () => {
-      if (tab.dataset.mode === 'fill' && !fill.page) fill.page = state.page;
-      setInsMode(tab.dataset.mode);
-    };
+    tab.onclick = () => setInsMode(tab.dataset.mode);
   });
   $('paletteSel').onchange = async (event) => {
     const name = event.target.value;
@@ -1806,9 +1493,9 @@
       ]);
   }
   $('submitCompose').onclick = async () => {
-    const pending = state.pendingText.size + state.pendingImage.size;
+    const pending = state.pendingImage.size;
     if (pending) {
-      guardAsk('还有 ' + pending + ' 处没保存', '你改的 ' + pending + ' 处文字/图片还只在浏览器里（没写进组合稿）。\n提交前建议先保存，否则会话拿到的是旧内容。', [
+      guardAsk('还有 ' + pending + ' 处没保存', '你改的 ' + pending + ' 处换图还只在浏览器里（没写进组合稿）。\n提交前建议先保存，否则会话拿到的是旧内容。', [
         { label: '取消', onClick: () => {} },
         { label: '放弃改动，直接提交', onClick: () => doSubmit(true) },
         { label: '先保存再提交', primary: true, onClick: async () => { if (await savePending()) askRenderBeforeSubmit(); } },
@@ -1834,10 +1521,10 @@
     if (event.key === 'ArrowLeft') showPage(state.page - 1);
     if (event.key === 'ArrowRight') showPage(state.page + 1);
   });
-  // 未保存提示条：改字/换图是暂存的，别让人以为已经写了
+  // 未保存提示条：换图是暂存的，别让人以为已经写了
   $('pendingSave').onclick = () => $('save').click();
   $('pendingDrop').onclick = () => {
-    state.pendingText.clear(); state.pendingImage.clear();
+    state.pendingImage.clear();
     $('msg').textContent = '已放弃未保存的修改';
     load();
   };

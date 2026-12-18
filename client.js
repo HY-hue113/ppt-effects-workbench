@@ -140,17 +140,17 @@ async function readJsonResponse(response, label) {
       free: [
         { key: 'mode', title: '选模式', hint: '动效 / 学术 / 自由创作' },
         { key: 'path', title: '选路径', hint: '修改：加减页 / 换素材；创制：从零搭' },
-        { key: 'editor', title: '打开编辑器', hint: '排页序、改文案、换图、换色' },
+      { key: 'editor', title: '打开编辑器', hint: '排页序、换图、换色；文本由后台处理' },
         { key: 'confirm', title: '确认发起', hint: '看一眼摘要，再发起会话' },
       ],
     }
 
-    // 回退：编辑器起不来时用旧版队列流程（排页序 → 图片与文案 → 确认）
+      // 回退：编辑器起不来时用旧版队列流程（排页序 → 图片与要求 → 确认）
     const LEGACY_FREE_STEPS = [
       { key: 'mode', title: '选模式', hint: '动效 / 学术 / 自由创作' },
       { key: 'path', title: '选路径', hint: '修改：加减页 / 换素材；创制：从零搭' },
       { key: 'queue', title: '排页序', hint: '原稿页、素材页按顺序排好' },
-      { key: 'assets', title: '图片与文案', hint: '整册换图、文案要求' },
+      { key: 'assets', title: '图片与要求', hint: '整册换图、补充要求；文案由后台处理' },
       { key: 'confirm', title: '确认发起', hint: '看一眼摘要，再发起会话' },
     ]
 
@@ -337,20 +337,20 @@ async function readJsonResponse(response, label) {
         修改: [
           { target: '自由创作', title: '选模式', body: '自由创作：用素材从零搭，或改你已有的 PPT。', workbenchStep: 1 },
           { selector: '[data-tour="free-path"]', title: '选路径：修改 / 创制', body: '修改：在你的 PPT 上加减页、换素材；创制：用素材从零搭一册。先选路径。', workbenchStep: 2 },
-          { selector: '[data-tour="editor-open"]', title: '打开编辑器', body: '点「打开编辑器」进页级编辑台：排页序、改文案、换图、换色；改完点编辑器里的「提交组合稿」回来。', workbenchStep: 3 },
+        { selector: '[data-tour="editor-open"]', title: '打开编辑器', body: '点「打开编辑器」进页级编辑台：排页序、换图、换色；文案由后台会话处理。改完点「提交组合稿」回来。', workbenchStep: 3 },
           { selector: '[data-tour="launch"]', title: '发起会话', body: '编辑器提交后，回这里点「开始制作（工作台）」→ 确认后发起。', workbenchStep: 4 },
           { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '预览每页数量、页面宽度、字号都在「工作台设置」里；帮助页还有固定顺序、自检与文档。' },
         ],
         创制: [
           { target: '自由创作', title: '选模式', body: '自由创作：用素材从零搭，或改你已有的 PPT。', workbenchStep: 1 },
           { selector: '[data-tour="free-path"]', title: '选路径：修改 / 创制', body: '创制：预览区从空开始，用素材从零搭。', workbenchStep: 2 },
-          { selector: '[data-tour="editor-open"]', title: '打开编辑器', body: '点「打开编辑器」进页级编辑台：排页序、改文案、换图、换色；改完点编辑器里的「提交组合稿」回来。', workbenchStep: 3 },
+        { selector: '[data-tour="editor-open"]', title: '打开编辑器', body: '点「打开编辑器」进页级编辑台：排页序、换图、换色；文案由后台会话处理。改完点「提交组合稿」回来。', workbenchStep: 3 },
           { selector: '[data-tour="launch"]', title: '发起会话', body: '编辑器提交后，回这里点「开始制作（工作台）」→ 确认后发起。', workbenchStep: 4 },
           { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '预览每页数量、页面宽度、字号都在「工作台设置」里；帮助页还有固定顺序、自检与文档。' },
         ],
       },
     }
-    // 旧版队列流程（编辑器打不开才切过来）：卡片在「3. 排页序」「4. 图片与文案」
+      // 旧版队列流程（编辑器打不开才切过来）：卡片在「3. 排页序」「4. 图片与要求」
     const TOUR_BY_MODE_LEGACY = {
       free: {
         修改: [
@@ -359,7 +359,7 @@ async function readJsonResponse(response, label) {
           { selector: '[data-tour="add-original"]', title: '加入原稿', body: '点「加入原稿」选你的 pptx（或直接把文件拖进路径框），按原稿实际页数一页一张卡加进页序。', workbenchStep: 3 },
           { selector: '[data-tour="page-order-hint"]', title: '调整页序', body: '卡片从左到右就是成品顺序：左键长按拖动换位置，× 删除；素材页可插到两张卡之间。', workbenchStep: 3 },
           { selector: '[data-tour="material-open"]', title: '打开素材弹窗', body: '点「选择素材」挑开场/目录/内容/结尾页；右键放大，动效卡片可播视频。', workbenchStep: 3 },
-          { selector: '[data-tour="material-card-head"]', title: '素材与要求', body: '这里填要求：图片张数/路径、文案资料、补充要求；不是选素材。', workbenchStep: 4 },
+      { selector: '[data-tour="material-card-head"]', title: '素材与要求', body: '这里填要求：图片张数/路径、补充要求；不是选素材。文案资料在「确认发起」里。', workbenchStep: 4 },
           { selector: '[data-tour="launch"]', title: '发起会话', body: '确认页序与要求后点「开始制作」。', workbenchStep: 5 },
           { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '预览每页数量、页面宽度、字号在「工作台设置」里；帮助页还有固定顺序、自检与文档。' },
         ],
@@ -368,7 +368,7 @@ async function readJsonResponse(response, label) {
           { selector: '[data-tour="free-path"]', title: '选路径：修改 / 创制', body: '创制：预览区从空开始，用素材从零搭。', workbenchStep: 2 },
           { selector: '[data-tour="page-order-hint"]', title: '预排页序', body: '预览区从空开始；加进来的素材页从左到右就是成品顺序，拖动可换位、× 删除。', workbenchStep: 3 },
           { selector: '[data-tour="material-open"]', title: '打开素材弹窗', body: '点「选择素材」挑开场/目录/内容/结尾页；右键放大，动效卡片可播视频。', workbenchStep: 3 },
-          { selector: '[data-tour="material-card-head"]', title: '素材与要求', body: '这里填要求：图片张数/路径、文案资料、补充要求。', workbenchStep: 4 },
+      { selector: '[data-tour="material-card-head"]', title: '素材与要求', body: '这里填要求：图片张数/路径、补充要求。文案资料在「确认发起」里。', workbenchStep: 4 },
           { selector: '[data-tour="launch"]', title: '发起会话', body: '确认页序与要求后点「开始制作」。', workbenchStep: 5 },
           { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '预览每页数量、页面宽度、字号在「工作台设置」里；帮助页还有固定顺序、自检与文档。' },
         ],
@@ -3487,9 +3487,6 @@ async function readJsonResponse(response, label) {
     const [composeEffect, setComposeEffect] = React.useState('')
     const [composeUrl, setComposeUrl] = React.useState('')
     const [composeError, setComposeError] = React.useState('')
-    const [fillBusy, setFillBusy] = React.useState(false)
-    const [fillOpen, setFillOpen] = React.useState(false)
-    const [fillNote, setFillNote] = React.useState('')
     const [specOpen, setSpecOpen] = React.useState(false)
     const [refillOpen, setRefillOpen] = React.useState(false)
     const [origPath, setOrigPath] = React.useState(() => String(freeRestore.origPath || ''))
@@ -4269,8 +4266,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         if (imageAdjust && imageAdjust.mode === 'drop') {
           lines.push('图片取舍：末张不加入，实际使用 ' + effectiveImages.length + ' 张（用户已确认）。')
         }
-        const text = String(textFile || '').trim()
-        if (text) lines.push('文本文件：' + text + '（docx/txt/md 先按页拆分并把每页字数和开头给我确认；pdf 先读要点再确认，不要整份塞进一页）')
       }
 
       const refreshCompose = async (runArg) => {
@@ -4339,95 +4334,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setComposeBusy(false)
         }
       }
-      // 自动填文本（第 3 步）：参数复用 fillPage / fillTitle / fillTexts，写入走编辑器 /api/fill
-      const composeBaseUrl = async () => {
-        if (composeUrl) return String(composeUrl).replace(/\/?$/, '/')
-        let run = composeRun
-        if (!run) {
-          const now = new Date()
-          const pad = (n) => String(n).padStart(2, '0')
-          run = 'c' + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '-'
-            + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds())
-            + '-' + Math.random().toString(16).slice(2, 6)
-          setComposeRun(run)
-          try { window.localStorage.setItem('ppt-workbench-compose-run', run) } catch (_error) { /* ignore */ }
-        }
-        const source = String(origPath || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean)[0] || ''
-        if (freePath === '修改' && !source) {
-          setFillNote('修改模式要先填原稿（上面那个输入框）；想从零开始就回第 2 步选「创制」。')
-          return ''
-        }
-        const query = '/ppt-workbench/compose-open?run=' + encodeURIComponent(run)
-          + '&mode=' + encodeURIComponent(freePath)
-          + (source ? '&source=' + encodeURIComponent(source) : '')
-          + (composeEffect.trim() ? '&effect=' + encodeURIComponent(composeEffect.trim()) : '')
-        try {
-          const response = await fetch(query)
-          const data = await response.json()
-          if (data && data.ok && data.url) {
-            setComposeUrl(data.url)
-            return String(data.url).replace(/\/?$/, '/')
-          }
-          setFillNote('起不来编辑器：' + ((data && data.error) || '未知错误'))
-        } catch (error) {
-          setFillNote('起不来编辑器：' + (error && error.message ? error.message : String(error)))
-        }
-        return ''
-      }
-
-      const applyFill = async (base, page, title, texts) => {
-        setFillBusy(true)
-        setFillNote('正在写第 ' + page + ' 页…')
-        try {
-          const out = await (await fetch(base + 'api/fill', {
-            method: 'POST', headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ page, title, texts }),
-          })).json()
-          if (!out || !out.ok) {
-            setFillNote('写入失败：' + ((out && out.error) || '未知错误'))
-            return
-          }
-          setFillNote('已写进第 ' + page + ' 页（' + (out.filled || []).join(' / ') + '）；只重渲了这一页')
-          await refreshCompose()
-        } catch (error) {
-          setFillNote('写入失败：' + (error && error.message ? error.message : String(error)))
-        } finally {
-          setFillBusy(false)
-        }
-      }
-
-      const requestFill = async () => {
-        if (fillBusy) return
-        const page = Math.max(1, Number(String(fkFields.fillPage || '1').replace(/[^0-9]/g, '')) || 1)
-        const title = String(fkFields.fillTitle || '').trim()
-        const texts = String(fkFields.fillTexts || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
-        if (!title && texts.length === 0) { setFillNote('先填标题或正文'); return }
-        setFillBusy(true)
-        setFillNote('检查第 ' + page + ' 页…')
-        try {
-          const base = await composeBaseUrl()
-          if (!base) return
-          const dry = await (await fetch(base + 'api/fill', {
-            method: 'POST', headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ page, title, texts, dry: true }),
-          })).json()
-          if (!dry || !dry.ok) { setFillNote('检查失败：' + ((dry && dry.error) || '未知错误')); return }
-          const targets = [dry.titleShape].concat(dry.bodies || []).filter(Boolean)
-          if (targets.length === 0) { setFillNote('第 ' + page + ' 页没有能写的文本框'); return }
-          const action = () => applyFill(base, page, title, texts)
-          const where = '第 ' + page + ' 页：' + (dry.titleShape ? '标题 → ' + dry.titleShape + '；' : '')
-            + '正文 → ' + (dry.bodies || []).join('、')
-          // 和旧流程同一道门禁：本页已有文字 / 猜不准位置，都必须先弹确认
-          if (dry.hasText) { setFillNote(''); setTextGate({ kind: 'overwrite', detail: where, action }); return }
-          if (!dry.titleShape) { setFillNote(''); setTextGate({ kind: 'guess', detail: where, action }); return }
-          await action()
-        } catch (error) {
-          setFillNote('检查失败：' + (error && error.message ? error.message : String(error)))
-        } finally {
-          setFillBusy(false)
-        }
-      }
-
       React.useEffect(() => {
         if (view === 'new' && mode === 'free' && !freeLegacy) refreshCompose()
       }, [view, mode, freeLegacy])
@@ -4455,8 +4361,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         } else if (mode === 'free' && compose && compose.deck) {
           lines.push('模式：自由创作模式')
           lines.push('路径：' + (compose.mode || freePath))
-          lines.push('组合稿：' + compose.deck + '（用户已在页级编辑器排好：页序、文案、图片、配色都已定）')
-          lines.push('硬性约束：不要重排页序、不要改文案、不要换图；只按效果重建动效，并做接缝 / 排版检查；成品先给预览，等我确认再落盘。')
+          lines.push('组合稿：' + compose.deck + '（用户已在页级编辑器排好：页序、图片、配色；文本由你在会话中处理）')
+          lines.push('硬性约束：不要重排页序、不要换图；文案由你处理；只按效果重建动效，并做接缝 / 排版检查；成品先给预览，等我确认再落盘。')
           if (composeEffect.trim()) lines.push('效果编号：' + composeEffect.trim())
           else if (compose.effect) lines.push('效果编号：' + compose.effect)
           if (compose.palette) lines.push('配色：' + compose.palette + '（已应用，不要再改）')
@@ -4523,6 +4429,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           pushFreeColorLines(lines)
           pushDynamicLines(lines)
           pushFixedImageLines(lines)
+        }
+        {
+          const textPath = String(textFile || '').trim()
+          if (textPath) lines.push('文案 / 资料（用户提供，整份文档）：' + textPath)
+          lines.push('文本 / 文案：由你在会话中按用户资料或开工前问答填写、改写；工作台页级编辑器不再提供改字、填文本，所有模式一致。')
         }
         if (mode === 'free') {
           lines.push('补充要求：' + (extra.trim() || '（无）'))
@@ -7899,13 +7810,13 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             onCancel: () => setImageGate(null),
           }) : null,
           textGate ? h(ConfirmDialog, {
-            title: textGate.kind === 'overwrite' ? '会覆盖原有文字' : '自动填写有误差',
+            title: textGate.kind === 'overwrite' ? '会覆盖原有文字' : '文本处理有误差',
             text: textGate.kind === 'overwrite'
-              ? '自动填写可能会覆盖原有文字，确定继续吗？'
-              : '自动填写存在一定误差，确定继续吗？',
+              ? '后台会话可能会改写原稿里已有的文字，确定继续吗？'
+              : '这份资料没有原稿文字可对照，后台处理的位置可能有偏差，确定继续吗？',
             detail: textGate.detail || (textGate.kind === 'overwrite'
-              ? '原稿里已经有文字，提交的文本会覆盖它们。'
-              : '这份文本没有原稿文字可对照，填进去的位置可能有偏差。'),
+              ? '原稿里已经有文字，后台处理文案时可能改写它们。'
+              : '这份资料没有原稿文字可对照，处理位置可能有偏差。'),
             okLabel: '确定',
             cancelLabel: '取消',
             onOk: () => {
@@ -7919,8 +7830,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         ) : null,
         mode === 'free' && freeLegacy ? h('div', { id: 'stage-free-material', style: S.card },
           h('div', { style: S.cardHead, 'data-tour': 'material-card-head' },
-            h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-assets' }, '4. 图片与文案'),
-            h('span', { style: S.cardNote }, '整册换图、文案与补充要求'),
+            h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-assets' }, '4. 图片与要求'),
+            h('span', { style: S.cardNote }, '整册换图与补充要求'),
           ),
           h('div', { style: S.fieldLabel }, '配色（预设 / 自定义 / 无）'),
           h('div', { style: S.actionsRow },
@@ -8000,13 +7911,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               .map((row) => row.name.replace(/^[^-]+-/, '') + ' P' + (row.pageNo || 1) + '×' + pageImages(row))
               .join(' + ')
             + ' = ' + imageNeedCount + ' 张') : null,
-          h('div', { style: S.fieldLabel }, '文案 / 资料（可选，整份文档）'),
-          h(PathInput, {
-            value: textFile,
-            onChange: setTextFile,
-            accept: '.docx,.doc,.txt,.md,.pdf',
-            placeholder: 'docx / txt / md（按页拆分）或 pdf（先读要点）绝对路径；留空则不弹校验',
-          }),
           h('div', { style: S.fieldLabel }, '补充要求（可选）'),
           h('textarea', {
             value: extra, style: S.textarea,
@@ -8017,7 +7921,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         mode === 'free' && !freeLegacy ? h('div', { style: S.card },
           h('div', { style: S.cardHead },
             h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-editor' }, '3. 打开编辑器'),
-            h('span', { style: S.cardNote }, '排页序、改文案、换图、换色都在编辑器里做'),
+            h('span', { style: S.cardNote }, '排页序、换图、换色在编辑器里做；文案由后台会话处理'),
           ),
           freePath === '修改' ? h('div', null,
             h('div', { style: { ...S.fieldLabel, fontSize: 14 } }, '要修改的原稿'),
@@ -8036,7 +7940,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               placeholder: '如 17 / 开场-love字动；留空就等会话里再定',
               style: { ...S.input, height: 40 },
             }),
-            h('p', { style: S.hint }, '填了就会写进提示词：会话只按这个效果重建动效，不改页序和文案。'),
+            h('p', { style: S.hint }, '填了就会写进提示词：会话按这个效果重建动效，不改页序和图片；文本由后台按资料处理。'),
           ),
           h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' } },
             h('button', {
@@ -8084,52 +7988,17 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           compose && compose.inventoryError
             ? h('p', { style: { ...S.hint, color: '#c0392b' } }, '清点失败：' + compose.inventoryError)
             : null,
-          h('div', { style: { marginTop: 12, paddingTop: 10, borderTop: '1px dashed var(--dsw-alias-border-l2)' } },
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-              h('span', { style: { ...S.fieldLabel, fontSize: 14, margin: 0 } }, '自动填文本（单页快填）'),
-              h('button', {
-                type: 'button',
-                style: { ...S.button, height: 30, fontSize: 12, padding: '0 12px' },
-                onClick: () => setFillOpen((previous) => !previous),
-              }, fillOpen ? '收起' : '展开'),
-            ),
-            h('p', { style: S.hint }, '逐框预览、整份文档按页拆在编辑器右侧「填文本」页签；这里只做单页快填（共用 fillPage/fillTitle/fillTexts）。'),
-            fillOpen ? h('div', null,
-              h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 } },
-                h('span', { style: S.hint }, '第'),
-                h('input', {
-                  value: fkFields.fillPage,
-                  style: { ...S.input, width: 72, height: 36, textAlign: 'center' },
-                  placeholder: '1',
-                  onChange: (event) => fkSet('fillPage', event.target.value),
-                }),
-                h('span', { style: S.hint }, '页'),
-                h('input', {
-                  value: fkFields.fillTitle,
-                  style: { ...S.input, flex: 1, minWidth: 160, height: 36 },
-                  placeholder: '标题（留空就只填正文）',
-                  onChange: (event) => fkSet('fillTitle', event.target.value),
-                }),
-              ),
-              h('textarea', {
-                value: fkFields.fillTexts,
-                style: { ...S.textarea, minHeight: 62, marginTop: 6 },
-                placeholder: '正文，一行一段；正文比文本框多时，剩下的并进最后一个框',
-                onChange: (event) => fkSet('fillTexts', event.target.value),
-              }),
-              h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' } },
-                h('button', {
-                  type: 'button', style: { ...S.button, height: 36 },
-                  disabled: fillBusy || composeBusy,
-                  onClick: requestFill,
-                }, fillBusy ? '写入中…' : '写进组合稿'),
-                fillNote ? h('span', { style: S.hint }, fillNote) : null,
-              ),
-            ) : null,
-          ),
         ) : null,
         h('div', { id: 'stage-run', style: S.card },
           h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-new-mark w-k-confirm' }, '确认发起') ),
+          h('div', { style: S.fieldLabel }, '文案 / 资料（可选，整份文档）'),
+          h(PathInput, {
+            value: textFile,
+            onChange: setTextFile,
+            accept: '.docx,.doc,.txt,.md,.pdf',
+            placeholder: 'docx / txt / md / pdf 绝对路径；由后台会话填写文本',
+          }),
+          h('p', { style: S.hint }, '文本由后台会话读取并填写/改写；页级编辑器不再改字、填文本。'),
           mode === 'free' && compose && (!compose.submittedAt || !compose.pageCount)
             ? h('p', { style: { ...S.hint, color: '#b26a00' } },
               !compose.pageCount

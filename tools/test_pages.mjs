@@ -244,12 +244,12 @@ check(serverSrc.includes('def image_refs') && serverSrc.includes('def apply_imag
 check(serverSrc.includes('offscreen') && editorHtmlSrc.includes('在画布外'), '标注画布外的轮播图')
 check(serverSrc.includes('def apply_images') && serverSrc.includes('assign'), '支持按页指定图片顺序')
 check(editorHtmlSrc.includes('insTabs') && editorHtmlSrc.includes('renderImagePanel')
-  && !editorHtmlSrc.includes('data-mode="object"'), '右侧为图片/文本两页签')
-check(editorHtmlSrc.includes('data-mode="image"') && editorHtmlSrc.includes('data-mode="fill"')
-  && editorHtmlSrc.includes('当前图片') && editorHtmlSrc.includes('当前文本框')
-  && editorHtmlSrc.includes('imgObjectSection') && editorHtmlSrc.includes('fillObjectSection')
-  && editorHtmlSrc.includes("setInsMode(shape.kind === 'text' ? 'fill' : 'image')"),
-  '对象编辑并入图片/文本页签，点画布对象自动切页')
+  && !editorHtmlSrc.includes('data-mode="object"') && !editorHtmlSrc.includes('data-mode="fill"')
+  && !editorHtmlSrc.includes('tabFill'), '页级编辑器只保留图片页签')
+check(editorHtmlSrc.includes("if (shape.kind !== 'image') return;")
+  && editorHtmlSrc.includes('imgObjectSection') && !editorHtmlSrc.includes('当前文本框')
+  && !editorHtmlSrc.includes('renderFillPanel') && !editorHtmlSrc.includes('pendingText.size'),
+  '页级编辑器去掉文本功能：只留图片热区和图片内容编辑')
 check(serverSrc.includes("'/api/page-images'") && editorHtmlSrc.includes('renderPageImgs'), '面板里能看到本页的图（含画布外）')
 check(!editorHtmlSrc.includes('id="imgDrawer"'), '换图抽屉已移除')
 check(editorHtmlSrc.includes('按页分配') && editorHtmlSrc.includes('renderAssignBox'), '面板里有按页分配')
@@ -297,43 +297,36 @@ const dragoverBody = editorHtmlSrc.slice(dragoverAt, dragleaveAt > dragoverAt ? 
 check(dragoverAt > 0 && !dragoverBody.includes('pageOp(') && !dragoverBody.includes('fetch('),
   'dragover 只改高亮、不发请求')
 check(editorHtmlSrc.includes('if (dragging) return;'), '拖拽过程中暂停缩略图轮询（零请求）')
-check(editorHtmlSrc.includes('async function waitDirty'), '改字/换图后只等脏页重渲（waitDirty）')
+check(editorHtmlSrc.includes('async function waitDirty'), '换图后只等脏页重渲（waitDirty）')
 check(serverSrc.includes('class ComRender') && serverSrc.includes('def refresh_pages'),
   '服务端有常驻 COM 渲染器 + refresh_pages')
 check(serverSrc.includes("result['pendingRender'] = self.mark_dirty_pages(dirty") && serverSrc.includes("result['rendered'] = []"),
   '/api/apply 只标脏，不自动重渲（等点「渲染」）')
 check(serverSrc.includes("'dirty': sorted(self.stale_pages)"), '/api/render-status 报脏页')
 check(serverSrc.includes("'/api/fill'") && serverSrc.includes('def fill_plan') && serverSrc.includes('def fill_slide'),
-  '有 /api/fill（自动填文本）接口')
-check(serverSrc.includes('access-control-allow-origin'), '放行本机工作台跨端口调 /api/fill')
-const editorCardAt = source.indexOf("'3. 打开编辑器'")
-const editorCard = source.slice(editorCardAt, editorCardAt + 9000)
-check(editorCardAt > 0 && editorCard.includes('自动填文本'), '自由创作第 3 步有「自动填文本」')
-check(editorCard.includes('fkFields.fillPage') && editorCard.includes('fkFields.fillTitle')
-  && editorCard.includes('fkFields.fillTexts'), '复用 fillPage / fillTitle / fillTexts')
-check(source.includes("setTextGate({ kind: 'overwrite', detail: where, action })"), '填文本走覆盖确认门禁')
-check(source.includes("if (typeof action === 'function') action()"), '门禁确认后执行填文本（不是直接发起会话）')
-check(source.includes("'/api/fill'") || source.includes("base + 'api/fill'"), '客户端调编辑器 /api/fill')
+  '旧 /api/fill 接口保留兼容（页级编辑器 UI 不再调用）')
+check(serverSrc.includes('access-control-allow-origin'), '旧跨端口接口仍放行 CORS（兼容）')
+check(!source.includes('自动填文本（单页快填）') && !source.includes('setFillOpen')
+  && !source.includes('requestFill') && !source.includes('composeBaseUrl'),
+  '工作台不再直接往页级编辑器写文本')
+check(source.includes("'文案 / 资料（可选，整份文档）'")
+  && source.includes('文本由后台会话读取并填写/改写；页级编辑器不再改字、填文本。'),
+  '三模式共用文案/资料入口，文本交给后台会话')
+check(source.includes('不要重排页序、不要换图；文案由你处理')
+  && source.includes('文本 / 文案：由你在会话中按用户资料或开工前问答填写、改写；工作台页级编辑器不再提供改字、填文本，所有模式一致。')
+  && source.includes('排页序、换图、换色在编辑器里做；文案由后台会话处理'),
+  '自由创作与提示词把文本交给后台，三模式一致')
+const stageRunAt = source.indexOf("id: 'stage-run'")
+const stageRunSrc = stageRunAt > 0 ? source.slice(stageRunAt, stageRunAt + 2600) : ''
+check(stageRunSrc.includes("'文案 / 资料（可选，整份文档）'")
+  && stageRunSrc.includes('文本由后台会话读取并填写/改写；页级编辑器不再改字、填文本。'),
+  '确认发起卡三模式共用文案/资料入口')
 
-// 填文本代码保留；页级编辑器里暂时后置，只留手动改字
-check(editorHtmlSrc.includes('data-mode="fill"') && editorHtmlSrc.includes('renderFillPanel'),
-  '编辑器有「文本」页签')
-check(editorHtmlSrc.includes('const BATCH_FILL_ENABLED = false')
-  && editorHtmlSrc.includes('批量填文本已后置')
-  && editorHtmlSrc.includes('未填（点文字框改内容）'), '页级编辑器批量填文本后置，只保留手动改字')
-check(editorHtmlSrc.includes('整份文档') && editorHtmlSrc.includes('按页拆分预览'), '填文本整份文档代码保留（UI 后置）')
-check(editorHtmlSrc.includes('预览分配') && editorHtmlSrc.includes('renderFillPreviewBox'), '单页预览代码保留（UI 后置）')
-check(editorHtmlSrc.includes("fetch('/api/fill'"), '编辑器调 /api/fill')
-const runFillSrc = (editorHtmlSrc.match(/async function runFill\(\) \{[\s\S]*?\n  \}/) || [''])[0]
-check(runFillSrc.includes('finally') && runFillSrc.includes('busyHide()'),
-  '整份文档填文本成功/失败都会关闭等待遮罩')
-check(editorHtmlSrc.includes('本来就有文字，写入会覆盖'), '写入前有覆盖门禁')
+// 页级编辑器的文本 UI 已删除；服务端旧接口暂时保留兼容
 check(serverSrc.includes('def split_for_pages') && serverSrc.includes('from split_text import'),
-  '服务端复用 split_text.py 按页拆')
-check(editorHtmlSrc.includes('插入文档') && editorHtmlSrc.includes('fillDocFile')
-  && editorHtmlSrc.includes('/api/fill-document') && editorHtmlSrc.includes('docName')
-  && serverSrc.includes("'/api/fill-document'") && serverSrc.includes('def save_fill_document'),
-  '整份文档可用“插入文档”选文件，上传为临时副本')
+  '服务端 split_text 按页拆接口保留（页级编辑器 UI 不再调用）')
+check(serverSrc.includes("'/api/fill-document'") && serverSrc.includes('def save_fill_document'),
+  '旧 /api/fill-document 服务端接口保留（页级编辑器 UI 不再调用）')
 check(serverSrc.includes("payload.get('split')") && serverSrc.includes("payload.get('items')"),
   '/api/fill 支持 split / items / 单页三种入参')
 check(serverSrc.includes("summary['titleShape']"), '批量接口仍给单页兼容字段（工作台那块不坏）')
@@ -373,7 +366,7 @@ check(serverSrc.includes('Handler.total_pages = int(result.get(') && serverSrc.i
 // 界面减肥：删掉冗余的「清空预览」、待保存处数写进保存按钮、检查文案说人话
 check(!editorHtmlSrc.includes('id="fillReset"') && !editorHtmlSrc.includes('清空预览'),
   '删掉「清空预览」（切页 / 切页签 / 写入后本来就会清）')
-check(editorHtmlSrc.includes("'保存改字/换图 · ' + pending + ' 处'"),
+check(editorHtmlSrc.includes("'保存换图 · ' + pending + ' 处'"),
   '待保存处数直接写在保存按钮上')
 check(editorHtmlSrc.includes("save.classList.toggle('pending'") && editorHtmlSrc.includes('#save.pending'),
   '有未保存改动时保存按钮描琥珀边')
@@ -390,8 +383,6 @@ check(editorHtmlSrc.includes('id="pendingBar"') && editorHtmlSrc.includes('还�
 check(editorHtmlSrc.includes('Shift+F5') && editorHtmlSrc.includes('会抢焦点'), '放映本页改图标 + Shift+F5')
 check(source.includes('setComposeError') && source.includes("composeError ? h('button'"),
   '「打不开？切回旧版队列」只在编辑器起不来时出现')
-check(source.includes('自动填文本（单页快填）') && source.includes('setFillOpen'),
-  '第 3 步自动填文本默认收起，可展开')
 
 check(serverSrc.includes('def mark_dirty_pages') && serverSrc.includes('self.mark_all_dirty()'),
   '编辑/页操作只标脏、只作废旧图，不再起整册预渲染')
@@ -559,7 +550,7 @@ check(editorHtmlSrc.includes("id=\"pickDelete\"") && editorHtmlSrc.includes("删
 check(serverSrc.includes("'/api/page/delete-many': '批量删页'"), '撤销列表里显示「批量删页」')
 
 // 保存按钮的语义要一眼看懂
-check(editorHtmlSrc.includes("'保存改字/换图 · ' + pending + ' 处'"), '保存按钮只承诺"改字/换图"，并带处数')
+check(editorHtmlSrc.includes("'保存换图 · ' + pending + ' 处'"), '保存按钮只承诺"换图"，并带处数')
 check(editorHtmlSrc.includes("'没有未保存的改动'") && editorHtmlSrc.includes('save.disabled ='),
   '没有暂存改动时按钮置灰、文案直说')
 
@@ -580,8 +571,8 @@ check(clientSrc.includes('模式：自由创作模式 · 修改') && clientSrc.i
   '自由创作·修改：在用户原稿上加页/减页/换页')
 check(clientSrc.includes('模式：自由创作模式 · 创制') && clientSrc.includes('从零搭：草稿只作参考素材'),
   '自由创作·创制：从零搭、草稿只作参考')
-check(clientSrc.includes('不要重排页序、不要改文案、不要换图'),
-  '组合稿提示词有硬性约束（只重建动效，不动内容）')
+check(clientSrc.includes('不要重排页序、不要换图；文案由你处理'),
+  '组合稿提示词有硬性约束（文案交给后台，不改页序/图片）')
 check(clientSrc.includes('是否以完全权限') || clientSrc.includes('完全权限'),
   '发起会话前会问是否给完全权限')
 
@@ -632,10 +623,8 @@ check(serverSrc.includes('def _text_hash') && serverSrc.includes("re.sub(r'[\\s\
 // 自动填文本默认跳过手改框
 check(serverSrc.includes('overwriteManual') && serverSrc.includes('skippedManual') && serverSrc.includes("manual_texts"),
   '填文本默认跳过手改框，返回 skippedManual')
-check(editorHtmlSrc.includes('id="fillOverwrite"') && editorHtmlSrc.includes('overwriteManual: fill.overwriteManual === true'),
-  '编辑器填文本面板有「覆盖手改框」勾选并传参')
-check(editorHtmlSrc.includes('跳过') && editorHtmlSrc.includes('手改框'),
-  '界面把「跳过 N 个手改框」说出来')
+check(!editorHtmlSrc.includes('fillOverwrite') && !editorHtmlSrc.includes('overwriteManual: fill.overwriteManual === true'),
+  '页级编辑器不再提供整份填文本面板')
 check(serverSrc.includes("manual_texts = ((self.compose or {}).get('manual') or {}).get(str(page)"),
   '按框匹配手改记录（页 → 框名）')
 
@@ -694,7 +683,7 @@ check(serverSrc.includes("'bgInherited'") && serverSrc.includes("'inheritedBgPag
 check(editorHtmlSrc.includes('detachAllBackgrounds') && editorHtmlSrc.includes('replaceMasterBackground')
   && editorHtmlSrc.includes('id="bgDetachAll"') && editorHtmlSrc.includes('id="bgMasterReplace"'),
   '图面板有 批量脱钩 / 替换母版背景 两个按钮')
-check(editorHtmlSrc.includes('换背景要到「换图」页签') && editorHtmlSrc.includes('没换到'),
+check(editorHtmlSrc.includes('换背景要到「图片」页签') && editorHtmlSrc.includes('没换到'),
   '体质条提示母版背景，换图结果说明哪些页没换到')
 check(materialGroupsSrc.includes('mergedPairs') && materialGroupsSrc.includes('suspiciousPairs')
   && materialGroupsSrc.includes('sourceEffect'),
