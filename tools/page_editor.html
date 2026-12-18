@@ -164,9 +164,8 @@
   </section>
   <aside class="pane" id="inspector">
     <div id="insTabs">
-      <button class="insTab on" id="tabObject" data-mode="object">对象</button>
-      <button class="insTab" id="tabImage" data-mode="image">换图</button>
-      <button class="insTab" id="tabFill" data-mode="fill">填文本</button>
+      <button class="insTab on" id="tabImage" data-mode="image">图片</button>
+      <button class="insTab" id="tabFill" data-mode="fill">文本</button>
     </div>
     <div id="insBody"></div>
   </aside>
@@ -178,7 +177,7 @@
 </footer>
 <script>
   const state = {
-    insMode: 'object', data: null, page: 1, selected: null, pendingText: new Map(), pendingImage: new Map(),
+    insMode: 'image', data: null, page: 1, selected: null, pendingText: new Map(), pendingImage: new Map(),
     picked: new Set(),          // 换色范围（Ctrl 点缩略图加进来的页号）
     stamp: Date.now() };
   const $ = (id) => document.getElementById(id);
@@ -785,28 +784,40 @@
     if (el) {
       el.classList.add('on');
     }
-    renderObject(shape);
+    setInsMode(shape.kind === 'text' ? 'fill' : 'image');
   }
 
-  function renderObject(shape) {
-    const box = $('insBody');
+  function renderSelectedObjectEditor(host, kind) {
+    if (!host) return;
+    host.innerHTML = '';
+    const shape = state.selected && state.selected.kind === kind ? state.selected : null;
     if (!shape) {
-      box.innerHTML = '<div class="empty" style="padding:14px">点画面上的文字或图片开始编辑内容（位置 / 大小只读）。</div>';
+      const hint = document.createElement('div');
+      hint.className = 'meta';
+      hint.textContent = kind === 'text'
+        ? '点画布上的文字框，可只改这一个框（暂存，点顶部保存写盘）。'
+        : '点画布上的一张图，可只换这一张（暂存，点顶部保存写盘）。';
+      host.appendChild(hint);
       return;
     }
     const k = key(state.page, shape.shape);
-    box.innerHTML = '';
     const h = document.createElement('h3');
-    h.textContent = (shape.kind === 'text' ? '文字框' : '图片') + ' · ' + shape.shape;
-    box.appendChild(h);
+    h.textContent = (kind === 'text' ? '当前文本框' : '当前图片') + ' · ' + shape.shape;
+    host.appendChild(h);
     const readOnlyNote = document.createElement('div');
     readOnlyNote.className = 'meta';
     readOnlyNote.style.margin = '0 0 8px';
     readOnlyNote.textContent = '只改内容；位置、大小等版式请在生成流程或 PowerPoint 里调整。';
-    box.appendChild(readOnlyNote);
-    if (shape.kind === 'text') {
-      const field = document.createElement('div'); field.className = 'field';
-      const label = document.createElement('label'); label.textContent = '文字内容（支持多段）';
+    host.appendChild(readOnlyNote);
+    const stagingNote = document.createElement('div');
+    stagingNote.className = 'meta';
+    stagingNote.textContent = '当前对象改动先暂存，请先点顶部「保存改字/换图」；下方批量操作会直接写盘。';
+    host.appendChild(stagingNote);
+    const field = document.createElement('div');
+    field.className = 'field';
+    if (kind === 'text') {
+      const label = document.createElement('label');
+      label.textContent = '文字内容（支持多段；改动先暂存）';
       const area = document.createElement('textarea');
       area.value = state.pendingText.has(k) ? state.pendingText.get(k) : shape.text;
       area.oninput = () => { state.pendingText.set(k, area.value); updateMeta(); updateCounts(); };
@@ -816,31 +827,44 @@
         meta.textContent = `${count} 字 · ${shape.fontPt || '?'}pt · 位置 ${shape.boxPt[0]},${shape.boxPt[1]} · 框 ${shape.boxPt[2]}×${shape.boxPt[3]}pt`;
       };
       updateMeta();
-      field.append(label, area, meta); box.appendChild(field);
+      field.append(label, area, meta);
+      host.appendChild(field);
     } else {
-      const field = document.createElement('div'); field.className = 'field';
-      const label = document.createElement('label'); label.textContent = '更换图片（选择或拖入）';
+      const label = document.createElement('label');
+      label.textContent = '更换图片（选择或拖入；改动先暂存）';
       const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*';
       const prev = document.createElement('img'); prev.id = 'imgPrev';
       input.onchange = () => {
         const f = input.files[0]; if (!f) return;
         const reader = new FileReader();
-        reader.onload = () => { state.pendingImage.set(k, { data: reader.result, name: f.name }); prev.src = reader.result; prev.style.display = 'block'; updateCounts(); };
+        reader.onload = () => {
+          state.pendingImage.set(k, { data: reader.result, name: f.name });
+          prev.src = reader.result; prev.style.display = 'block'; updateCounts();
+        };
         reader.readAsDataURL(f);
       };
       field.ondragover = (event) => { event.preventDefault(); };
-      field.ondrop = (event) => { event.preventDefault(); const f = event.dataTransfer.files[0]; if (!f) return; input.files = event.dataTransfer.files; input.dispatchEvent(new Event('change')); };
-      field.append(label, input, prev); box.appendChild(field);
+      field.ondrop = (event) => {
+        event.preventDefault();
+        const f = event.dataTransfer.files[0];
+        if (!f) return;
+        input.files = event.dataTransfer.files;
+        input.dispatchEvent(new Event('change'));
+      };
+      field.append(label, input, prev);
+      host.appendChild(field);
       const meta = document.createElement('div'); meta.className = 'meta';
       meta.textContent = `位置 ${shape.boxPt[0]},${shape.boxPt[1]} · 框 ${shape.boxPt[2]}×${shape.boxPt[3]}pt · 只换图片，形状 id 与动画不变`;
-      box.appendChild(meta);
+      host.appendChild(meta);
     }
     const reset = document.createElement('button');
     reset.textContent = '恢复此框';
     reset.onclick = () => {
-      state.pendingText.delete(k); state.pendingImage.delete(k); renderObject(shape);
+      state.pendingText.delete(k); state.pendingImage.delete(k);
+      updateCounts();
+      renderPanel();
     };
-    box.appendChild(reset);
+    host.appendChild(reset);
   }
 
   function updateCounts() {
@@ -1008,9 +1032,8 @@
   }
 
   function renderPanel() {
-    if (state.insMode === 'image') { renderImagePanel(); return; }
     if (state.insMode === 'fill') { renderFillPanel(); return; }
-    renderObject(state.selected);
+    renderImagePanel();
   }
 
   async function renderImagePanel() {
@@ -1049,6 +1072,7 @@
     const body = $('insBody');
     body.innerHTML = `
       <div style="padding:12px 14px">
+        <div id="imgObjectSection" style="padding-bottom:10px;border-bottom:1px solid #eef2f7;margin-bottom:12px"></div>
         <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
           <b style="font-size:19px;line-height:1.2">本页换图</b>
           <span style="font-size:13px;color:#667">第 ${page} 页</span>
@@ -1146,6 +1170,7 @@
     renderAssignBox();
     renderPageImgs(current);
     updateImagePagePlan(current);
+    renderSelectedObjectEditor($('imgObjectSection'), 'image');
     if ($('imgMsg')) $('imgMsg').textContent = imgNote;
   }
 
@@ -1291,6 +1316,8 @@
     const body = $('insBody');
     body.innerHTML = `
       <div style="padding:12px 14px">
+        <div id="fillObjectSection" style="padding-bottom:10px;border-bottom:1px solid #eef2f7;margin-bottom:12px"></div>
+        <div style="font-size:12px;font-weight:600;color:#445;margin-bottom:6px">批量填充（预览后直接写入）</div>
         <div style="display:flex;gap:6px;margin-bottom:12px">
           <button class="insBtn ${one ? 'primary' : ''}" id="fillModeOne">单页</button>
           <button class="insBtn ${one ? '' : 'primary'}" id="fillModeDoc">整份文档</button>
@@ -1408,6 +1435,7 @@
     };
     renderFillPreviewBox();
     renderFillGate();
+    renderSelectedObjectEditor($('fillObjectSection'), 'text');
   }
 
   function renderFillPreviewBox() {
