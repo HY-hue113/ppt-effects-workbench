@@ -559,6 +559,7 @@ async function readJsonResponse(response, label) {
           step: Number.isInteger(data.step) && data.step >= 1 ? data.step : 0,
           freePath: ['修改', '创制'].includes(data.freePath) ? data.freePath : '',
           freeLegacy: data.freeLegacy === true,
+          activeStage: typeof data.activeStage === 'string' ? data.activeStage : '',
         }
       } catch (_error) {
         return {}
@@ -3300,7 +3301,7 @@ async function readJsonResponse(response, label) {
       const [advancedTab, setAdvancedTab] = React.useState(() => {
         try { return localStorage.getItem('ppt-workbench-advanced-tab') || 'asset' } catch (_error) { return 'asset' }
       })
-      const [activeStage, setActiveStage] = React.useState('')
+      const [activeStage, setActiveStage] = React.useState(() => uiRestore.activeStage || '')
       const [probe, setProbe] = React.useState(null)
       const [probing, setProbing] = React.useState(false)
       const [run, setRun] = React.useState(null)
@@ -3500,12 +3501,12 @@ async function readJsonResponse(response, label) {
     React.useEffect(() => {
       try {
         window.localStorage.setItem(UI_STATE_KEY, JSON.stringify({
-          view, navActive, step, mode, freePath, freeLegacy,
+          view, navActive, step, mode, freePath, freeLegacy, activeStage,
         }))
       } catch (_error) {
         // localStorage 不可用时只保留本次面板内状态
       }
-    }, [view, navActive, step, mode, freePath, freeLegacy])
+    }, [view, navActive, step, mode, freePath, freeLegacy, activeStage])
     React.useEffect(() => {
       const openPendingQuestion = () => {
         pendingWorkbenchOpenNew = false

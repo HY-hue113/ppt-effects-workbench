@@ -760,8 +760,9 @@ check(source.includes('const refreshQuestions = () => {')
 check(source.includes("const UI_STATE_KEY = 'ppt-workbench-ui-v1'")
   && source.includes('const [uiRestore] = React.useState(loadUiState)')
   && source.includes('window.localStorage.setItem(UI_STATE_KEY, JSON.stringify({')
+  && source.includes('view, navActive, step, mode, freePath, freeLegacy, activeStage')
   && source.includes('setStep(stepPlanFor(mode, freeLegacy).length)'),
-  '切回工作台保留模式/步骤/视图，并跳到等待确认的末步')
+  '切回工作台保留模式/步骤/视图/当前阶段，并跳到等待确认的末步')
 check(source.includes('const confirmStepVisible = view === \'new\' && stepIndex >= stepPlan.length')
   && source.includes('questionVisibleInPage = (Boolean(displayQuestion) && confirmStepVisible)'),
   '确认弹窗只在确认步骤可见时才向全局浮层报告“页面可见”')
