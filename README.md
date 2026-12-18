@@ -17,7 +17,7 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 ## 能力
 
 - 动效 / 学术 / 自由创作三种模式；新手引导（`? 引导` 可选动效 / 学术 / 自由创作·修改 / 自由创作·创制）、空态「一键体验示例」
-- 开工前一次问完（设置项，默认开启）：先只读分析素材，把要确认的事集中问完，再连续生成；需要新写的正文由 AI 按论文自动撰写（已有文案保持原样），生成中不再逐项确认（最后保存确认仍保留）
+- 开工前一次问完（设置项，默认关闭、按需开启）：开启后先只读分析素材并集中问完，需要新写的正文由 AI 按论文自动写，生成中不再逐项确认（最后保存确认仍保留）；质量优先时建议保持关闭
 - 全局提问 / 授权浮层：切到对话、草稿、效果库或其他页面时问题不会消失；保存类确认会引导回工作台的保存门禁
 - 效果、配色、版式浏览（效果库整页，缩略图内嵌，大图/动效视频走预览包）
 - 自由创作改稿 / 创制；页级编辑台（组合模式）：排页序、改字、换图、换色、背景脱钩 / 母版背景替换、自动填文本、清点识别、手动「渲染」、提交前提醒
@@ -143,6 +143,9 @@ tools\workbench_healthcheck.cmd --offline
 # 或
 node tools/healthcheck.mjs --offline
 
+# 完整质量门（全部测试 + healthcheck，约 1-2 分钟）
+node tools\quality_gate.mjs
+
 # 单项测试
 node tools/test_pages.mjs
 node tools/test_ui_smoke.mjs
@@ -150,10 +153,13 @@ node tools/test_routes.mjs
 node tools/test_view_model.mjs
 node tools/test_free_state.mjs
 node tools/test_image_need.mjs
+node tools/test_effect_catalog.mjs
 node tools/test_release.mjs
 ```
 
 `healthcheck` 里 `--preinstall` 用于 `install.ps1` 装完但还没注册进 DSH 的阶段：profile 两项只警告；正常使用 / `verify.ps1` 时不要加它，未登记就是失败。
+
+发布前 / 合并主分支前的完整验收和人工清单见 [docs/QUALITY-GATE.md](docs/QUALITY-GATE.md)。
 
 ## 数据位置
 

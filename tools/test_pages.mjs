@@ -709,10 +709,11 @@ check(source.includes('setMode(choice.mode)') && source.includes('if (choice.fre
 check((source.match(/onClick: openTourMenu/g) || []).length === 2,
   '顶栏「? 引导」和帮助页「重看新手导引」都先出选择浮窗')
 // 开工前一次问完 + 全局提问浮层（2026-12-18）
-check(source.includes('preflightAsk: true') && source.includes('开工前一次问完（推荐）')
+check(source.includes('preflightAsk: false') && source.includes('开工前一次问完（自动模式）')
+  && source.includes('PREFLIGHT_DEFAULT_MIGRATION_KEY') && source.includes('merged.preflightAsk = false')
   && source.includes('【开工前集中确认') && source.includes('生成类工具可以直接传 confirm:true')
   && source.includes('不再逐项确认'),
-  '开工前一次问完：设置项 + 提示词 + 生成类工具一次授权')
+  '开工前一次问完：默认关闭 + 旧配置迁移 + 提示词授权')
 check(source.includes("ctx.slots.inject('shell.overlay'")
   && source.includes("id: 'ppt-effects-workbench-question-overlay'")
   && source.includes('function GlobalQuestionOverlay')

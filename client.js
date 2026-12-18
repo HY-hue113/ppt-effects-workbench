@@ -302,6 +302,7 @@ async function readJsonResponse(response, label) {
     const PROFILE_PATCH = '%USERPROFILE%\\.dsh\\profiles\\<profile>\\cordis.patch.yml'
     let LIB_PATH = 'D:\\DSH效果库\\ppt-effects'
     const SETTINGS_KEY = 'ppt-workbench-settings'
+    const PREFLIGHT_DEFAULT_MIGRATION_KEY = 'ppt-workbench-preflight-default-off-v1'
     const RUN_KEY = 'ppt-workbench-run'
     const ANSWER_MEMORY_KEY = 'ppt-workbench-answer-memory'
     const ANSWERED_QUESTION_KEY = 'ppt-workbench-answered-questions'
@@ -511,13 +512,27 @@ async function readJsonResponse(response, label) {
       pageWidth: '1200',
       previewPageSize: '12',
       fontSize: '14.5',
-      preflightAsk: true,
+      preflightAsk: false,
     }
     const loadSettings = () => {
       try {
         const raw = window.localStorage.getItem(SETTINGS_KEY)
         const merged = raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : { ...DEFAULT_SETTINGS }
         if (['15', '9'].includes(String(merged.previewPageSize))) merged.previewPageSize = '12'
+        // 旧的默认值是开启（AI 自动写正文、生成类工具跳过逐次确认）。
+        // 质量优先下默认改回关闭：对已经把这个旧默认存进本机的配置做一次迁移。
+        // 迁移后用户再手动开启会保持开启。
+        try {
+          if (window.localStorage.getItem(PREFLIGHT_DEFAULT_MIGRATION_KEY) !== '1') {
+            if (merged.preflightAsk === true) {
+              merged.preflightAsk = false
+              window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged))
+            }
+            window.localStorage.setItem(PREFLIGHT_DEFAULT_MIGRATION_KEY, '1')
+          }
+        } catch (_error) {
+          // localStorage 不可用就按当前默认（关闭）运行
+        }
         return merged
       } catch (_error) {
         return { ...DEFAULT_SETTINGS }
@@ -9165,9 +9180,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 style: { marginTop: 2 },
               }),
               h('span', { style: { minWidth: 0 } },
-                h('span', { style: { display: 'block', fontSize: 12.5, fontWeight: 600 } }, '开工前一次问完（推荐）'),
+                h('span', { style: { display: 'block', fontSize: 12.5, fontWeight: 600 } }, '开工前一次问完（自动模式）'),
                 h('span', { style: { display: 'block', fontSize: 11.5, lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)', marginTop: 2 } },
-                  '先只读分析素材，把所有要确认的问题集中问完；需要新写的每页正文由 AI 按论文与素材自动撰写，生成中不再逐项确认（最后保存确认仍保留）。'),
+                  '开启后：先只读分析素材并集中问完；需要新写的正文由 AI 自动写，生成类工具不再逐项确认（最后保存确认仍保留）。质量优先时建议保持关闭。'),
               ),
             ),
             h('div', { style: { margin: '14px 0 6px', padding: '7px 10px', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-3)' } },
