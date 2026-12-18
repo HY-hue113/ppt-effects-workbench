@@ -202,7 +202,7 @@
   清点覆盖：文本框（textbox/placeholder/autoshape，空框也数）· 四类图片位 bg/bgFill/fill/pic（含组合图片填充）
   · 母版/版式继承背景 · 表格/图表/SmartArt（标出，暂不支持编辑）· 平滑/动画页数 · 手改框。
   会话接手前先看这份清单；清单是快照、以 pptx 为准；改字只换 txBody 不重建形状；换图按载体。
-- **手动渲染（2026-12-15，改自用户要求）**：编辑器里所有写盘操作（改字/换图/填文本/拖框/换色/页操作/背景脱钩）
+- **手动渲染（2026-12-15，改自用户要求）**：编辑器里所有写盘操作（改字/换图/填文本/换色/页操作/背景脱钩）
   现在只**标脏**（删掉那几页 png + 记进 `stale_pages`），**不再自动重渲**（原来的 `/api/preview` 自愈、
   `invalidate_previews` 整册预渲染都去掉了）。等用户点顶栏 **「渲染（N 页）」** → `POST /api/render`
   统一出图；`/api/preview` 缺图只回占位图（`x-pending`）。`/api/data` 带 `autoRender:false` + `pendingRender`。

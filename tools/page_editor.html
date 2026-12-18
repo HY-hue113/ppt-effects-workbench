@@ -63,16 +63,6 @@
   .hot.on::after { content: attr(data-label); position: absolute; left: -2px; top: -21px;
     font-size: 11px; line-height: 17px; padding: 0 6px; background: #1d5fa7; color: #fff;
     border-radius: 3px; white-space: nowrap; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; }
-  .hot .hnd { position: absolute; width: 7px; height: 7px; background: #fff;
-    border: 1.5px solid #1d5fa7; border-radius: 1px; box-sizing: border-box; }
-  .hot .hnd.h1 { left: -4px; top: -4px; }
-  .hot .hnd.h2 { left: calc(50% - 3.5px); top: -4px; }
-  .hot .hnd.h3 { right: -4px; top: -4px; }
-  .hot .hnd.h4 { right: -4px; top: calc(50% - 3.5px); }
-  .hot .hnd.h5 { right: -4px; bottom: -4px; }
-  .hot .hnd.h6 { left: calc(50% - 3.5px); bottom: -4px; }
-  .hot .hnd.h7 { left: -4px; bottom: -4px; }
-  .hot .hnd.h8 { left: -4px; top: calc(50% - 3.5px); }
   #inspector { overflow: auto; padding: 12px; }
   #inspector h3 { margin: 0 0 8px; font-size: 13px; color: #153a69; }
   .field { margin: 10px 0; }
@@ -774,89 +764,14 @@
       el.title = (shape.kind === 'text' ? '文字' : '图片') + '：' + shape.shape;
       el.dataset.label = (shape.kind === 'text' ? '文字' : '图片') + ' · ' + shape.shape;
       el.onclick = (event) => { event.stopPropagation(); select(shape); };
-      el.style.touchAction = 'none';
-      attachDrag(el, shape);   // 拖动=移动，控制点=缩放（/api/box 已修，0.4s 返回）
       stage.appendChild(el);
     });
   }
 
-  function attachDrag(el, shape) {
-    let mode = null;
-    let startX = 0; let startY = 0; let box0 = null; let moved = false;
-    const apply = (box) => {
-      const { wPt, hPt } = state.data.size;
-      el.style.left = (box.x / wPt * 100) + '%';
-      el.style.top = (box.y / hPt * 100) + '%';
-      el.style.width = (box.w / wPt * 100) + '%';
-      el.style.height = (box.h / hPt * 100) + '%';
-      el.dataset.box = JSON.stringify(box);
-    };
-    el.addEventListener('pointerdown', (event) => {
-      mode = event.target.classList.contains('hnd') ? event.target.classList[1] : 'move';
-      moved = false;
-      startX = event.clientX; startY = event.clientY;
-      const [x, y, w, h] = shape.boxPt;
-      box0 = { x, y, w, h };
-      el.dataset.box = JSON.stringify(box0);
-      if (el.setPointerCapture) el.setPointerCapture(event.pointerId);
-      event.preventDefault();
-      event.stopPropagation();
-    });
-    el.addEventListener('pointermove', (event) => {
-      if (!mode || !box0) return;
-      const rect = $('stage').getBoundingClientRect();
-      if (rect.width < 20 || rect.height < 20) return;
-      const { wPt, hPt } = state.data.size;
-      const dx = (event.clientX - startX) / rect.width * wPt;
-      const dy = (event.clientY - startY) / rect.height * hPt;
-      if (Math.abs(dx) + Math.abs(dy) > 1) moved = true;
-      let { x, y, w, h } = box0;
-      if (mode === 'move') {
-        x += dx; y += dy;
-      } else {
-        if (mode === 'h1' || mode === 'h7' || mode === 'h8') { x += dx; w -= dx; }
-        if (mode === 'h3' || mode === 'h4' || mode === 'h5') { w += dx; }
-        if (mode === 'h1' || mode === 'h2' || mode === 'h3') { y += dy; h -= dy; }
-        if (mode === 'h5' || mode === 'h6' || mode === 'h7') { h += dy; }
-        if (w < 6) { x += w - 6; w = 6; }
-        if (h < 6) { y += h - 6; h = 6; }
-      }
-      // 夹在页面范围内，避免拖出界后坐标失控
-      w = Math.min(Math.max(6, w), wPt);
-      h = Math.min(Math.max(6, h), hPt);
-      x = Math.min(Math.max(0, x), Math.max(0, wPt - w));
-      y = Math.min(Math.max(0, y), Math.max(0, hPt - h));
-      apply({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10,
-              w: Math.round(w * 10) / 10, h: Math.round(h * 10) / 10 });
-    });
-    el.addEventListener('pointerup', async () => {
-      const current = mode;
-      mode = null;
-      if (!current || !moved) return;
-      const box = JSON.parse(el.dataset.box || 'null');
-      if (!box) return;
-      $('msg').textContent = '正在保存位置…';
-      try {
-        const out = await (await fetch('/api/box', {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ page: state.page, shape: shape.shape,
-                                 x: box.x, y: box.y, w: box.w, h: box.h }),
-        })).json();
-        if (!out.ok) { $('msg').textContent = '保存失败：' + out.error; return; }
-        $('msg').textContent = '位置已保存';
-        await waitDirty([out.page || state.page], 15000);
-        await load();
-      } catch (error) {
-        $('msg').textContent = '保存失败：' + error.message;
-      }
-    });
-  }
-
   function clearSelection() {
-    // 取消选中：边框（.on）+ 控制点（.hnd）一起收，上一处不能留残影
+    // 取消选中：只收选框边框（本编辑器不再提供缩放控制点）
     document.querySelectorAll('.hot').forEach((el) => {
       el.classList.remove('on');
-      el.querySelectorAll('.hnd').forEach((dot) => dot.remove());
     });
     state.selected = null;
   }
@@ -869,11 +784,6 @@
     const el = $('stage').querySelectorAll('.hot')[index];
     if (el) {
       el.classList.add('on');
-      ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7', 'h8'].forEach((name) => {
-        const dot = document.createElement('i');
-        dot.className = 'hnd ' + name;
-        el.appendChild(dot);
-      });
     }
     renderObject(shape);
   }
@@ -881,7 +791,7 @@
   function renderObject(shape) {
     const box = $('insBody');
     if (!shape) {
-      box.innerHTML = '<div class="empty" style="padding:14px">点画面上的文字或图片开始编辑。</div>';
+      box.innerHTML = '<div class="empty" style="padding:14px">点画面上的文字或图片开始编辑内容（位置 / 大小只读）。</div>';
       return;
     }
     const k = key(state.page, shape.shape);
@@ -889,6 +799,11 @@
     const h = document.createElement('h3');
     h.textContent = (shape.kind === 'text' ? '文字框' : '图片') + ' · ' + shape.shape;
     box.appendChild(h);
+    const readOnlyNote = document.createElement('div');
+    readOnlyNote.className = 'meta';
+    readOnlyNote.style.margin = '0 0 8px';
+    readOnlyNote.textContent = '只改内容；位置、大小等版式请在生成流程或 PowerPoint 里调整。';
+    box.appendChild(readOnlyNote);
     if (shape.kind === 'text') {
       const field = document.createElement('div'); field.className = 'field';
       const label = document.createElement('label'); label.textContent = '文字内容（支持多段）';
@@ -939,7 +854,7 @@
     const save = $('save');
     if (save) {
       const compose = state.data && state.data.compose;
-  // 只有「改字 / 换图」是暂存的，其它操作（拖框/换色/填文本/全册换图/页操作）点了就已经写盘
+  // 只有「改字 / 换图」是暂存的，其它操作（换色/填文本/全册换图/页操作）点了就已经写盘
       save.textContent = pending
         ? '保存改字/换图 · ' + pending + ' 处'
         : (compose ? '没有未保存的改动' : '保存为新文件');

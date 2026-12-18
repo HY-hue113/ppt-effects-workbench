@@ -249,9 +249,14 @@ check(!editorHtmlSrc.includes('id="imgDrawer"'), '换图抽屉已移除')
 check(editorHtmlSrc.includes('按页分配') && editorHtmlSrc.includes('renderAssignBox'), '面板里有按页分配')
 check(serverSrc.includes('def image_refs') && serverSrc.includes("'/api/images'"), '换图接口：槽位统计 + 批量替换')
 check(editorHtmlSrc.includes('全册换图') && editorHtmlSrc.includes('runImageFill'), '换图（本页默认 + 全册高级）')
-check(serverSrc.includes("'/api/box'") && serverSrc.includes('save_pptx_inplace'), '拖拽改框能写回 PPTX')
-check(editorHtmlSrc.includes('function attachDrag') && editorHtmlSrc.includes('hnd.h5') === false || editorHtmlSrc.includes('attachDrag'), '画布支持拖拽移动/缩放')
-check(editorHtmlSrc.includes('class="hnd ') || editorHtmlSrc.includes("'hnd '"), '选中文字/图片有选框与控制点')
+check(serverSrc.includes("'/api/box'") && serverSrc.includes('save_pptx_inplace'), '旧 /api/box 接口保留兼容（界面不再调用）')
+check(!editorHtmlSrc.includes('function attachDrag') && !editorHtmlSrc.includes("fetch('/api/box'")
+  && !editorHtmlSrc.includes("classList.contains('hnd')")
+  && editorHtmlSrc.includes('只改内容；位置、大小等版式请在生成流程或 PowerPoint 里调整'),
+  '页级编辑器只改内容，不提供拖动/缩放位置大小')
+check(editorHtmlSrc.includes("el.onclick = (event) => { event.stopPropagation(); select(shape); }")
+  && editorHtmlSrc.includes("el.classList.add('on')") && !editorHtmlSrc.includes("className = 'hnd '"),
+  '仍可点选对象，但不生成缩放控制点')
 check(serverSrc.includes('def ensure_pdf') && serverSrc.includes('def pdf_png'), '预览走 PDF + PyMuPDF 渲染')
 check(serverSrc.includes('chunk=8') && serverSrc.includes("'--no-compare'"), '组合稿预览按批渲染（不再逐页开会）')
 check(serverSrc.includes('replaced-%s.pptx'), '换原稿时先存快照再重建')
@@ -326,8 +331,9 @@ check(serverSrc.includes("summary['pendingRender'] = self.mark_dirty_pages(pages
 check(serverSrc.includes('def permute_previews'), '拖排序只搬预览图、不整册重渲')
 check(serverSrc.includes("print('[move]"), '拖排序日志记「搬了几张图 / 0 次重渲」')
 check(editorHtmlSrc.includes('function clearSelection')
-  && editorHtmlSrc.includes("el.querySelectorAll('.hnd').forEach((dot) => dot.remove())"),
-  '切换选中时清掉上一个选框的控制点')
+  && editorHtmlSrc.includes("el.classList.remove('on')")
+  && !editorHtmlSrc.includes("querySelectorAll('.hnd')"),
+  '切换选中时清掉上一个选框')
 check(editorHtmlSrc.includes("$('stage').addEventListener('click'"), '点画面空白处取消选中')
 check(editorHtmlSrc.includes('thumbsHint') && editorHtmlSrc.includes('拖动缩略图调整页序'), '缩略图栏有拖排序提示')
 check(editorHtmlSrc.includes('保存修改（写回组合稿）'), '组合模式下保存按钮文案不误导')
@@ -448,7 +454,7 @@ check(editorHtmlSrc.includes('imgReplacePage') && editorHtmlSrc.includes('runIma
 check(editorHtmlSrc.includes('imgFiles.push(file)') && editorHtmlSrc.includes('imgFiles.splice(index, 1)')
   && editorHtmlSrc.includes('imgClear'), '选入的源图可追加、逐张移除、清空')
 
-// 单文件模式：改字/换图/填文本/拖框/调页序 都要能用，且只写编辑副本
+// 单文件模式：改字/换图/填文本/调页序 都要能用，且只写编辑副本（旧 /api/box 保留兼容）
 check(serverSrc.includes('def work_deck') && serverSrc.includes("stem + '.edited.pptx'"),
   '单文件模式写 <原件>.edited.pptx，不碰用户原件')
 check(serverSrc.includes("WRITE_SINGLE = ('/api/fill', '/api/box', '/api/images', '/api/page/move'"),
@@ -526,7 +532,7 @@ check(serverSrc.includes("if 'palette' in payload:") , '提交组合稿不再把
 check(serverSrc.includes('def mark_manual') && serverSrc.includes("self.compose.setdefault('manual', {})"),
   '编辑器把改过的页记进 compose.manual')
 check(serverSrc.includes("self.mark_manual(dirty, 'text', changed_texts)") && serverSrc.includes("self.mark_manual(result['pages'], 'image')"),
-  '改字/换图/拖框/填文本/局部换色都记一笔')
+  '改字/换图/填文本/局部换色都记一笔（旧拖框接口也保留）')
 check(serverSrc.includes("'manual': self.compose.get('manual') or {}"), '/api/data 下发手改页清单')
 check(editorHtmlSrc.includes("' · 手改 ' + manualCount + ' 页'"), '流程条显示「手改 N 页」')
 check(clientSrc.includes('手改页（用户已在页级编辑器逐页调过，内容不要重写）'),
