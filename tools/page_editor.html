@@ -1549,6 +1549,9 @@
       fill.busy = false;
       fill.note = '写入失败：' + error.message;
       renderFillPanel();
+    } finally {
+      // 成功/失败/中途返回都要关掉等待遮罩，否则「整份文档写入」会一直转
+      busyHide();
     }
   }
 

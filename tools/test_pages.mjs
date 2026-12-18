@@ -321,6 +321,9 @@ check(editorHtmlSrc.includes('data-mode="fill"') && editorHtmlSrc.includes('rend
 check(editorHtmlSrc.includes('整份文档') && editorHtmlSrc.includes('按页拆分预览'), '填文本支持整份文档按页拆')
 check(editorHtmlSrc.includes('预览分配') && editorHtmlSrc.includes('renderFillPreviewBox'), '单页能预览写进哪个框')
 check(editorHtmlSrc.includes("fetch('/api/fill'"), '编辑器调 /api/fill')
+const runFillSrc = (editorHtmlSrc.match(/async function runFill\(\) \{[\s\S]*?\n  \}/) || [''])[0]
+check(runFillSrc.includes('finally') && runFillSrc.includes('busyHide()'),
+  '整份文档填文本成功/失败都会关闭等待遮罩')
 check(editorHtmlSrc.includes('本来就有文字，写入会覆盖'), '写入前有覆盖门禁')
 check(serverSrc.includes('def split_for_pages') && serverSrc.includes('from split_text import'),
   '服务端复用 split_text.py 按页拆')
