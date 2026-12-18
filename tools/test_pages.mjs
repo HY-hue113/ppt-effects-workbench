@@ -848,5 +848,37 @@ check(Boolean(runRestoreDerive)
   && oldIdle && oldIdle.stillRunning === false
   && clearedOpen && clearedOpen.stillRunning === false,
   '运行态恢复纯函数：取消/旧空闲会停下，未完成工具保持运行，手动清除优先')
+
+// 保存确认识别也是纯函数：普通“保存设置”问题不能触发最终保存门禁
+const saveMatcherStart = source.indexOf('    const looksLikeSaveQuestion = (questions) => {')
+const saveMatcherEnd = source.indexOf('    const PALETTES = [', saveMatcherStart)
+const saveMatcherSlice = saveMatcherStart >= 0 && saveMatcherEnd > saveMatcherStart
+  ? source.slice(saveMatcherStart, saveMatcherEnd)
+  : ''
+let saveMatcher = null
+try {
+  const saveExpr = saveMatcherSlice.slice(saveMatcherSlice.indexOf('=') + 1).trim().replace(/;\s*$/, '')
+  saveMatcher = new Function('return (' + saveExpr + ')')()
+} catch (_error) {
+  saveMatcher = null
+}
+check(Boolean(saveMatcher)
+  && saveMatcher([{ header: '保存确认', question: '成品已生成，存 / 不存？' }]) === true
+  && saveMatcher([{ header: '保存', question: '成品要保存到桌面还是草稿？' }]) === true
+  && saveMatcher([{ header: '配色', question: '要把当前配色保存为默认吗？', options: [{ label: '是' }, { label: '否' }] }]) === false
+  && saveMatcher([{ header: '保存设置', question: '是否保存当前配色？' }]) === false
+  && saveMatcher([{ header: '导出', question: '要存盘吗？', options: [{ label: '存盘' }] }]) === false
+  && source.includes('return looksLikeSaveQuestion(questions)')
+  && source.includes('looksLikeSaveQuestion(headQuestion.questions)')
+  && !source.includes('SAVE_QUESTION_RE'),
+  '保存确认识别：只认明确存盘语义，普通保存设置问题不再误开最终保存弹窗')
+check(source.includes('const markQuestionAnswered = (sessionId, callId) => {')
+  && source.includes('sid + \'\\u0000\' + String(callId)')
+  && source.includes('const wasQuestionAnsweredRecently = (sessionId, callId) => {')
+  && source.includes('fresh(answeredQuestionAt.get(sid), 2 * 60 * 1000)')
+  && source.includes('props.wasQuestionAnsweredRecently(run.sessionId, pending.callId)')
+  && source.includes('props.markQuestionAnswered(run.sessionId, hostQuestion.callId)')
+  && source.includes('markQuestionAnswered(headQuestion.sessionId, headQuestion.callId)'),
+  '已回答记忆按 callId+短时兜底，24h 内同会话新问题不会被旧回答压掉')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

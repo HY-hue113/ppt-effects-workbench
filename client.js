@@ -156,6 +156,20 @@ async function readJsonResponse(response, label) {
     const stepPlanFor = (mode, freeLegacy) => (
       mode === 'free' && freeLegacy ? LEGACY_FREE_STEPS : (MODE_STEPS[mode] || MODE_STEPS.motion)
     )
+    // 保存确认只认明确的存盘语义；普通“保存设置”类问题不再被当作最终保存门禁。
+    const looksLikeSaveQuestion = (questions) => {
+      const list = Array.isArray(questions) ? questions : []
+      return list.some((question) => {
+        const header = String((question && question.header) || '')
+        const body = String((question && question.question) || '')
+        const detail = String((question && question.detail) || '')
+        const raw = header + ' ' + body + ' ' + detail
+        if (/保存确认|落盘|可存|存不存|存\s*[/／]\s*不存|要不要存|成品存/.test(raw)) return true
+        const options = Array.isArray(question && question.options) ? question.options : []
+        return /保存/.test(header) && options.length === 0
+          && /成品|草稿|桌面|不存|删除并返回|删除并/.test(raw)
+      })
+    }
 
     const PALETTES = [
       ['学术蓝', '183A6A', '8B9CB4', '主推 · 答辩 / 申报书'],
@@ -5513,7 +5527,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         // 页外的全局提问卡可能已经替用户回答了这个问题；本地旧事件不要把它再弹回来。
         if (pending && run && run.sessionId && !hostQuestion
           && typeof props.wasQuestionAnsweredRecently === 'function'
-          && props.wasQuestionAnsweredRecently(run.sessionId)) pending = null
+          && props.wasQuestionAnsweredRecently(run.sessionId, pending.callId)) pending = null
         return pending
       })()
       const displayQuestion = hostQuestion || pendingQuestion
@@ -5552,9 +5566,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         const questions = displayQuestion && Array.isArray(displayQuestion.questions)
           ? displayQuestion.questions
           : []
-        if (questions.length === 0) return false
-        const raw = questions.map((question) => (question.header || '') + (question.question || '')).join(' ')
-        return /落盘|保存|可存|存不存|存\s*[/／]\s*不存|要不要存|成品存|存到|存盘/.test(raw)
+        return looksLikeSaveQuestion(questions)
       })()
       const showResults = runFinished || waitingForUser
       // runActive 从「发起」就置位，直到收到 turn/end：避免首个 turn/start 没订阅到时，
@@ -6286,7 +6298,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setAnswerSubmitted(true)
           setLastAnswer(text)
           setAnswerNote('已取消等待并发送回答，等待下一轮…')
-          if (typeof props.markQuestionAnswered === 'function') props.markQuestionAnswered(run.sessionId)
+          if (typeof props.markQuestionAnswered === 'function') {
+            props.markQuestionAnswered(run.sessionId, displayQuestion && displayQuestion.callId)
+          }
         } catch (error) {
           answerSubmittedRef.current = false
           setAnswerNote('发送失败：' + (error && error.message ? error.message : String(error)))
@@ -6351,7 +6365,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setLastAnswer(text)
           setHostQuestion(null)
           setAnswerNote('已提交，等待下一步…')
-          if (typeof props.markQuestionAnswered === 'function') props.markQuestionAnswered(run.sessionId)
+          if (typeof props.markQuestionAnswered === 'function') {
+            props.markQuestionAnswered(run.sessionId, hostQuestion.callId)
+          }
           setAnswerMap({})
           rememberAnswers(parts)
         } catch (error) {
@@ -6455,7 +6471,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               throw new Error((payload && payload.error) || 'Host 未接受取消')
             }
             setHostQuestion(null)
-            if (typeof props.markQuestionAnswered === 'function') props.markQuestionAnswered(run.sessionId)
+            if (typeof props.markQuestionAnswered === 'function') props.markQuestionAnswered(run.sessionId, callId)
           } else if (pendingQuestion && pendingQuestion.callId) {
             await props.answerQuestion(run.sessionId, pendingQuestion.callId, { answers })
           } else {
@@ -9420,10 +9436,14 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           questionsVisibleOnPage = next
           notifyQuestionPresence()
         }
-        const markQuestionAnswered = (sessionId) => {
+        const markQuestionAnswered = (sessionId, callId) => {
           if (!sessionId) return
           const stamp = Date.now()
-          answeredQuestionAt.set(String(sessionId), stamp)
+          const sid = String(sessionId)
+          answeredQuestionAt.set(sid, stamp)
+          if (callId && String(callId) !== 'live') {
+            answeredQuestionAt.set(sid + '\u0000' + String(callId), stamp)
+          }
           try {
             const next = {}
             for (const [key, at] of answeredQuestionAt) {
@@ -9433,10 +9453,18 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             window.localStorage.setItem(ANSWERED_QUESTION_KEY, JSON.stringify(next))
           } catch (_error) { /* ignore */ }
         }
-        const wasQuestionAnsweredRecently = (sessionId) => {
+        const wasQuestionAnsweredRecently = (sessionId, callId) => {
           if (!sessionId) return false
-          const at = answeredQuestionAt.get(String(sessionId))
-          return typeof at === 'number' && Date.now() - at < 24 * 60 * 60 * 1000
+          const sid = String(sessionId)
+          const now = Date.now()
+          const fresh = (at, withinMs = 24 * 60 * 60 * 1000) => (
+            typeof at === 'number' && now - at < withinMs
+          )
+          if (callId && String(callId) !== 'live') {
+            if (fresh(answeredQuestionAt.get(sid + '\u0000' + String(callId)))) return true
+          }
+          // 会话级记录只做 2 分钟兜底：别把 24 小时内的后续新问题一起吞掉。
+          return fresh(answeredQuestionAt.get(sid), 2 * 60 * 1000)
         }
         const bridgeLog = []
         const logBridge = (text) => {
@@ -9535,7 +9563,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           if (live) {
             liveQuestions.delete(liveKey)
             live.resolve(answer)
-            markQuestionAnswered(sessionId)
+            markQuestionAnswered(sessionId, callId)
             return true
           }
           const userQuestions = ctx.remote && ctx.remote.userQuestions
@@ -9548,7 +9576,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               + ' run=' + String(sessionId) + ' log=' + bridgeLog.join(' | ') + '）'
             throw new Error('这个问题已不在可回答状态，请打开会话处理' + detail)
           }
-          markQuestionAnswered(sessionId)
+          markQuestionAnswered(sessionId, callId)
           return true
         }
         const watchSession = async (sessionId, onFrame, signal) => {
@@ -9672,8 +9700,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           try { window.dispatchEvent(new CustomEvent('ppt-workbench-open-new')) } catch (_error) { /* ignore */ }
           return true
         }
-        const SAVE_QUESTION_RE = /落盘|保存|可存|存不存|存\s*[/／]\s*不存|要不要存|成品存|存到|存盘/
-
         // 全局提问浮层：工作台页面被切走、提问卡不在视野里时，这里仍然可以看到并回答。
         function GlobalQuestionOverlay() {
           const [, setPresenceTick] = React.useState(0)
@@ -9834,7 +9860,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           }
 
           const isSaveQuestion = headQuestion
-            ? headQuestion.questions.some((q) => SAVE_QUESTION_RE.test(String((q && q.header) || '') + String((q && q.question) || '')))
+            ? looksLikeSaveQuestion(headQuestion.questions)
             : false
 
           const renderQuestion = (question, index) => {
@@ -9943,7 +9969,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                   throw new Error((payload && payload.error) || 'Host 未接受回答')
                 }
               }
-              markQuestionAnswered(headQuestion.sessionId)
+              markQuestionAnswered(headQuestion.sessionId, headQuestion.callId)
               setSelected({}); setCustomText({}); setNote('已提交，等待下一步…')
               setPending((previous) => ({ ...previous, questions: previous.questions.slice(1) }))
             } catch (error) {
