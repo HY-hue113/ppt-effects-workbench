@@ -747,7 +747,9 @@ check(source.includes('ppt-workbench-open-new') && source.includes('ctx.layout.s
   '全局浮层可切回 PPT 工作台新建视图处理保存确认')
 check(source.includes("inject: ['slots', 'remote', 'remote.session', 'remote.userQuestions', 'sessions', 'uiWorkspace', 'layout']"),
   '客户端插件注入 layout 服务，浮层才能切换主面板')
-check(source.includes('pendingWorkbenchOpenNew') && source.includes('if (pendingWorkbenchOpenNew) openNew()')
+check(source.includes('pendingWorkbenchOpenNew') && source.includes('const openPendingQuestion = () => {')
+  && source.includes('setStep(stepPlanFor(mode, freeLegacy).length)')
+  && source.includes("window.dispatchEvent(new CustomEvent('ppt-workbench-open-new'))")
   && source.includes("logBridge('open-panel unavailable: layout.selectPanel')")
   && source.includes("setNote('打开工作台失败")
   && !source.includes('onClick: openWorkbenchPanel'),
@@ -755,5 +757,29 @@ check(source.includes('pendingWorkbenchOpenNew') && source.includes('if (pending
 check(source.includes('const refreshQuestions = () => {')
   && source.includes("setNote('已重新检查；如果会话还在等待回答，这个提示会继续显示。')"),
   '保存确认浮层「刷新」有可见反馈')
+check(source.includes("const UI_STATE_KEY = 'ppt-workbench-ui-v1'")
+  && source.includes('const [uiRestore] = React.useState(loadUiState)')
+  && source.includes('window.localStorage.setItem(UI_STATE_KEY, JSON.stringify({')
+  && source.includes('setStep(stepPlanFor(mode, freeLegacy).length)'),
+  '切回工作台保留模式/步骤/视图，并跳到等待确认的末步')
+check(source.includes('const confirmStepVisible = view === \'new\' && stepIndex >= stepPlan.length')
+  && source.includes('questionVisibleInPage = (Boolean(displayQuestion) && confirmStepVisible)'),
+  '确认弹窗只在确认步骤可见时才向全局浮层报告“页面可见”')
+check(source.includes("id: 'stage-free-editor'") && source.includes("['stage-free-editor', '打开编辑器']")
+  && source.includes("['stage-free-pages', '排页序']")
+  && !source.includes("['stage-free-pages', '1 页序']")
+  && !source.includes("['stage-run', '4 生成']"),
+  '工作进度条目标与新/旧自由创作步骤一致，不再有死按钮')
+check(source.includes("'stage-free-editor': 3") && source.includes("'stage-free-pages': 3")
+  && source.includes("'stage-free-material': 4")
+  && source.includes("if (id === 'stage-run') setStep(stepPlanFor(mode, freeLegacy).length)"),
+  '工作进度条点步骤目标前先切到对应步骤，卡片不会被步骤门禁藏住')
+check(source.includes('const stillRunning = !turnedOver && saved.cleared !== true && (fresh || open.size > 0)')
+  && source.includes('const waitingOnUserOrTool = Boolean(waitingForUser || (lastStep && lastStep.done === false))')
+  && source.includes('if (waitingOnUserOrTool) return'),
+  '长工具/等待回答跨会话不被误判为已结束，恢复后顶部运行态不闪掉')
+check(source.includes('cleared: runCleared') && source.includes('setRunCleared(saved.cleared === true)')
+  && source.includes('setRunCleared(true)') && source.includes("if (frame.kind === 'event') setRunCleared(false)"),
+  '手动清除运行状态不会被跨会话恢复重新弹成运行中')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

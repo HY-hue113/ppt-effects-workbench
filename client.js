@@ -153,6 +153,9 @@ async function readJsonResponse(response, label) {
       { key: 'assets', title: '图片与要求', hint: '整册换图、补充要求；文案由后台处理' },
       { key: 'confirm', title: '确认发起', hint: '看一眼摘要，再发起会话' },
     ]
+    const stepPlanFor = (mode, freeLegacy) => (
+      mode === 'free' && freeLegacy ? LEGACY_FREE_STEPS : (MODE_STEPS[mode] || MODE_STEPS.motion)
+    )
 
     const PALETTES = [
       ['学术蓝', '183A6A', '8B9CB4', '主推 · 答辩 / 申报书'],
@@ -308,6 +311,7 @@ async function readJsonResponse(response, label) {
     const ANSWERED_QUESTION_KEY = 'ppt-workbench-answered-questions'
     const DRAFT_KEY = 'ppt-workbench-drafts'
     const FREE_SAVE_KEY = 'ppt-workbench-free-v3'
+    const UI_STATE_KEY = 'ppt-workbench-ui-v1'
     const loadDrafts = () => {
       try {
         const raw = window.localStorage.getItem(DRAFT_KEY)
@@ -538,6 +542,26 @@ async function readJsonResponse(response, label) {
         return merged
       } catch (_error) {
         return { ...DEFAULT_SETTINGS }
+      }
+    }
+    const loadUiState = () => {
+      try {
+        const raw = window.localStorage.getItem(UI_STATE_KEY)
+        const data = raw ? JSON.parse(raw) : null
+        if (!data || typeof data !== 'object') return {}
+        const views = ['new', 'gallery', 'drafts', 'results', 'help']
+        const navs = ['new', 'gallery', 'drafts', 'result', 'help']
+        const modes = ['motion', 'academic', 'free']
+        return {
+          view: views.includes(data.view) ? data.view : '',
+          navActive: navs.includes(data.navActive) ? data.navActive : '',
+          mode: modes.includes(data.mode) ? data.mode : '',
+          step: Number.isInteger(data.step) && data.step >= 1 ? data.step : 0,
+          freePath: ['修改', '创制'].includes(data.freePath) ? data.freePath : '',
+          freeLegacy: data.freeLegacy === true,
+        }
+      } catch (_error) {
+        return {}
       }
     }
 
@@ -3261,11 +3285,14 @@ async function readJsonResponse(response, label) {
     function WorkbenchSection(props) {
       const openPath = props.openPath
       const page = props.page === true
+      const [uiRestore] = React.useState(loadUiState)
+      const initialView = uiRestore.view || 'new'
+      const viewToNav = { new: 'new', gallery: 'gallery', drafts: 'drafts', results: 'result', help: 'help' }
       const [settings, setSettings] = React.useState(loadSettings)
       const [showSettings, setShowSettings] = React.useState(false)
-      const [navActive, setNavActive] = React.useState('new')
-      const [view, setView] = React.useState('new')
-      const [step, setStep] = React.useState(1)
+      const [navActive, setNavActive] = React.useState(() => uiRestore.navActive || viewToNav[initialView] || 'new')
+      const [view, setView] = React.useState(initialView)
+      const [step, setStep] = React.useState(() => uiRestore.step || 1)
       const [settingsAdvanced, setSettingsAdvanced] = React.useState(false)
       const [advancedOpen, setAdvancedOpen] = React.useState(() => {
         try { return localStorage.getItem('ppt-workbench-advanced-open') === '1' } catch (_error) { return false }
@@ -3280,6 +3307,7 @@ async function readJsonResponse(response, label) {
       const [runEvents, setRunEvents] = React.useState([])
       const [turnRunning, setTurnRunning] = React.useState(false)
       const [runActive, setRunActive] = React.useState(false)
+      const [runCleared, setRunCleared] = React.useState(false)
       const [runIssue, setRunIssue] = React.useState(null)
       const [runIssueBusy, setRunIssueBusy] = React.useState(false)
       const [lastStep, setLastStep] = React.useState(null)
@@ -3332,19 +3360,6 @@ async function readJsonResponse(response, label) {
         return undefined
       }, [page, run && run.sessionId])
       React.useEffect(() => {
-        const openNew = () => {
-          pendingWorkbenchOpenNew = false
-          setView('new')
-          setNavActive('new')
-          setStep(1)
-          const scroller = document.querySelector('.ppt-workbench')
-          if (scroller) scroller.scrollTo({ top: 0 })
-        }
-        window.addEventListener('ppt-workbench-open-new', openNew)
-        if (pendingWorkbenchOpenNew) openNew()
-        return () => window.removeEventListener('ppt-workbench-open-new', openNew)
-      }, [])
-      React.useEffect(() => {
         const sessionId = run && run.sessionId
         if (!sessionId) {
           setHostQuestion(null)
@@ -3390,7 +3405,7 @@ async function readJsonResponse(response, label) {
       }, [settings])
       const [query, setQuery] = React.useState('')
       const [collapsed, setCollapsed] = React.useState({})
-      const [mode, setMode] = React.useState(() => loadSettings().defaultMode)
+      const [mode, setMode] = React.useState(() => uiRestore.mode || loadSettings().defaultMode)
       const [drafts, setDrafts] = React.useState(loadDrafts)
       const [showDrafts, setShowDrafts] = React.useState(false)
       const [galleryCat, setGalleryCat] = React.useState('全部')
@@ -3458,7 +3473,7 @@ async function readJsonResponse(response, label) {
       const [logo, setLogo] = React.useState('')
       const [school, setSchool] = React.useState('')
       const freeRestore = React.useRef(loadFreeSave()).current
-      const [freePath, setFreePath] = React.useState(() => (freeRestore.freePath === '创制' ? '创制' : '修改'))
+      const [freePath, setFreePath] = React.useState(() => (uiRestore.freePath || (freeRestore.freePath === '创制' ? '创制' : '修改')))
     const [pageQueue, setPageQueue] = React.useState(() => (Array.isArray(freeRestore.pageQueue) ? freeRestore.pageQueue : []))
     const [backupTray, setBackupTray] = React.useState(() => (Array.isArray(freeRestore.backupTray) ? freeRestore.backupTray : []))
     const [queueDrag, setQueueDrag] = React.useState(-1)
@@ -3481,7 +3496,34 @@ async function readJsonResponse(response, label) {
     const [trayDrag, setTrayDrag] = React.useState(-1)
     const [matPickerOpen, setMatPickerOpen] = React.useState(false)
     const [freeToolsOpen, setFreeToolsOpen] = React.useState(false)
-    const [freeLegacy, setFreeLegacy] = React.useState(false)
+    const [freeLegacy, setFreeLegacy] = React.useState(() => uiRestore.freeLegacy === true)
+    React.useEffect(() => {
+      try {
+        window.localStorage.setItem(UI_STATE_KEY, JSON.stringify({
+          view, navActive, step, mode, freePath, freeLegacy,
+        }))
+      } catch (_error) {
+        // localStorage 不可用时只保留本次面板内状态
+      }
+    }, [view, navActive, step, mode, freePath, freeLegacy])
+    React.useEffect(() => {
+      const openPendingQuestion = () => {
+        pendingWorkbenchOpenNew = false
+        setView('new')
+        setNavActive('new')
+        // 等待确认的弹窗挂在最后一个「确认发起」步骤里；跳到末步才能看见并处理。
+        setStep(stepPlanFor(mode, freeLegacy).length)
+        const scroller = document.querySelector('.ppt-workbench')
+        if (scroller) scroller.scrollTo({ top: 0 })
+      }
+      window.addEventListener('ppt-workbench-open-new', openPendingQuestion)
+      return () => window.removeEventListener('ppt-workbench-open-new', openPendingQuestion)
+    }, [mode, freeLegacy])
+    React.useEffect(() => {
+      if (!pendingWorkbenchOpenNew) return
+      pendingWorkbenchOpenNew = false
+      window.dispatchEvent(new CustomEvent('ppt-workbench-open-new'))
+    }, [])
     const [composeRun, setComposeRun] = React.useState(() => {
       try { return window.localStorage.getItem('ppt-workbench-compose-run') || '' } catch (_error) { return '' }
     })
@@ -4179,9 +4221,7 @@ async function readJsonResponse(response, label) {
         }
         : S.section
       // 每个模式的步骤不同：按 data-mode + data-step 隐藏当前步不用的卡片（.w-k-<key>）
-      const stepPlan = mode === 'free' && freeLegacy
-        ? LEGACY_FREE_STEPS
-        : (MODE_STEPS[mode] || MODE_STEPS.motion)
+      const stepPlan = stepPlanFor(mode, freeLegacy)
       const stepIndex = Math.min(Math.max(step, 1), stepPlan.length)
       const stepGateCss = Object.entries(MODE_STEPS).flatMap(([modeName, basePlan]) => {
         const plan = modeName === 'free' && freeLegacy ? LEGACY_FREE_STEPS : basePlan
@@ -5400,8 +5440,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         return pending
       })()
       const displayQuestion = hostQuestion || pendingQuestion
-      const questionVisibleInPage = Boolean(displayQuestion || approvalAsk)
-        && view !== 'drafts' && view !== 'gallery' && view !== 'results'
+      // 等待确认的弹窗在「确认发起」末步的卡片里；步骤不对时它其实看不见，
+      // 此时不能对全局浮层谎报“页面里可见”，否则两边都把问题藏掉。
+      const confirmStepVisible = view === 'new' && stepIndex >= stepPlan.length
+      const questionVisibleInPage = (Boolean(displayQuestion) && confirmStepVisible)
+        || (Boolean(approvalAsk) && view !== 'drafts' && view !== 'gallery' && view !== 'results')
       React.useEffect(() => {
         if (typeof props.reportQuestionVisible === 'function') props.reportQuestionVisible(questionVisibleInPage)
         return undefined
@@ -5446,17 +5489,22 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         return () => clearInterval(timer)
       }, [generating])
       // 看门狗：运行中 5 分钟没有任何新事件就按“已结束”处理，避免事件流断掉后永远显示在跑
+      // 但长工具还在执行、或正等用户回答时，清掉会把“顶部一直显示运行”误当成故障；
+      // 这两种情况保留状态，用户可用「已结束？点这里清除运行状态」手动清。
+      const waitingOnUserOrTool = Boolean(waitingForUser || (lastStep && lastStep.done === false))
       React.useEffect(() => {
         if (!generating) return undefined
         const timer = setInterval(() => {
+          if (waitingOnUserOrTool) return
           if (Date.now() - lastFrameAtRef.current > 5 * 60 * 1000) {
             setRunActive(false)
             setTurnRunning(false)
           }
         }, 10000)
         return () => clearInterval(timer)
-      }, [generating])
+      }, [generating, waitingOnUserOrTool])
       const clearRunFlags = () => {
+        setRunCleared(true)
         setRunActive(false)
         setTurnRunning(false)
       }
@@ -5920,6 +5968,13 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
       }
 
       const jumpStage = (id, openAdvanced = false) => {
+        const stageStep = {
+          'stage-free-editor': 3,
+          'stage-free-pages': 3,
+          'stage-free-material': 4,
+        }[id]
+        if (id === 'stage-run') setStep(stepPlanFor(mode, freeLegacy).length)
+        else if (stageStep) setStep(stageStep)
         setActiveStage(id)
         if (id.includes('freekit')) setAdvancedTab('asset')
         else if (id.includes('template')) setAdvancedTab('template')
@@ -6411,6 +6466,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         recordTiming(frame)
         setRunEvents((previous) => [...previous.slice(-399), frame])
         const type = frame.kind === 'event' && frame.event ? frame.event.type : 'ready'
+        if (frame.kind === 'event') setRunCleared(false)
         if (type === 'turn/start') setRunActive(true)
         if (type === 'turn/end') setRunActive(false)
         if (type === 'tool/call' && frame.event.data && frame.event.data.name) {
@@ -6604,6 +6660,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         setRunEvents([])
         setTurnRunning(false)
         setRunActive(true)
+        setRunCleared(false)
         lastFrameAtRef.current = Date.now()
         setRunIssue(null)
         setRunStats({ events: 0, turns: 0, tools: 0, results: 0, last: '' })
@@ -6653,31 +6710,33 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         const lastEventFrame = [...savedEvents].reverse().find((frame) => frame.kind === 'event' && frame.event)
         const turnedOver = !lastEventFrame || (lastEventFrame.event && lastEventFrame.event.type === 'turn/end')
         const fresh = typeof saved.savedAt === 'number' ? (Date.now() - saved.savedAt < 3 * 60 * 1000) : false
-        const stillRunning = !turnedOver && fresh
+        // 主动作（长工具）或等待用户回答时，即使离开工作台较久，也不能判成“已结束”。
+        const open = new Map()
+        for (const frame of savedEvents) {
+          if (frame.kind !== 'event' || !frame.event) continue
+          const event = frame.event
+          if (event.type === 'tool/call' && event.data && event.data.callId) {
+            let detail = ''
+            try {
+              const callArgs = typeof event.data.arguments === 'string'
+                ? JSON.parse(event.data.arguments)
+                : event.data.arguments
+              if (callArgs && callArgs.command) detail = String(callArgs.command).split(/\r?\n/)[0].trim().slice(0, 70)
+              else if (callArgs && callArgs.file_path) detail = String(callArgs.file_path).split(/[\\/]/).pop()
+            } catch (_error) {
+              // 参数不是 JSON 就只留工具名
+            }
+            open.set(event.data.callId, { name: event.data.name, detail })
+          } else if (event.type === 'tool/result' && event.data) {
+            const callId = event.data.toolCallId || (event.data.message && event.data.message.toolCallId)
+            if (callId) open.delete(callId)
+          }
+        }
+        setRunCleared(saved.cleared === true)
+        const stillRunning = !turnedOver && saved.cleared !== true && (fresh || open.size > 0)
         setTurnRunning(stillRunning)
         setRunActive(stillRunning)
         if (stillRunning) {
-          const open = new Map()
-          for (const frame of savedEvents) {
-            if (frame.kind !== 'event' || !frame.event) continue
-            const event = frame.event
-            if (event.type === 'tool/call' && event.data && event.data.callId) {
-              let detail = ''
-              try {
-                const callArgs = typeof event.data.arguments === 'string'
-                  ? JSON.parse(event.data.arguments)
-                  : event.data.arguments
-                if (callArgs && callArgs.command) detail = String(callArgs.command).split(/\r?\n/)[0].trim().slice(0, 70)
-                else if (callArgs && callArgs.file_path) detail = String(callArgs.file_path).split(/[\\/]/).pop()
-              } catch (_error) {
-                // 参数不是 JSON 就只留工具名
-              }
-              open.set(event.data.callId, { name: event.data.name, detail })
-            } else if (event.type === 'tool/result' && event.data) {
-              const callId = event.data.toolCallId || (event.data.message && event.data.message.toolCallId)
-              if (callId) open.delete(callId)
-            }
-          }
           const rest = [...open.values()]
           if (rest.length > 0) setLastStep({ ...rest[rest.length - 1], at: Date.now(), done: false })
         }
@@ -6715,6 +6774,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               stats: runStats,
               lastAnswer,
               submitted: answerSubmitted,
+              cleared: runCleared,
               runId: runIdRef.current,
               savedAt: Date.now(),
             }))
@@ -6723,12 +6783,13 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           }
         }, 600)
         return () => clearTimeout(timer)
-      }, [run, runEvents, runStats, lastAnswer, answerSubmitted])
+      }, [run, runEvents, runStats, lastAnswer, answerSubmitted, runCleared])
       const clearRun = () => {
         if (runAbort.current) runAbort.current.abort()
         setRun(null)
         setRunEvents([])
         setRunStats({ events: 0, turns: 0, tools: 0, results: 0, last: '' })
+        setRunCleared(false)
         timingRef.current = { startedAt: 0, firstEventMs: 0, calls: {}, completed: [], turns: {} }
         setTiming({ startedAt: 0, firstEventMs: 0, toolCalls: 0, toolTotalMs: 0, tools: [], turns: [], stages: [] })
         setLastAnswer('')
@@ -7209,15 +7270,23 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             h('span', { style: S.cardNote }, '我自动推进；需要你选择时停在这里'),
           ),
           h('div', { className: 'w-stage-bar', style: S.actionsRow },
-            (mode === 'free' ? [
-              ['stage-free-pages', '1 页序'],
-              ['stage-free-material', '2 素材与要求'],
-              ['stage-run', '4 生成'],
-              ['stage-post-typeset', '检查 / 后期'],
-            ] : [
-              ['stage-run', '生成'],
-              ['stage-post-typeset', '检查 / 后期'],
-            ]).map(([id, label]) => h('button', {
+            (mode === 'free'
+              ? (freeLegacy
+                ? [
+                  ['stage-free-pages', '排页序'],
+                  ['stage-free-material', '素材与要求'],
+                  ['stage-run', '发起 / 运行'],
+                  ['stage-post-typeset', '检查 / 后期'],
+                ]
+                : [
+                  ['stage-free-editor', '打开编辑器'],
+                  ['stage-run', '发起 / 运行'],
+                  ['stage-post-typeset', '检查 / 后期'],
+                ])
+              : [
+                ['stage-run', '发起 / 运行'],
+                ['stage-post-typeset', '检查 / 后期'],
+              ]).map(([id, label]) => h('button', {
               key: id,
               type: 'button',
               style: stageButtonStyle(id),
@@ -7922,7 +7991,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             onChange: (event) => setExtra(event.target.value),
           }),
         ) : null,
-        mode === 'free' && !freeLegacy ? h('div', { style: S.card },
+        mode === 'free' && !freeLegacy ? h('div', { id: 'stage-free-editor', style: S.card },
           h('div', { style: S.cardHead },
             h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-editor' }, '3. 打开编辑器'),
             h('span', { style: S.cardNote }, '排页序、换图、换色在编辑器里做；文案由后台会话处理'),
