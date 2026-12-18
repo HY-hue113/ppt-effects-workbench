@@ -304,6 +304,7 @@ async function readJsonResponse(response, label) {
     const SETTINGS_KEY = 'ppt-workbench-settings'
     const RUN_KEY = 'ppt-workbench-run'
     const ANSWER_MEMORY_KEY = 'ppt-workbench-answer-memory'
+    const ANSWERED_QUESTION_KEY = 'ppt-workbench-answered-questions'
     const DRAFT_KEY = 'ppt-workbench-drafts'
     const FREE_SAVE_KEY = 'ppt-workbench-free-v3'
     const loadDrafts = () => {
@@ -510,6 +511,7 @@ async function readJsonResponse(response, label) {
       pageWidth: '1200',
       previewPageSize: '12',
       fontSize: '14.5',
+      preflightAsk: true,
     }
     const loadSettings = () => {
       try {
@@ -3313,6 +3315,17 @@ async function readJsonResponse(response, label) {
         return undefined
       }, [page, run && run.sessionId])
       React.useEffect(() => {
+        const openNew = () => {
+          setView('new')
+          setNavActive('new')
+          setStep(1)
+          const scroller = document.querySelector('.ppt-workbench')
+          if (scroller) scroller.scrollTo({ top: 0 })
+        }
+        window.addEventListener('ppt-workbench-open-new', openNew)
+        return () => window.removeEventListener('ppt-workbench-open-new', openNew)
+      }, [])
+      React.useEffect(() => {
         const sessionId = run && run.sessionId
         if (!sessionId) {
           setHostQuestion(null)
@@ -4125,13 +4138,16 @@ async function readJsonResponse(response, label) {
             '成品先给预览，等我确认再落盘。',
           ].join('\n'),
         }
+        const preflightExtra = action !== 'save' && settings.preflightAsk !== false
+          ? '\n\n【开工前集中确认（用户已开启）】先只读分析草稿 / 素材，把所有仍需要我决定的事项集中问完；需要新写的正文 / 标题由我授权你按论文与素材自动撰写，不再逐段问；草稿里已有的文案保持原样。开工前我的答复即视为本次生成授权：生成类工具可直接传 confirm:true，不要中途再逐项确认；只有硬阻塞或最后的保存确认才可再停下来。'
+          : ''
         if (action === 'free:修改') {
           setFreePath('修改')
           setOrigPath(path)
         } else if (action === 'free:创制') {
           setFreePath('创制')
         }
-        setPendingRunPrompt(prompts[action] || prompts.free)
+        setPendingRunPrompt((prompts[action] || prompts.free) + preflightExtra)
         setRun({ phase: 'confirm' })
         setPermissionAsk(true)
         if (typeof jumpStage === 'function') jumpStage('stage-run')
@@ -4501,11 +4517,24 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         lines.push('请按 effect library SKILL.md + ppt-effects-workbench/docs/WORKFLOW.md 执行：')
         lines.push('提问方式：所有需要我确认 / 选择 / 补充的地方，必须调用 ask_user_question（带选项或可填空），不要只发纯文本；这样工作台才能显示交互卡片。结构、四要素、存 / 不存、草稿去留都用它。')
         lines.push('   - 单次提问控制体量：一次最多 2 个问题、每问最多 4 个选项；选项标签 ≤ 16 字、说明 ≤ 30 字；中文里用「」不要用英文双引号；问不完就分两轮。参数 JSON 太长会被截断（MALFORMED_RESPONSE），交互卡片就弹不出来。')
-        lines.push('1) 先和我确认结构（目录 / 页数 / 素材）；')
-        lines.push('2) 写正文前逐项问我四要素：文本框数量、每段内容、字体、字号；')
-        lines.push('   文框/标题样式库里的是默认值，不是定死值：用户本次回答 > 页面补充要求 > 样式默认 > 参考件推断；用户回答后写入 manifest.text.overrides，再按它生成。')
-        lines.push('3) 生成类工具必须等我明确说「可以 / 存 / 做」后再传 confirm，不要自行重试；')
-        lines.push('4) 完成后先给预览，等我在工作台里确认再落盘 / 入库。')
+        if (settings.preflightAsk !== false) {
+          lines.push('【开工前集中确认（用户已在工作台设置中开启）】')
+          lines.push('1) 先只读分析所有素材 / 论文 / 模板，不要开始生成、改稿或渲染；把仍需要我决定的事项（结构、目录、页数、素材、字体、字号、文本框数量、版式 / 配色、图片与素材策略等）集中问清。')
+          lines.push('   本轮需要新写的正文 / 每页文案（含每页标题、正文）由我授权你按论文与素材自动撰写，不要再问「每段内容」或逐页问我写什么；我已在原稿 / 组合稿 / 手改页给出的文案保持原样，不要重写。')
+          lines.push('   文框 / 标题样式库里的字体、字号只是建议默认值，不是定死值；我本次未另行指定时，仍要在开工前向我确认，优先级为：我本次回答 > 页面补充要求 > 样式默认 > 参考件推断；我本次答复的字体、字号、文本框数量写入 manifest.text.overrides 后再生成。')
+          lines.push('   提问可以连续多轮（单轮仍最多 2 个问题，避免参数截断），但都必须发生在开始生成之前；不要边做边问。')
+          lines.push('2) 开工前我的答复即视为对本次生成流程的明确授权：生成类工具可以直接传 confirm:true，不要再次等我说「可以 / 存 / 做」，也不要把已答项重问。')
+          lines.push('   唯一例外：遇到文件缺失、参数冲突等不解决就无法继续的硬阻塞，或最后的保存确认。')
+          lines.push('   不得借这次授权改动我已确认的结构、内容与素材策略。')
+          lines.push('   本次工作台开工确认是用户在当前会话的明确授权，优先于以往「四要素逐项问 / 生成类工具逐项确认」的默认流程；不要因旧习惯再停下来重复问。')
+          lines.push('3) 完成后先给预览；保存确认仍走工作台保存弹窗（仍需问「存 / 不存」），不要自行落盘。')
+        } else {
+          lines.push('1) 先和我确认结构（目录 / 页数 / 素材）；')
+          lines.push('2) 写正文前逐项问我四要素：文本框数量、每段内容、字体、字号；')
+          lines.push('   文框/标题样式库里的是默认值，不是定死值：用户本次回答 > 页面补充要求 > 样式默认 > 参考件推断；用户回答后写入 manifest.text.overrides，再按它生成。')
+          lines.push('3) 生成类工具必须等我明确说「可以 / 存 / 做」后再传 confirm，不要自行重试；')
+          lines.push('4) 完成后先给预览，等我在工作台里确认再落盘 / 入库。')
+        }
         lines.push('5) 保存分支由工作台的保存弹窗回答，你不用自己出选项、也不用自己复制/删除文件：你问「存 / 不存」时，工作台会把它换成弹窗（只有「预览 PPT」+ 可存 / 保存到草稿 / 删除并返回），用户点完的结果会作为一条文本回答回到你这里。')
         lines.push('   - 收到「【可存】…」= 已复制到桌面成品目录；「【草稿】…」= 已存进我的草稿并保留当前进程；「【删除并返回】…」= 已删掉本次成品、保留生成前状态。照着继续即可，不要再问一遍存 / 不存。')
         lines.push('   - 如果没收到这条回答（例如会话已结束），按「未落盘」处理：先问我，不要自行复制、移动或删除成品。')
@@ -5434,9 +5463,22 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           // 回合结束时问题还没被回答，说明这次等待已经作废（停止/异常），不能再把浮窗挂着。
           if (event.type === 'turn/end' && pending) pending = null
         }
+        // 页外的全局提问卡可能已经替用户回答了这个问题；本地旧事件不要把它再弹回来。
+        if (pending && run && run.sessionId && !hostQuestion
+          && typeof props.wasQuestionAnsweredRecently === 'function'
+          && props.wasQuestionAnsweredRecently(run.sessionId)) pending = null
         return pending
       })()
       const displayQuestion = hostQuestion || pendingQuestion
+      const questionVisibleInPage = Boolean(displayQuestion || approvalAsk)
+        && view !== 'drafts' && view !== 'gallery' && view !== 'results'
+      React.useEffect(() => {
+        if (typeof props.reportQuestionVisible === 'function') props.reportQuestionVisible(questionVisibleInPage)
+        return undefined
+      }, [questionVisibleInPage, props.reportQuestionVisible])
+      React.useEffect(() => () => {
+        if (typeof props.reportQuestionVisible === 'function') props.reportQuestionVisible(false)
+      }, [props.reportQuestionVisible])
       const waitingForUser = displayQuestion !== null
       const runFinished = !turnRunning && (() => {
         let finished = false
@@ -5452,6 +5494,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setSaveGateNote('')
         }
       }, [runFinished])
+      React.useEffect(() => {
+        // 一单结束后直接把耗时统计展开：慢在哪里（等你回答 / 工具 / 回合）不用再找。
+        if (runFinished && timing.startedAt > 0) setShowTiming(true)
+      }, [runFinished, timing.startedAt])
       const hasSaveQuestion = (() => {
         const questions = displayQuestion && Array.isArray(displayQuestion.questions)
           ? displayQuestion.questions
@@ -6157,6 +6203,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setAnswerSubmitted(true)
           setLastAnswer(text)
           setAnswerNote('已取消等待并发送回答，等待下一轮…')
+          if (typeof props.markQuestionAnswered === 'function') props.markQuestionAnswered(run.sessionId)
         } catch (error) {
           answerSubmittedRef.current = false
           setAnswerNote('发送失败：' + (error && error.message ? error.message : String(error)))
@@ -6221,6 +6268,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setLastAnswer(text)
           setHostQuestion(null)
           setAnswerNote('已提交，等待下一步…')
+          if (typeof props.markQuestionAnswered === 'function') props.markQuestionAnswered(run.sessionId)
           setAnswerMap({})
           rememberAnswers(parts)
         } catch (error) {
@@ -6324,6 +6372,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               throw new Error((payload && payload.error) || 'Host 未接受取消')
             }
             setHostQuestion(null)
+            if (typeof props.markQuestionAnswered === 'function') props.markQuestionAnswered(run.sessionId)
           } else if (pendingQuestion && pendingQuestion.callId) {
             await props.answerQuestion(run.sessionId, pendingQuestion.callId, { answers })
           } else {
@@ -7178,7 +7227,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         ),
         ) : null,
         h('h2', { style: S.title }, 'PPT 效果库工作台'),
-        h('p', { style: S.sub }, '三模式启动器：选模式与素材，一键发起会话；写正文前仍会先问你四要素。'),
+        h('p', { style: S.sub }, settings.preflightAsk !== false
+          ? '三模式启动器：选模式与素材，一键发起会话；开工前集中确认一次，之后连续生成（保存前仍会问）。'
+          : '三模式启动器：选模式与素材，一键发起会话；写正文前仍会先问你四要素。'),
         h('div', { style: S.chips, className: 'w-hide' },
           h('span', { style: S.chip }, toolCount + ' 个 pm_* 工具'),
           h('span', { style: S.chip }, '生成类需二次确认'),
@@ -7199,7 +7250,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               if (scroller) scroller.scrollTo({ top: 0 })
             },
           }, '工作台设置'),
-          h('span', { style: S.cardNote }, '第一次用先看「? 引导」；写正文前仍会先问四要素'),
+          h('span', { style: S.cardNote }, settings.preflightAsk !== false
+            ? '第一次用先看「? 引导」；开工前集中确认，生成中不再逐项停（保存前仍问）'
+            : '第一次用先看「? 引导」；写正文前仍会先问四要素'),
         ),
         h('div', { style: S.card },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
@@ -8084,6 +8137,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               return summary.map((line) => h('span', { key: line, style: S.chip }, line))
             })(),
           ),
+          settings.preflightAsk !== false
+            ? h('p', { style: { ...S.hint, margin: '0 0 8px' } },
+              '已开启「开工前一次问完」：发起后先集中确认，之后连续生成（生成类工具不再逐项确认）；最后保存确认仍保留。')
+            : null,
           h('div', { style: S.actionsRow },
             lastRun && lastRun.prompt ? h('button', {
               type: 'button', style: S.button,
@@ -8104,7 +8161,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           showPrompt ? h('pre', { style: S.preview }, prompt) : null,
           run && (run.phase === 'confirm' || permissionAsk) ? h('div', { style: { ...S.preview, whiteSpace: 'normal' } },
             h('p', { style: { margin: 0 } },
-              '将创建一个后台会话并发送当前提示词。生成类工具仍会等你确认，不会自动落盘。'),
+              settings.preflightAsk !== false
+                ? '将创建一个后台会话并发送当前提示词。已开启「开工前一次问完」：开工确认后生成过程不再逐项停，最后保存确认仍保留。'
+                : '将创建一个后台会话并发送当前提示词。生成类工具仍会等你确认，不会自动落盘。'),
             permissionAsk ? h('div', null,
               h('p', { style: { ...S.hint, margin: '6px 0 4px' } },
                 '这一步需要完全权限（PowerPoint、素材目录、临时目录读写）。确认后立即创建会话。'),
@@ -9096,6 +9155,21 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               placeholder: '如 桌面\\Deepseek的ppt',
               onChange: (event) => updateSetting('outputDir', event.target.value),
             }),
+            h('label', {
+              style: { display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 14, cursor: 'pointer' },
+            },
+              h('input', {
+                type: 'checkbox',
+                checked: settings.preflightAsk !== false,
+                onChange: (event) => updateSetting('preflightAsk', event.target.checked),
+                style: { marginTop: 2 },
+              }),
+              h('span', { style: { minWidth: 0 } },
+                h('span', { style: { display: 'block', fontSize: 12.5, fontWeight: 600 } }, '开工前一次问完（推荐）'),
+                h('span', { style: { display: 'block', fontSize: 11.5, lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)', marginTop: 2 } },
+                  '先只读分析素材，把所有要确认的问题集中问完；需要新写的每页正文由 AI 按论文与素材自动撰写，生成中不再逐项确认（最后保存确认仍保留）。'),
+              ),
+            ),
             h('div', { style: { margin: '14px 0 6px', padding: '7px 10px', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-3)' } },
               h('div', { style: { fontSize: 12, fontWeight: 600 } }, '② 预览与显示'),
               h('div', { style: { fontSize: 10.5, opacity: 0.65, marginTop: 2 } }, '页面宽度、每页数量、正文字号')),
@@ -9324,6 +9398,49 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         }
             const activeRunSessions = new Set()
         const liveQuestions = new Map()
+        const questionPresenceListeners = new Set()
+        let questionsVisibleOnPage = false
+        const answeredQuestionAt = new Map()
+        try {
+          const rawAnswered = window.localStorage.getItem(ANSWERED_QUESTION_KEY)
+          const savedAnswered = rawAnswered ? JSON.parse(rawAnswered) : null
+          if (savedAnswered && typeof savedAnswered === 'object') {
+            for (const [sessionId, at] of Object.entries(savedAnswered)) {
+              if (typeof at === 'number' && Date.now() - at < 24 * 60 * 60 * 1000) {
+                answeredQuestionAt.set(String(sessionId), at)
+              }
+            }
+          }
+        } catch (_error) { /* ignore */ }
+        const notifyQuestionPresence = () => {
+          for (const listener of [...questionPresenceListeners]) {
+            try { listener() } catch (_error) { /* ignore */ }
+          }
+        }
+        const setQuestionVisibleOnPage = (visible) => {
+          const next = Boolean(visible)
+          if (next === questionsVisibleOnPage) return
+          questionsVisibleOnPage = next
+          notifyQuestionPresence()
+        }
+        const markQuestionAnswered = (sessionId) => {
+          if (!sessionId) return
+          const stamp = Date.now()
+          answeredQuestionAt.set(String(sessionId), stamp)
+          try {
+            const next = {}
+            for (const [key, at] of answeredQuestionAt) {
+              if (typeof at === 'number' && stamp - at < 24 * 60 * 60 * 1000) next[key] = at
+              else answeredQuestionAt.delete(key)
+            }
+            window.localStorage.setItem(ANSWERED_QUESTION_KEY, JSON.stringify(next))
+          } catch (_error) { /* ignore */ }
+        }
+        const wasQuestionAnsweredRecently = (sessionId) => {
+          if (!sessionId) return false
+          const at = answeredQuestionAt.get(String(sessionId))
+          return typeof at === 'number' && Date.now() - at < 24 * 60 * 60 * 1000
+        }
         const bridgeLog = []
         const logBridge = (text) => {
           bridgeLog.push(String(text))
@@ -9333,6 +9450,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         let workbenchSession = null
         const setWorkbenchActive = (active) => {
           workbenchMounts = Math.max(0, workbenchMounts + (active ? 1 : -1))
+          if (workbenchMounts === 0) questionsVisibleOnPage = false
+          notifyQuestionPresence()
         }
         const setActiveSession = (sessionId) => {
           workbenchSession = sessionId ? String(sessionId) : null
@@ -9419,6 +9538,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           if (live) {
             liveQuestions.delete(liveKey)
             live.resolve(answer)
+            markQuestionAnswered(sessionId)
             return true
           }
           const userQuestions = ctx.remote && ctx.remote.userQuestions
@@ -9431,6 +9551,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               + ' run=' + String(sessionId) + ' log=' + bridgeLog.join(' | ') + '）'
             throw new Error('这个问题已不在可回答状态，请打开会话处理' + detail)
           }
+          markQuestionAnswered(sessionId)
           return true
         }
         const watchSession = async (sessionId, onFrame, signal) => {
@@ -9510,7 +9631,13 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             const callId = request && request.wait && request.wait.callId
             const key = String(sessionId) + '\u0000' + (callId ? String(callId) : 'live')
             return new Promise((resolve, reject) => {
-              liveQuestions.set(key, { resolve, reject })
+              liveQuestions.set(key, {
+                resolve,
+                reject,
+                sessionId: String(sessionId),
+                callId: callId ? String(callId) : 'live',
+                questions: Array.isArray(request.questions) ? request.questions : [],
+              })
               logBridge('claimed ' + (callId ? String(callId) : 'live'))
               const signal = request.signal
               if (signal && typeof signal.addEventListener === 'function') {
@@ -9524,6 +9651,360 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           }, { prepend: true })
         }
 
+        const encodeAnswerBatch = (answers) => {
+          const bytes = new TextEncoder().encode(JSON.stringify({ answers }))
+          let binary = ''
+          for (const byte of bytes) binary += String.fromCharCode(byte)
+          return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
+        }
+        const openWorkbenchPanel = () => {
+          try {
+            if (ctx.layout && typeof ctx.layout.selectPanel === 'function') ctx.layout.selectPanel(PANEL_ID)
+          } catch (_error) { /* ignore */ }
+          try { window.dispatchEvent(new CustomEvent('ppt-workbench-open-new')) } catch (_error) { /* ignore */ }
+        }
+        const SAVE_QUESTION_RE = /落盘|保存|可存|存不存|存\s*[/／]\s*不存|要不要存|成品存|存到|存盘/
+
+        // 全局提问浮层：工作台页面被切走、提问卡不在视野里时，这里仍然可以看到并回答。
+        function GlobalQuestionOverlay() {
+          const [, setPresenceTick] = React.useState(0)
+          const [refreshTick, setRefreshTick] = React.useState(0)
+          const [pending, setPending] = React.useState({ questions: [], approvals: [] })
+          const [selected, setSelected] = React.useState({})
+          const [customText, setCustomText] = React.useState({})
+          const [busy, setBusy] = React.useState(false)
+          const [note, setNote] = React.useState('')
+
+          React.useEffect(() => {
+            const listener = () => setPresenceTick((value) => value + 1)
+            questionPresenceListeners.add(listener)
+            return () => { questionPresenceListeners.delete(listener) }
+          }, [])
+
+          const hidden = workbenchMounts > 0 && questionsVisibleOnPage
+          React.useEffect(() => {
+            if (hidden) return undefined
+            let cancelled = false
+            const poll = async () => {
+              const sessions = new Set(activeRunSessions)
+              try {
+                const raw = window.localStorage.getItem(RUN_KEY)
+                const saved = raw ? JSON.parse(raw) : null
+                if (saved && saved.sessionId) sessions.add(String(saved.sessionId))
+              } catch (_error) { /* ignore */ }
+              const found = []
+              const approvals = []
+              for (const sessionId of [...sessions].slice(-8)) {
+                try {
+                  await fetch('/ppt-workbench/claim?session=' + encodeURIComponent(sessionId), { cache: 'no-store' })
+                } catch (_error) { /* ignore */ }
+                try {
+                  const response = await fetch('/ppt-workbench/question?session=' + encodeURIComponent(sessionId), { cache: 'no-store' })
+                  if (response.ok) {
+                    const payload = await response.json()
+                    if (payload && payload.question) {
+                      found.push({
+                        source: 'host', sessionId, callId: payload.question.callId,
+                        questions: Array.isArray(payload.question.questions) ? payload.question.questions : [],
+                      })
+                    }
+                  }
+                } catch (_error) { /* ignore */ }
+                try {
+                  const response = await fetch('/ppt-workbench/approval?session=' + encodeURIComponent(sessionId), { cache: 'no-store' })
+                  if (response.ok) {
+                    const payload = await response.json()
+                    if (payload && payload.approval) approvals.push({ sessionId, ...payload.approval })
+                  }
+                } catch (_error) { /* ignore */ }
+              }
+              const seen = new Set()
+              const merged = []
+              for (const item of found) {
+                const key = item.sessionId + '\u0000' + item.callId
+                if (seen.has(key)) continue
+                seen.add(key)
+                merged.push(item)
+              }
+              for (const [key, entry] of liveQuestions) {
+                if (!entry || typeof entry.sessionId !== 'string') continue
+                const callId = entry.callId || 'live'
+                const dedupe = entry.sessionId + '\u0000' + callId
+                if (seen.has(dedupe)) continue
+                seen.add(dedupe)
+                merged.push({
+                  source: 'live', key, sessionId: entry.sessionId, callId,
+                  questions: Array.isArray(entry.questions) ? entry.questions : [],
+                })
+              }
+              if (!cancelled) setPending({ questions: merged, approvals })
+            }
+            poll()
+            const timer = setInterval(poll, 1200)
+            return () => { cancelled = true; clearInterval(timer) }
+          }, [hidden, refreshTick])
+
+          const headQuestion = pending.questions[0] || null
+          const headApproval = !headQuestion ? (pending.approvals[0] || null) : null
+          const headKey = headQuestion
+            ? (headQuestion.sessionId + '\u0000' + headQuestion.callId)
+            : (headApproval ? ('approval:' + headApproval.sessionId) : '')
+          React.useEffect(() => {
+            setSelected({}); setCustomText({}); setNote(''); setBusy(false)
+          }, [headKey])
+
+          if (hidden) return null
+          if (!headQuestion && !headApproval) return null
+
+          const styleOverlay = {
+            position: 'fixed', inset: 0, zIndex: 6000, background: 'rgba(0,0,0,0.42)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18,
+          }
+          const styleCard = {
+            width: 'min(760px, 94vw)', maxHeight: '86vh', overflow: 'auto',
+            background: 'var(--dsw-alias-bg-layer-2)', color: 'var(--dsw-alias-label-primary)',
+            border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 14,
+            boxShadow: '0 24px 70px rgba(0,0,0,0.38)', padding: 22, whiteSpace: 'normal',
+            fontSize: 13.5, lineHeight: '21px', fontFamily: 'inherit',
+          }
+          const styleButton = {
+            font: 'inherit', fontSize: 13, padding: '6px 12px', borderRadius: 8,
+            border: '1px solid var(--dsw-alias-border-l2)', background: 'transparent',
+            color: 'inherit', cursor: 'pointer',
+          }
+          const stylePrimary = {
+            ...styleButton, background: 'var(--dsw-alias-state-primary, #1d5fa7)',
+            borderColor: 'var(--dsw-alias-state-primary, #1d5fa7)', color: '#fff', fontWeight: 600,
+          }
+          const styleNote = { fontSize: 12, color: 'var(--dsw-alias-label-secondary)', margin: '8px 0 0' }
+
+          if (headQuestion && headQuestion.questions.length === 0) {
+            return h('div', {
+              style: styleOverlay, role: 'dialog', 'aria-modal': 'true',
+              'aria-label': 'PPT 工作台 · 等待你的回答',
+            },
+              h('div', { style: styleCard },
+                h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' } },
+                  h('span', { style: { fontWeight: 700, fontSize: 18 } }, '需要你确认'),
+                  h('span', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } }, 'PPT 工作台 · 会话正在等待回答'),
+                ),
+                h('p', { style: { margin: '10px 0 8px' } },
+                  '这一轮的问题内容没解析出来（可能是工具参数被截断成 MALFORMED_RESPONSE）。请到工作台里按提示继续，或让 AI 重新把问题拆小再问。'),
+                h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
+                  h('button', { type: 'button', style: stylePrimary, onClick: openWorkbenchPanel }, '打开 PPT 工作台'),
+                  h('button', { type: 'button', style: styleButton, onClick: () => setRefreshTick((value) => value + 1) }, '刷新'),
+                ),
+              ),
+            )
+          }
+
+          const isSaveQuestion = headQuestion
+            ? headQuestion.questions.some((q) => SAVE_QUESTION_RE.test(String((q && q.header) || '') + String((q && q.question) || '')))
+            : false
+
+          const renderQuestion = (question, index) => {
+            const options = Array.isArray(question.options) ? question.options : []
+            const multi = question.multiSelect === true || question.multi_select === true
+            const chosen = selected[index] || []
+            const toggle = (label) => {
+              setSelected((previous) => {
+                const current = previous[index] || []
+                const next = current.includes(label)
+                  ? current.filter((item) => item !== label)
+                  : (multi ? [...current, label] : [label])
+                return { ...previous, [index]: next }
+              })
+            }
+            return h('div', {
+              key: 'gq-' + index,
+              style: { border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 10, padding: '10px 12px', marginTop: 10 },
+            },
+              question.header ? h('div', { style: { fontSize: 12, fontWeight: 700, color: 'var(--dsw-alias-label-secondary)', marginBottom: 2 } }, question.header) : null,
+              h('div', { style: { fontSize: 14, fontWeight: 600 } }, String(question.question || '')),
+              question.detail ? h('div', { style: { marginTop: 4, fontSize: 12, color: 'var(--dsw-alias-label-secondary)', whiteSpace: 'pre-wrap' } }, String(question.detail)) : null,
+              options.length > 0 ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 } },
+                options.map((option, optionIndex) => {
+                  const label = typeof option === 'string' ? option : String((option && option.label) || ('选项 ' + (optionIndex + 1)))
+                  const description = typeof option === 'string' ? '' : String((option && option.description) || '')
+                  const active = chosen.includes(label)
+                  return h('button', {
+                    key: 'gq-o-' + optionIndex, type: 'button',
+                    'aria-pressed': active ? 'true' : 'false',
+                    onClick: () => toggle(label),
+                    style: {
+                      textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit',
+                      padding: '7px 10px', borderRadius: 8,
+                      border: '1px solid ' + (active
+                        ? 'var(--dsw-alias-state-primary, #1d5fa7)'
+                        : 'var(--dsw-alias-border-l2)'),
+                      background: active
+                        ? 'var(--dsw-alias-interactive-bg-hover)'
+                        : 'transparent',
+                    },
+                  },
+                    h('span', { style: { display: 'block', fontSize: 13 } }, label),
+                    description ? h('span', { style: { display: 'block', fontSize: 11.5, color: 'var(--dsw-alias-label-secondary)', marginTop: 1 } }, description) : null)
+                }),
+              ) : null,
+              h('input', {
+                type: 'text',
+                'aria-label': '回答',
+                value: customText[index] || '',
+                placeholder: options.length > 0 ? '其他 / 补充说明（可留空）' : '请输入回答',
+                onChange: (event) => {
+                  const value = event.target.value
+                  setCustomText((previous) => ({ ...previous, [index]: value }))
+                },
+                style: {
+                  width: '100%', boxSizing: 'border-box', height: 34, marginTop: 8,
+                  border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 8,
+                  background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 13,
+                  padding: '0 10px', outline: 'none',
+                },
+              }),
+            )
+          }
+
+          const submitQuestion = async () => {
+            if (!headQuestion || busy) return
+            const parts = headQuestion.questions.map((question, index) => ({
+              question,
+              labels: selected[index] || [],
+              text: String(customText[index] || '').trim(),
+            }))
+            const hasOptions = (question) => Array.isArray(question.options) && question.options.length > 0
+            const ready = parts.length > 0 && parts.every((part) => (
+              hasOptions(part.question)
+                ? (part.labels.length > 0 || part.text.length > 0)
+                : part.text.length > 0
+            ))
+            if (!ready) {
+              setNote('请先回答每个问题')
+              return
+            }
+            const multiOf = (question) => question.multiSelect === true || question.multi_select === true
+            const answers = parts.map((part, index) => {
+              const hasOpt = hasOptions(part.question)
+              const selectedLabels = hasOpt && (part.text === '' || multiOf(part.question)) ? part.labels : []
+              const id = String(part.question.id || ('q' + (index + 1)))
+              return part.text === ''
+                ? { id, selected: selectedLabels }
+                : { id, selected: selectedLabels, custom: part.text }
+            })
+            setBusy(true)
+            setNote('')
+            try {
+              if (headQuestion.source === 'live') {
+                const entry = liveQuestions.get(headQuestion.key)
+                if (!entry) throw new Error('这个提问已经结束')
+                liveQuestions.delete(headQuestion.key)
+                entry.resolve({ answers })
+              } else {
+                const response = await fetch('/ppt-workbench/answer?session=' + encodeURIComponent(headQuestion.sessionId)
+                  + '&callId=' + encodeURIComponent(headQuestion.callId)
+                  + '&answers=' + encodeAnswerBatch(answers), { cache: 'no-store' })
+                const payload = await response.json().catch(() => null)
+                if (!response.ok || !payload || payload.ok !== true) {
+                  throw new Error((payload && payload.error) || 'Host 未接受回答')
+                }
+              }
+              markQuestionAnswered(headQuestion.sessionId)
+              setSelected({}); setCustomText({}); setNote('已提交，等待下一步…')
+              setPending((previous) => ({ ...previous, questions: previous.questions.slice(1) }))
+            } catch (error) {
+              setNote('提交失败：' + (error && error.message ? error.message : String(error)))
+            } finally {
+              setBusy(false)
+            }
+          }
+
+          const answerApproval = async (outcome) => {
+            if (!headApproval || busy) return
+            setBusy(true)
+            setNote('')
+            try {
+              const response = await fetch('/ppt-workbench/approval-answer?session=' + encodeURIComponent(headApproval.sessionId)
+                + '&outcome=' + encodeURIComponent(outcome), { cache: 'no-store' })
+              const payload = await response.json().catch(() => null)
+              if (!response.ok || !payload || payload.ok !== true) {
+                throw new Error((payload && payload.error) || '审批提交失败')
+              }
+              setPending((previous) => ({ ...previous, approvals: previous.approvals.slice(1) }))
+            } catch (error) {
+              setNote('提交失败：' + (error && error.message ? error.message : String(error)))
+            } finally {
+              setBusy(false)
+            }
+          }
+
+          if (headQuestion) {
+            return h('div', {
+              style: styleOverlay, role: 'dialog', 'aria-modal': 'true',
+              'aria-label': 'PPT 工作台 · 等待你的回答',
+            },
+              h('div', { style: styleCard },
+                h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' } },
+                  h('span', { style: { fontWeight: 700, fontSize: 18 } }, isSaveQuestion ? '需要保存确认' : '需要你确认'),
+                  h('span', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } }, 'PPT 工作台 · 会话正在等待回答'),
+                  h('span', { style: { marginLeft: 'auto', fontSize: 12, color: 'var(--dsw-alias-label-tertiary)' } },
+                    pending.questions.length > 1 ? '还有 ' + (pending.questions.length - 1) + ' 个提问' : ''),
+                ),
+                isSaveQuestion
+                  ? h('div', null,
+                    h('p', { style: { margin: '10px 0 8px' } },
+                      '这是成品保存确认。工作台里有「预览 PPT / 可存 / 保存到草稿 / 删除并返回」按钮；请到工作台里处理，避免保存动作被简化掉。'),
+                    headQuestion.questions.length > 0
+                      ? h('div', { style: { margin: '10px 0 12px', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--dsw-alias-border-l2)', fontSize: 12.5, color: 'var(--dsw-alias-label-secondary)', whiteSpace: 'pre-wrap' } },
+                        headQuestion.questions.map((question) => [question.header, question.question].filter(Boolean).join(' · ')).join('\n'))
+                      : null,
+                    h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
+                      h('button', { type: 'button', style: stylePrimary, onClick: openWorkbenchPanel }, '打开 PPT 工作台'),
+                      h('button', { type: 'button', style: styleButton, onClick: () => setRefreshTick((value) => value + 1) }, '刷新'),
+                    ),
+                  )
+                  : h('div', null,
+                    h('p', { style: { margin: '4px 0 0', color: 'var(--dsw-alias-label-secondary)' } },
+                      '工作台正在等你回答；切换了页面也不会丢。回答后 agent 会继续。'),
+                    headQuestion.questions.map(renderQuestion),
+                    h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14, alignItems: 'center' } },
+                      h('button', { type: 'button', style: stylePrimary, disabled: busy, onClick: submitQuestion }, busy ? '提交中…' : '提交回答'),
+                      h('button', { type: 'button', style: styleButton, onClick: openWorkbenchPanel }, '打开 PPT 工作台'),
+                      h('button', { type: 'button', style: styleButton, onClick: () => setRefreshTick((value) => value + 1) }, '刷新'),
+                    ),
+                  ),
+                note ? h('p', { style: { ...styleNote, color: /失败|错误/.test(note) ? 'var(--dsw-alias-label-danger, #c0392b)' : styleNote.color } }, note) : null,
+              ),
+            )
+          }
+
+          return h('div', {
+            style: styleOverlay, role: 'dialog', 'aria-modal': 'true',
+            'aria-label': 'PPT 工作台 · 需要你的授权',
+          },
+            h('div', { style: styleCard },
+              h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' } },
+                h('span', { style: { fontWeight: 700, fontSize: 18 } }, '需要你的授权'),
+                h('span', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } }, 'PPT 工作台 · 会话正在等待你的决定'),
+              ),
+              h('p', { style: { margin: '10px 0 4px', whiteSpace: 'pre-wrap' } },
+                headApproval.displayReason || headApproval.reason || '这次操作需要你的确认。'),
+              headApproval.tool ? h('p', { style: { margin: '0', fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } }, '工具：' + headApproval.tool) : null,
+              h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 } },
+                h('button', { type: 'button', style: stylePrimary, disabled: busy, onClick: () => answerApproval('allowed-once') }, busy ? '提交中…' : '允许一次'),
+                h('button', { type: 'button', style: styleButton, disabled: busy, onClick: () => answerApproval('rejected') }, '拒绝'),
+                h('button', { type: 'button', style: styleButton, onClick: openWorkbenchPanel }, '打开 PPT 工作台'),
+              ),
+              note ? h('p', { style: { ...styleNote, color: 'var(--dsw-alias-label-danger, #c0392b)' } }, note) : null,
+            ),
+          )
+        }
+
+        ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+          name: 'shell.overlay',
+          id: 'ppt-effects-workbench-question-overlay',
+          order: 900,
+          label: 'PPT 工作台提问',
+        }, () => h(PanelBoundary, null, h(GlobalQuestionOverlay))))
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist',
           id: PANEL_ID,
@@ -9533,7 +10014,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main',
           key: PANEL_ID,
-        }, (slotProps) => h(PanelBoundary, null, h(WorkbenchSection, { openPath, openPpt, startSession, probeHost, runWorkflow, openSession, watchSession, cancelRun, answerSession, answerQuestion, hasLiveQuestion, setWorkbenchActive, setActiveSession, getBridgeLog: () => bridgeLog.slice(-4), page: true, close: slotProps.close }))))
+        }, (slotProps) => h(PanelBoundary, null, h(WorkbenchSection, { openPath, openPpt, startSession, probeHost, runWorkflow, openSession, watchSession, cancelRun, answerSession, answerQuestion, hasLiveQuestion, setWorkbenchActive, setActiveSession, reportQuestionVisible: setQuestionVisibleOnPage, wasQuestionAnsweredRecently, markQuestionAnswered, getBridgeLog: () => bridgeLog.slice(-4), page: true, close: slotProps.close }))))
       },
     }
   },

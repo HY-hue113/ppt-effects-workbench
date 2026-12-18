@@ -708,5 +708,17 @@ check(source.includes('setMode(choice.mode)') && source.includes('if (choice.fre
   && source.includes('openTour()'), '选完会切到对应模式/路径再开始引导')
 check((source.match(/onClick: openTourMenu/g) || []).length === 2,
   '顶栏「? 引导」和帮助页「重看新手导引」都先出选择浮窗')
+// 开工前一次问完 + 全局提问浮层（2026-12-18）
+check(source.includes('preflightAsk: true') && source.includes('开工前一次问完（推荐）')
+  && source.includes('【开工前集中确认') && source.includes('生成类工具可以直接传 confirm:true')
+  && source.includes('不再逐项确认'),
+  '开工前一次问完：设置项 + 提示词 + 生成类工具一次授权')
+check(source.includes("ctx.slots.inject('shell.overlay'")
+  && source.includes("id: 'ppt-effects-workbench-question-overlay'")
+  && source.includes('function GlobalQuestionOverlay')
+  && source.includes('questionVisibleInPage'),
+  '全局提问浮层注册在 shell.overlay，并与工作台页面可见性协调')
+check(source.includes('ppt-workbench-open-new') && source.includes('ctx.layout.selectPanel'),
+  '全局浮层可切回 PPT 工作台新建视图处理保存确认')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
