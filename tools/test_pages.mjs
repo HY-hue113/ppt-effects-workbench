@@ -745,6 +745,18 @@ check(source.includes("ctx.slots.inject('shell.overlay'")
   '全局提问浮层注册在 shell.overlay，并与工作台页面可见性协调')
 check(source.includes('ppt-workbench-open-new') && source.includes('ctx.layout.selectPanel'),
   '全局浮层可切回 PPT 工作台新建视图处理保存确认')
+const overlayStyleAt = source.indexOf('const styleOverlay = {')
+const overlayStyleSrc = overlayStyleAt >= 0 ? source.slice(overlayStyleAt, overlayStyleAt + 500) : ''
+check(overlayStyleSrc.includes("pointerEvents: 'auto'"),
+  '全局浮层根开启 pointer-events（shell.overlay 层本身是点击穿透）')
+check((source.match(/onClick: dismissQuestion/g) || []).length >= 4
+  && source.includes("setDismissedKey('')") && source.includes("'待确认 · 打开'")
+  && source.includes('可点「稍后处理」收起浮层'),
+  '全局浮层可收起为待确认入口，导航失败时不把人锁死')
+check(source.includes("自由创作还没建组合稿：先在「打开编辑器」里排页")
+  && source.includes("组合稿还没提交：先在编辑器里点「提交组合稿」")
+  && source.includes("组合稿还是 0 页：先在编辑器里排页并提交"),
+  '自由创作未建/未提交组合稿时不空跑，开始制作会给可见提示')
 check(source.includes("inject: ['slots', 'remote', 'remote.session', 'remote.userQuestions', 'sessions', 'uiWorkspace', 'layout']"),
   '客户端插件注入 layout 服务，浮层才能切换主面板')
 check(source.includes('pendingWorkbenchOpenNew') && source.includes('const openPendingQuestion = () => {')
@@ -764,7 +776,8 @@ check(source.includes("const UI_STATE_KEY = 'ppt-workbench-ui-v1'")
   && source.includes('setStep(stepPlanFor(mode, freeLegacy).length)'),
   '切回工作台保留模式/步骤/视图/当前阶段，并跳到等待确认的末步')
 check(source.includes('const confirmStepVisible = view === \'new\' && stepIndex >= stepPlan.length')
-  && source.includes('questionVisibleInPage = (Boolean(displayQuestion) && confirmStepVisible)'),
+  && source.includes('questionVisibleInPage = (Boolean(displayQuestion) && confirmStepVisible)')
+  && source.includes('|| Boolean(approvalAsk)'),
   '确认弹窗只在确认步骤可见时才向全局浮层报告“页面可见”')
 check(source.includes("id: 'stage-free-editor'") && source.includes("['stage-free-editor', '打开编辑器']")
   && source.includes("['stage-free-pages', '排页序']")
@@ -775,6 +788,9 @@ check(source.includes("'stage-free-editor': 3") && source.includes("'stage-free-
   && source.includes("'stage-free-material': 4")
   && source.includes("if (id === 'stage-run') setStep(stepPlanFor(mode, freeLegacy).length)"),
   '工作进度条点步骤目标前先切到对应步骤，卡片不会被步骤门禁藏住')
+check(source.includes('const stageContextRef = React.useRef(`${mode}|${freeLegacy}|${freePath}`)')
+  && source.includes("setActiveStage('stage-run')"),
+  '切换模式/路径/新运行后清掉旧阶段高亮，不把旧阶段标成当前阶段')
 check(source.includes('const stillRunning = !turnedOver && saved.cleared !== true && (fresh || open.size > 0)')
   && source.includes('const waitingOnUserOrTool = Boolean(waitingForUser || (lastStep && lastStep.done === false))')
   && source.includes('if (waitingOnUserOrTool) return'),
@@ -782,5 +798,9 @@ check(source.includes('const stillRunning = !turnedOver && saved.cleared !== tru
 check(source.includes('cleared: runCleared') && source.includes('setRunCleared(saved.cleared === true)')
   && source.includes('setRunCleared(true)') && source.includes("if (frame.kind === 'event') setRunCleared(false)"),
   '手动清除运行状态不会被跨会话恢复重新弹成运行中')
+check(source.includes('const persistRunSnapshot = (overrides = {}) => {')
+  && source.includes('persistRunSnapshot({ cleared: true })')
+  && source.includes('persistRunSnapshot()'),
+  '手动清除运行状态立刻落盘，不等 600ms 防抖')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

@@ -2837,7 +2837,6 @@ async function readJsonResponse(response, label) {
           }, forceStep < 1 ? '我知道，仍要存' : '再点一次确认保存')
           : h('button', {
             type: 'button', style: S.primary,
-            disabled: props.busy,
             onClick: () => verifyAndSave(false),
             disabled: props.busy || verifyBusy,
           }, verifyBusy ? '校验中…' : (props.busy ? '处理中…' : '可存')),
@@ -3507,6 +3506,13 @@ async function readJsonResponse(response, label) {
         // localStorage 不可用时只保留本次面板内状态
       }
     }, [view, navActive, step, mode, freePath, freeLegacy, activeStage])
+    const stageContextRef = React.useRef(`${mode}|${freeLegacy}|${freePath}`)
+    React.useEffect(() => {
+      const next = `${mode}|${freeLegacy}|${freePath}`
+      if (stageContextRef.current === next) return
+      stageContextRef.current = next
+      setActiveStage('')
+    }, [mode, freeLegacy, freePath])
     React.useEffect(() => {
       const openPendingQuestion = () => {
         pendingWorkbenchOpenNew = false
@@ -5445,7 +5451,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
       // 此时不能对全局浮层谎报“页面里可见”，否则两边都把问题藏掉。
       const confirmStepVisible = view === 'new' && stepIndex >= stepPlan.length
       const questionVisibleInPage = (Boolean(displayQuestion) && confirmStepVisible)
-        || (Boolean(approvalAsk) && view !== 'drafts' && view !== 'gallery' && view !== 'results')
+        || Boolean(approvalAsk)
       React.useEffect(() => {
         if (typeof props.reportQuestionVisible === 'function') props.reportQuestionVisible(questionVisibleInPage)
         return undefined
@@ -5504,10 +5510,31 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         }, 10000)
         return () => clearInterval(timer)
       }, [generating, waitingOnUserOrTool])
+      const persistRunSnapshot = (overrides = {}) => {
+        if (!run || !run.sessionId) return
+        try {
+          window.localStorage.setItem(RUN_KEY, JSON.stringify({
+            sessionId: run.sessionId,
+            stopped: run.stopped === true,
+            events: runEvents.slice(-80),
+            stats: runStats,
+            lastAnswer,
+            submitted: answerSubmitted,
+            cleared: runCleared === true,
+            runId: runIdRef.current,
+            savedAt: Date.now(),
+            ...overrides,
+          }))
+        } catch (_error) {
+          // Storage may be unavailable; the run still works for this view.
+        }
+      }
       const clearRunFlags = () => {
         setRunCleared(true)
         setRunActive(false)
         setTurnRunning(false)
+        // 立刻落盘，不把「手动清除」留给 600ms 防抖。
+        persistRunSnapshot({ cleared: true })
       }
       const resultFiles = (() => {
         const seen = new Set()
@@ -6658,6 +6685,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           + '保存后单独打印一行【成品】<绝对路径>，预览图跟成品放同一目录。'
         resetTiming()
         setRun({ phase: 'running' })
+        setActiveStage('stage-run')
         setRunEvents([])
         setTurnRunning(false)
         setRunActive(true)
@@ -6767,21 +6795,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
       React.useEffect(() => {
         if (!restoredRef.current || !run || !run.sessionId) return undefined
         const timer = setTimeout(() => {
-          try {
-            window.localStorage.setItem(RUN_KEY, JSON.stringify({
-              sessionId: run.sessionId,
-              stopped: run.stopped === true,
-              events: runEvents.slice(-80),
-              stats: runStats,
-              lastAnswer,
-              submitted: answerSubmitted,
-              cleared: runCleared,
-              runId: runIdRef.current,
-              savedAt: Date.now(),
-            }))
-          } catch (_error) {
-            // Storage may be unavailable; the run still works for this view.
-          }
+          persistRunSnapshot()
         }, 600)
         return () => clearTimeout(timer)
       }, [run, runEvents, runStats, lastAnswer, answerSubmitted, runCleared])
@@ -6846,6 +6860,18 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
       }
 
       const requestStart = () => {
+        if (mode === 'free' && !freeLegacy) {
+          if (!compose) {
+            setFeedback('自由创作还没建组合稿：先在「打开编辑器」里排页，再提交组合稿，最后开始制作。')
+            return
+          }
+          if (!compose.pageCount || !compose.submittedAt) {
+            setFeedback(!compose.pageCount
+              ? '组合稿还是 0 页：先在编辑器里排页并提交，再开始制作。'
+              : '组合稿还没提交：先在编辑器里点「提交组合稿」，再开始制作。')
+            return
+          }
+        }
         const need = imageNeedCount
         const have = imageLines.length
         setImageAdjust(null)
@@ -9644,6 +9670,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           const [customText, setCustomText] = React.useState({})
           const [busy, setBusy] = React.useState(false)
           const [note, setNote] = React.useState('')
+          const [dismissedKey, setDismissedKey] = React.useState('')
 
           React.useEffect(() => {
             const listener = () => setPresenceTick((value) => value + 1)
@@ -9729,6 +9756,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           const styleOverlay = {
             position: 'fixed', inset: 0, zIndex: 6000, background: 'rgba(0,0,0,0.42)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18,
+            // shell.overlay 本身是 click-through；这个条目要自己接管指针事件，按钮才点得到。
+            pointerEvents: 'auto',
           }
           const styleCard = {
             width: 'min(760px, 94vw)', maxHeight: '86vh', overflow: 'auto',
@@ -9753,7 +9782,20 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           }
           const openWorkbenchSafely = () => {
             if (openWorkbenchPanel()) return
-            setNote('打开工作台失败：请点左侧「PPT 工作台」入口，或刷新页面后重试。')
+            setNote('打开工作台失败：可点「稍后处理」收起浮层，再从左侧「PPT 工作台」入口进入；或刷新页面后重试。')
+          }
+          const dismissQuestion = () => setDismissedKey(headKey)
+
+          if (dismissedKey && dismissedKey === headKey) {
+            return h('div', {
+              style: {
+                position: 'fixed', right: 18, bottom: 18, zIndex: 6000, pointerEvents: 'auto',
+              },
+            },
+              h('button', {
+                type: 'button', style: { ...stylePrimary, boxShadow: '0 10px 30px rgba(0,0,0,0.28)' },
+                onClick: () => setDismissedKey(''),
+              }, '待确认 · 打开'))
           }
 
           if (headQuestion && headQuestion.questions.length === 0) {
@@ -9771,6 +9813,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
                   h('button', { type: 'button', style: stylePrimary, onClick: openWorkbenchSafely }, '打开 PPT 工作台'),
                   h('button', { type: 'button', style: styleButton, onClick: refreshQuestions }, '刷新'),
+                  h('button', { type: 'button', style: styleButton, onClick: dismissQuestion }, '稍后处理'),
                 ),
                 note ? h('p', { style: { ...styleNote, color: /失败|错误/.test(note) ? 'var(--dsw-alias-label-danger, #c0392b)' : styleNote.color } }, note) : null,
               ),
@@ -9939,6 +9982,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                     h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
                       h('button', { type: 'button', style: stylePrimary, onClick: openWorkbenchSafely }, '打开 PPT 工作台'),
                       h('button', { type: 'button', style: styleButton, onClick: refreshQuestions }, '刷新'),
+                      h('button', { type: 'button', style: styleButton, onClick: dismissQuestion }, '稍后处理'),
                     ),
                   )
                   : h('div', null,
@@ -9949,6 +9993,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                       h('button', { type: 'button', style: stylePrimary, disabled: busy, onClick: submitQuestion }, busy ? '提交中…' : '提交回答'),
                       h('button', { type: 'button', style: styleButton, onClick: openWorkbenchSafely }, '打开 PPT 工作台'),
                       h('button', { type: 'button', style: styleButton, onClick: refreshQuestions }, '刷新'),
+                      h('button', { type: 'button', style: styleButton, onClick: dismissQuestion }, '稍后处理'),
                     ),
                   ),
                 note ? h('p', { style: { ...styleNote, color: /失败|错误/.test(note) ? 'var(--dsw-alias-label-danger, #c0392b)' : styleNote.color } }, note) : null,
@@ -9972,6 +10017,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 h('button', { type: 'button', style: stylePrimary, disabled: busy, onClick: () => answerApproval('allowed-once') }, busy ? '提交中…' : '允许一次'),
                 h('button', { type: 'button', style: styleButton, disabled: busy, onClick: () => answerApproval('rejected') }, '拒绝'),
                 h('button', { type: 'button', style: styleButton, onClick: openWorkbenchSafely }, '打开 PPT 工作台'),
+                h('button', { type: 'button', style: styleButton, onClick: dismissQuestion }, '稍后处理'),
               ),
               note ? h('p', { style: { ...styleNote, color: 'var(--dsw-alias-label-danger, #c0392b)' } }, note) : null,
             ),
