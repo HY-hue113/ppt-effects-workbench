@@ -1,7 +1,7 @@
-# 效果目录（effect-catalog）接收契约 v0
+# 效果目录（effect-catalog）接收契约 v1
 
-> 2026-12-18，工作台侧草案。目的：效果库入库一个新效果后，skill 与工作台都能从**同一份目录**发现它；工作台不再自己维护一份效果清单。
-> 这份契约先由工作台侧提出，**待效果库会话确认/调整**。效果库仍是唯一真源；工作台只读、不写库。
+> 2026-12-18 工作台侧草案；2026-12-19 效果库会话已产出首版（`3ad4b22`），工作台按本版接入。目的：效果库入库一个新效果后，skill 与工作台都能从**同一份目录**发现它；工作台不再自己维护一份效果清单。
+> 效果库仍是唯一真源；工作台只读、不写库。
 
 ## 文件位置与读取方式
 
@@ -18,6 +18,7 @@
 {
   "catalogVersion": 1,
   "generatedAt": "2026-12-18T14:00:00+08:00",
+  "previewRoot": "free/previews",
   "library": { "version": "1.0.0", "gitHead": "7e8dc2d" },
   "effects": [
     {
@@ -27,7 +28,7 @@
       "kind": "page",
       "summary": "一句话说明",
       "frames": 3,
-      "shotDir": "previews/effects/024_新效果名",
+      "shotDir": "effects/024_新效果名",
       "status": { "library": "ready", "skill": "ready", "workbench": "pending" }
     },
     {
@@ -37,7 +38,7 @@
       "kind": "page",
       "summary": "一句话说明",
       "frames": 2,
-      "shotDir": "previews/effects/025_新效果名",
+      "shotDir": "effects/025_新效果名",
       "status": { "library": "ready", "skill": "ready", "workbench": "ready" }
     }
   ]
@@ -53,6 +54,7 @@
 | `catalogVersion` | 是 | 当前固定为 `1`；字段不兼容时升版本 |
 | `effects` | 是 | 效果条目数组 |
 | `generatedAt` | 否 | ISO 时间 |
+| `previewRoot` | 工作台就绪时 | 预览包根，相对 default-workspace；当前为 `free/previews` |
 | `library` | 否 | `{ version, gitHead }`，方便工作台提示兼容版本 |
 
 ### 每个 effect
@@ -66,7 +68,7 @@
 | `summary` | 是 | 一句话说明 |
 | `status` | 是 | `{ library, skill, workbench }`，每项为 `ready` / `pending` / `blocked` |
 | `frames` | 工作台就绪时必填 | 预览帧数，≥ 1 |
-| `shotDir` | 工作台就绪时必填 | 预览目录；沿用工作台现有预览约定（相对预览包根） |
+| `shotDir` | 工作台就绪时必填 | 预览目录；相对 `previewRoot`（如 `effects/024_新效果名`） |
 | `layout` / `palette` | 否 | 学术模式的版式/配色元数据 |
 | `versions` | 否 | 多版本（如 019）的 `{ label, dir, frames }` 子目录 |
 | `skill` | 否 | 给 skill 的路径提示，例如 `{ spec, recipe }` |
@@ -88,5 +90,9 @@
 ## 当前实现范围
 
 - 已实现：`lib/effect-catalog.js` 的校验/读取；Host 路由 `/ppt-workbench/effect-catalog`；`tools/test_effect_catalog.mjs` 校验测试。
-- 尚未实现：工作台客户端从该目录动态渲染效果列表/预览。等库侧产出第一份目录（或确认字段）后再接。
-- `shotDir` 的预览基路径、是否需要独立 `skill` 字段、学术模板条目怎么建模，均待库会话确认；确认后可以升 `catalogVersion` 或补字段。
+- 已实现（2026-12-19）：工作台客户端在「设置 → 高级」增加「动态读取效果库目录（实验）」开关（**默认关闭**）；开启后只叠加 `status.workbench = ready` 的目录条目，现有静态效果列表作为 fallback 保留。目录读取失败、`previewRoot` 不在 `free/` 下、条目缺少可用预览路径时，不生成坏路径，回退静态列表。
+- 接入决定：
+  - `previewRoot` 相对 default-workspace；工作台去掉开头 `free/` 后拼 `shotDir`，走现有 `/ppt-workbench/free-shot`（当前 `free/previews` + `effects/...` → `previews/effects/...`）。
+  - 已有 23 条动效保留工作台旧 id / 缩略图；`效果23` 通过 `libraryId: 023` 匹配并保留旧 id `023`；新增 ready 条目使用目录 id。`versions` 暂不消费，`效果19` 沿用静态双版本入口。
+  - 学术 8 条当前 `workbench = pending`，继续保留静态学术列表；等库侧把学术预览并入预览包并改为 ready 后，无需再改工作台代码即可叠加。
+- 尚待人工验收：开启开关后的真实预览/详情；在验收前保持默认关闭。
