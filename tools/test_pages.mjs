@@ -760,6 +760,13 @@ check(source.includes("自由创作还没建组合稿：先在「打开编辑器
   && source.includes("组合稿还没提交：先在编辑器里点「提交组合稿」")
   && source.includes("组合稿还是 0 页：先在编辑器里排页并提交"),
   '自由创作未建/未提交组合稿时不空跑，开始制作会给可见提示')
+check(source.includes('const activeSessionBusy = Boolean(')
+  && source.includes('run && run.sessionId && (generating || waitingForUser || approvalAsk)')
+  && source.includes('if (activeSessionBusy) return false')
+  && source.includes('if (started === false)')
+  && source.includes('当前会话还在运行或等你确认；同一时间只支持一个进行中的工作台会话')
+  && source.includes('先停止，等它结束（或用「已结束？点这里清除运行状态」）后再清除记录'),
+  '同一时间只支持一个活动工作台会话：开始/继续上次/草稿/清除记录都有可见拦截')
 check(source.includes("inject: ['slots', 'remote', 'remote.session', 'remote.userQuestions', 'sessions', 'uiWorkspace', 'layout']"),
   '客户端插件注入 layout 服务，浮层才能切换主面板')
 check(source.includes('pendingWorkbenchOpenNew') && source.includes('const openPendingQuestion = () => {')

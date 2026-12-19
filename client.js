@@ -2969,7 +2969,11 @@ async function readJsonResponse(response, label) {
         return () => document.removeEventListener('keydown', onKey)
       }, [props.onClose])
       const start = (draft, action) => {
-        props.onStart(draft, action)
+        const started = props.onStart(draft, action)
+        if (started === false) {
+          setNote('当前会话还在运行或等你确认，先处理完再开始新任务。')
+          return
+        }
         props.onClose()
       }
       const saveNow = async (draft) => {
@@ -4246,6 +4250,7 @@ async function readJsonResponse(response, label) {
       }, [view])
 
       const startDraft = (draft, action) => {
+        if (activeSessionBusy) return false
         const path = draft.path
         const name = draft.name || path.split(/[\\/]/).pop() || '草稿.pptx'
         const prompts = {
@@ -4300,6 +4305,7 @@ async function readJsonResponse(response, label) {
         setRun({ phase: 'confirm' })
         setPermissionAsk(true)
         if (typeof jumpStage === 'function') jumpStage('stage-run')
+        return true
       }
 
       const pageStyle = page
@@ -5572,6 +5578,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
       // runActive 从「发起」就置位，直到收到 turn/end：避免首个 turn/start 没订阅到时，
       // 整个回合既没有运行条、又会提前冒出「当前成品」行。
       const generating = Boolean(runActive || turnRunning || (run && run.phase === 'running'))
+      // 工作台只维护一个活动 run；旧会话才需要“切回对应 run”。先阻止同时开第二个进行中的会话。
+      const activeSessionBusy = Boolean(
+        run && run.sessionId && (generating || waitingForUser || approvalAsk)
+      )
       React.useEffect(() => {
         if (!generating) return undefined
         const timer = setInterval(() => setClockTick((value) => value + 1), 1000)
@@ -6829,6 +6839,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         return () => clearTimeout(timer)
       }, [run, runEvents, runStats, lastAnswer, answerSubmitted, runCleared])
       const clearRun = () => {
+        if (activeSessionBusy) {
+          setFeedback('当前会话还在运行或等你确认：先停止，等它结束（或用「已结束？点这里清除运行状态」）后再清除记录。')
+          return
+        }
         if (runAbort.current) runAbort.current.abort()
         setRun(null)
         setRunEvents([])
@@ -6889,6 +6903,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
       }
 
       const requestStart = () => {
+        if (activeSessionBusy) {
+          setFeedback('当前会话还在运行或等你确认；同一时间只支持一个进行中的工作台会话。请先处理完，或停止并清除记录后再发起。')
+          return
+        }
         if (mode === 'free' && !freeLegacy) {
           if (!compose) {
             setFeedback('自由创作还没建组合稿：先在「打开编辑器」里排页，再提交组合稿，最后开始制作。')
@@ -8158,6 +8176,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             lastRun && lastRun.prompt ? h('button', {
               type: 'button', style: S.button,
               onClick: () => {
+                if (activeSessionBusy) {
+                  setFeedback('当前会话还在运行或等你确认；同一时间只支持一个进行中的工作台会话。请先处理完，或停止并清除记录后再发起。')
+                  return
+                }
                 setPendingRunPrompt(lastRun.prompt)
                 setRun({ phase: 'confirm' })
                 setFeedback('已载入上次提示词（' + new Date(lastRun.at).toLocaleString() + '），确认后发送。')
