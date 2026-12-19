@@ -637,4 +637,5 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 - **运行态首帧恢复**：`deriveRunUi` 在组件初始化时同步恢复运行状态/事件/统计/回答，不再等 `useEffect` 才点亮；切会话/面板回来顶部进度不先空闲再跳运行。
 - **保存确认/已回答记忆**：`looksLikeSaveQuestion` 只认明确存盘语义，普通保存设置问题不再被误当最终保存门禁；已回答记忆按 callId 记录，会话级兜底缩到 2 分钟，避免同会话后续问题被 24h 抑制。
 - **全局浮层轮询**：加 in-flight 守卫防止慢请求叠加，effect 清理后不再回写；刷新提示改为「已发起重新检查」；全部读取失败会在浮层显示重试提示，轮询间隔降到 1.5s。
+- **浮层主题 token**：`label-tertiary` / `interactive-bg-hover` 不在宿主主题目录，补了二级文字/浮层背景 fallback。
 - 方案与分轮记录见 [SELF-AUDIT.md](SELF-AUDIT.md)。
