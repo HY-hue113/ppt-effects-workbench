@@ -9709,6 +9709,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           const [customText, setCustomText] = React.useState({})
           const [busy, setBusy] = React.useState(false)
           const [note, setNote] = React.useState('')
+          const [pollError, setPollError] = React.useState('')
           const [dismissedKey, setDismissedKey] = React.useState('')
 
           React.useEffect(() => {
@@ -9734,6 +9735,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               } catch (_error) { /* ignore */ }
               const found = []
               const approvals = []
+              let readOk = 0
+              let failedReads = 0
               for (const sessionId of [...sessions].slice(-8)) {
                 try {
                   await fetch('/ppt-workbench/claim?session=' + encodeURIComponent(sessionId), { cache: 'no-store' })
@@ -9741,6 +9744,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 try {
                   const response = await fetch('/ppt-workbench/question?session=' + encodeURIComponent(sessionId), { cache: 'no-store' })
                   if (response.ok) {
+                    readOk += 1
                     const payload = await response.json()
                     if (payload && payload.question) {
                       found.push({
@@ -9748,15 +9752,20 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                         questions: Array.isArray(payload.question.questions) ? payload.question.questions : [],
                       })
                     }
+                  } else {
+                    failedReads += 1
                   }
-                } catch (_error) { /* ignore */ }
+                } catch (_error) { failedReads += 1 }
                 try {
                   const response = await fetch('/ppt-workbench/approval?session=' + encodeURIComponent(sessionId), { cache: 'no-store' })
                   if (response.ok) {
+                    readOk += 1
                     const payload = await response.json()
                     if (payload && payload.approval) approvals.push({ sessionId, ...payload.approval })
+                  } else {
+                    failedReads += 1
                   }
-                } catch (_error) { /* ignore */ }
+                } catch (_error) { failedReads += 1 }
               }
               const seen = new Set()
               const merged = []
@@ -9777,13 +9786,18 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                   questions: Array.isArray(entry.questions) ? entry.questions : [],
                 })
               }
-              if (!cancelled) setPending({ questions: merged, approvals })
+              if (!cancelled) {
+                setPending({ questions: merged, approvals })
+                setPollError(failedReads > 0 && readOk === 0
+                  ? '读取会话状态失败，稍后会自动重试；也可以点刷新。'
+                  : '')
+              }
               } finally {
                 polling = false
               }
             }
             poll()
-            const timer = setInterval(poll, 1200)
+            const timer = setInterval(poll, 1500)
             return () => { cancelled = true; clearInterval(timer) }
           }, [hidden, refreshTick])
 
@@ -9822,6 +9836,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             borderColor: 'var(--dsw-alias-state-primary, #1d5fa7)', color: '#fff', fontWeight: 600,
           }
           const styleNote = { fontSize: 12, color: 'var(--dsw-alias-label-secondary)', margin: '8px 0 0' }
+          const pollNote = pollError
+            ? h('p', { style: { ...styleNote, color: 'var(--dsw-alias-label-danger, #c0392b)' } }, pollError)
+            : null
           const refreshQuestions = () => {
             setRefreshTick((value) => value + 1)
             setNote('已发起重新检查；如果提示还在，说明会话仍在等待回答，或读取会话状态失败后会自动重试。')
@@ -9861,6 +9878,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                   h('button', { type: 'button', style: styleButton, onClick: refreshQuestions }, '刷新'),
                   h('button', { type: 'button', style: styleButton, onClick: dismissQuestion }, '稍后处理'),
                 ),
+                pollNote,
                 note ? h('p', { style: { ...styleNote, color: /失败|错误/.test(note) ? 'var(--dsw-alias-label-danger, #c0392b)' : styleNote.color } }, note) : null,
               ),
             )
@@ -10042,6 +10060,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                       h('button', { type: 'button', style: styleButton, onClick: dismissQuestion }, '稍后处理'),
                     ),
                   ),
+                pollNote,
                 note ? h('p', { style: { ...styleNote, color: /失败|错误/.test(note) ? 'var(--dsw-alias-label-danger, #c0392b)' : styleNote.color } }, note) : null,
               ),
             )
@@ -10065,6 +10084,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 h('button', { type: 'button', style: styleButton, onClick: openWorkbenchSafely }, '打开 PPT 工作台'),
                 h('button', { type: 'button', style: styleButton, onClick: dismissQuestion }, '稍后处理'),
               ),
+              pollNote,
               note ? h('p', { style: { ...styleNote, color: 'var(--dsw-alias-label-danger, #c0392b)' } }, note) : null,
             ),
           )

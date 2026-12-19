@@ -771,8 +771,14 @@ check(source.includes('const refreshQuestions = () => {')
   '保存确认浮层「刷新」有可见反馈')
 check(source.includes('let polling = false')
   && source.includes('if (polling || cancelled) return')
-  && source.includes("if (!cancelled) setPending({ questions: merged, approvals })"),
+  && source.includes('setPending({ questions: merged, approvals })'),
   '全局浮层轮询不会重入叠加，慢请求时不越积越多')
+check(source.includes('const [pollError, setPollError] = React.useState(\'\')')
+  && source.includes('failedReads > 0 && readOk === 0')
+  && source.includes('读取会话状态失败，稍后会自动重试；也可以点刷新。')
+  && source.includes('const pollNote = pollError')
+  && source.includes('setInterval(poll, 1500)'),
+  '浮层多会话轮询失败会可见提示，轮询间隔降到 1.5s')
 check(source.includes("const UI_STATE_KEY = 'ppt-workbench-ui-v1'")
   && source.includes('const [uiRestore] = React.useState(loadUiState)')
   && source.includes('window.localStorage.setItem(UI_STATE_KEY, JSON.stringify({')
