@@ -900,5 +900,85 @@ check(source.includes('const markQuestionAnswered = (sessionId, callId) => {')
   && source.includes('props.markQuestionAnswered(run.sessionId, hostQuestion.callId)')
   && source.includes('markQuestionAnswered(headQuestion.sessionId, headQuestion.callId)'),
   '已回答记忆按 callId+短时兜底，24h 内同会话新问题不会被旧回答压掉')
+
+// 效果目录消费：目录纯函数合并 + 开关/fallback 接线
+const mergeStart = source.indexOf('    const mergeCatalogEffects = (staticList, catalog) => {')
+const mergeEnd = source.indexOf('    // END EFFECT CATALOG MERGE (pure)', mergeStart)
+const mergeSlice = mergeStart >= 0 && mergeEnd > mergeStart ? source.slice(mergeStart, mergeEnd) : ''
+let mergeCatalog = null
+try {
+  mergeCatalog = mergeSlice ? new Function(mergeSlice + '\nreturn mergeCatalogEffects')() : null
+} catch (_error) {
+  mergeCatalog = null
+}
+const staticSample = [
+  { id: '效果1', group: 'motion', kind: 'page', layout: null, palette: null, name: '旧名', summary: '旧说明', thumb: 'THUMB1', frames: 2, shotDir: 'previews/effects/001_旧', versions: [{ label: '旧', dir: 'previews/effects/001_旧/v1', frames: 2 }] },
+  { id: '023', group: 'motion', kind: 'page', layout: null, palette: null, name: '形状', summary: '旧', thumb: 'THUMB23', frames: 19, shotDir: 'previews/effects/023_旧' },
+  { id: '效果19', group: 'motion', kind: 'page', layout: null, palette: null, name: '双版本', summary: '', thumb: 'THUMB19', frames: 13, shotDir: 'previews/effects/019_旧', versions: [{ label: 'A', dir: 'previews/effects/019_旧/a', frames: 13 }] },
+  { id: '学术导航0', group: 'academic', kind: 'page', layout: '学术导航0', palette: '学术蓝', name: '学术导航0', summary: '', thumb: 'THUMBA', frames: 1, shotDir: '' },
+]
+const sampleCatalog = {
+  catalogVersion: 1,
+  previewRoot: 'free/previews',
+  effects: [
+    { id: '效果1', name: '新名', group: 'motion', kind: 'page', summary: '新说明', frames: 2, shotDir: 'effects/001_新', status: { library: 'ready', skill: 'ready', workbench: 'ready' } },
+    { id: '效果23', libraryId: '023', name: '形状', group: 'motion', kind: 'page', summary: '新', frames: 19, shotDir: 'effects/023_新', status: { library: 'ready', skill: 'ready', workbench: 'ready' } },
+    { id: '效果19', name: '双版本', group: 'motion', kind: 'page', summary: '', frames: 13, shotDir: 'effects/019_新', status: { library: 'ready', skill: 'ready', workbench: 'ready' } },
+    { id: '学术导航0', name: '学术', group: 'academic', kind: 'page', layout: '学术导航0', palette: '学术蓝', summary: '', status: { library: 'ready', skill: 'ready', workbench: 'pending' } },
+    { id: '效果24', name: '新增', group: 'motion', kind: 'page', summary: '新效果', frames: 2, shotDir: 'effects/024_新', status: { library: 'ready', skill: 'ready', workbench: 'ready' } },
+  ],
+}
+const staticBefore = JSON.stringify(staticSample)
+const mergedCatalog = mergeCatalog ? mergeCatalog(staticSample, sampleCatalog) : null
+const byId = (id) => (mergedCatalog && mergedCatalog.effects.find((item) => item.id === id)) || {}
+check(Boolean(mergedCatalog)
+  && mergedCatalog.effects.length === 5
+  && mergedCatalog.ready === 4 && mergedCatalog.applied === 3 && mergedCatalog.added === 1 && mergedCatalog.skipped === 1
+  && byId('效果1').name === '新名' && byId('效果1').summary === '新说明'
+  && byId('效果1').shotDir === 'previews/effects/001_新' && byId('效果1').thumb === 'THUMB1'
+  && byId('效果1').versions.length === 1
+  && byId('023').id === '023' && byId('023').catalogId === '效果23'
+  && byId('023').shotDir === 'previews/effects/023_新' && byId('023').thumb === 'THUMB23'
+  && byId('效果19').versions.length === 1
+  && byId('学术导航0').thumb === 'THUMBA' && byId('学术导航0').catalogId === undefined
+  && byId('效果24').thumb === undefined && byId('效果24').shotDir === 'previews/effects/024_新'
+  && JSON.stringify(staticSample) === staticBefore,
+  '效果目录纯函数：ready 条目接元数据/预览，023 按 libraryId 映射且保留旧 id，新条目追加，pending 条目与静态 fallback 保留，不改原数组')
+const badRootCatalog = {
+  catalogVersion: 1,
+  previewRoot: 'D:/outside',
+  effects: [
+    { id: '效果1', name: '更新名', group: 'motion', kind: 'page', summary: '更新', frames: 2, shotDir: 'effects/001_新', status: { library: 'ready', skill: 'ready', workbench: 'ready' } },
+    { id: '效果25', name: '无法定位预览', group: 'motion', kind: 'page', summary: '', frames: 2, shotDir: 'effects/025_新', status: { library: 'ready', skill: 'ready', workbench: 'ready' } },
+  ],
+}
+const fallbackCatalog = mergeCatalog ? mergeCatalog(staticSample, badRootCatalog) : null
+check(Boolean(fallbackCatalog)
+  && fallbackCatalog.effects.length === staticSample.length
+  && (fallbackCatalog.effects.find((item) => item.id === '效果1') || {}).name === '更新名'
+  && (fallbackCatalog.effects.find((item) => item.id === '效果1') || {}).shotDir === 'previews/effects/001_旧'
+  && !fallbackCatalog.effects.some((item) => item.id === '效果25'),
+  '目录预览根不支持时：已有条目保留旧预览路径，新条目跳过，不产生坏路径')
+const freeRootCatalog = mergeCatalog ? mergeCatalog(staticSample, {
+  catalogVersion: 1,
+  previewRoot: 'free',
+  effects: [
+    { id: '效果25', name: 'free 根', group: 'motion', kind: 'page', summary: '', frames: 2, shotDir: 'effects/025_free', status: { library: 'ready', skill: 'ready', workbench: 'ready' } },
+  ],
+}) : null
+check(Boolean(freeRootCatalog)
+  && (freeRootCatalog.effects.find((item) => item.id === '效果25') || {}).shotDir === 'effects/025_free',
+  'previewRoot=free 时 shotDir 直接按 free-shot 相对路径接入')
+check(source.includes('catalogUi: false')
+  && source.includes('if (settings.catalogUi !== true)')
+  && source.includes("fetch('/ppt-workbench/effect-catalog', { cache: 'no-store' })")
+  && source.includes('setEffectList(merged.effects)')
+  && source.includes('const [effectList, setEffectList] = React.useState(() => EFFECT_PREVIEWS)')
+  && source.includes('checked: settings.catalogUi === true')
+  && source.includes('动态读取效果库目录（实验）')
+  && !source.includes('return EFFECT_PREVIEWS.filter')
+  && !source.includes('totalCount: EFFECT_PREVIEWS.length')
+  && !source.includes('const list = EFFECT_PREVIEWS'),
+  '效果目录消费带默认关闭开关、/effect-catalog 读取和静态列表 fallback')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

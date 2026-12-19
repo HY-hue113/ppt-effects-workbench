@@ -592,6 +592,68 @@ async function readJsonResponse(response, label) {
       }
       return { delivery, opc }
     }
+    // BEGIN EFFECT CATALOG MERGE (pure)
+    const mergeCatalogEffects = (staticList, catalog) => {
+      const clean = (value) => String(value || '')
+        .replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+|\/+$/g, '')
+      const root = clean(catalog && catalog.previewRoot)
+      // free-shot 以 workspace/free 为根；目录的 previewRoot 相对 workspace。
+      const previewBase = root === 'free' ? '' : (root.startsWith('free/') ? root.slice(5) : null)
+      const previewSupported = previewBase !== null
+      const effects = Array.isArray(staticList) ? staticList.slice() : []
+      const entries = catalog && Array.isArray(catalog.effects) ? catalog.effects : []
+      let ready = 0
+      let applied = 0
+      let added = 0
+      let skipped = 0
+      for (const entry of entries) {
+        if (!entry || typeof entry !== 'object') continue
+        if (!entry.status || entry.status.workbench !== 'ready') {
+          skipped += 1
+          continue
+        }
+        ready += 1
+        const frames = Number(entry.frames)
+        if (!Number.isFinite(frames) || frames < 1) {
+          skipped += 1
+          continue
+        }
+        const shotRel = clean(entry.shotDir)
+        const catalogShotDir = shotRel && previewSupported ? clean(previewBase + '/' + shotRel) : ''
+        const baseIndex = effects.findIndex((item) => item && (
+          item.id === entry.id
+          || (entry.libraryId && item.id === entry.libraryId)
+        ))
+        const legacy = baseIndex >= 0 ? effects[baseIndex] : null
+        const shotDir = catalogShotDir || (legacy && clean(legacy.shotDir))
+        if (!shotDir) {
+          skipped += 1
+          continue
+        }
+        const next = {
+          ...(legacy || {}),
+          id: legacy && legacy.id ? legacy.id : entry.id,
+          catalogId: entry.id,
+          group: entry.group || (legacy && legacy.group) || '',
+          kind: entry.kind || (legacy && legacy.kind) || 'page',
+          layout: entry.layout !== undefined ? entry.layout : (legacy && legacy.layout !== undefined ? legacy.layout : null),
+          palette: entry.palette !== undefined ? entry.palette : (legacy && legacy.palette !== undefined ? legacy.palette : null),
+          name: entry.name || (legacy && legacy.name) || entry.id,
+          summary: entry.summary || (legacy && legacy.summary) || '',
+          frames,
+          shotDir,
+        }
+        if (baseIndex >= 0) {
+          effects[baseIndex] = next
+          applied += 1
+        } else {
+          effects.push(next)
+          added += 1
+        }
+      }
+      return { effects, ready, applied, added, skipped }
+    }
+    // END EFFECT CATALOG MERGE (pure)
     // ---- pure helpers 结束 ----
     const DEFAULT_SETTINGS = {
       defaultMode: 'motion',
@@ -602,6 +664,7 @@ async function readJsonResponse(response, label) {
       previewPageSize: '12',
       fontSize: '14.5',
       preflightAsk: false,
+      catalogUi: false,
     }
     const loadSettings = () => {
       try {
@@ -3377,6 +3440,8 @@ async function readJsonResponse(response, label) {
       const viewToNav = { new: 'new', gallery: 'gallery', drafts: 'drafts', results: 'result', help: 'help' }
       const [runUiRestore] = React.useState(() => deriveRunUi(loadRunState()))
       const [settings, setSettings] = React.useState(loadSettings)
+      const [effectList, setEffectList] = React.useState(() => EFFECT_PREVIEWS)
+      const [catalogNote, setCatalogNote] = React.useState('')
       const [showSettings, setShowSettings] = React.useState(false)
       const [navActive, setNavActive] = React.useState(() => uiRestore.navActive || viewToNav[initialView] || 'new')
       const [view, setView] = React.useState(initialView)
@@ -3431,6 +3496,40 @@ async function readJsonResponse(response, label) {
       const [answerNote, setAnswerNote] = React.useState('')
       const [lastAnswer, setLastAnswer] = React.useState(() => runUiRestore.lastAnswer)
       const restoredRef = React.useRef(false)
+      React.useEffect(() => {
+        if (settings.catalogUi !== true) {
+          setEffectList(EFFECT_PREVIEWS)
+          setCatalogNote('')
+          return undefined
+        }
+        let cancelled = false
+        setCatalogNote('正在读取效果目录…')
+        fetch('/ppt-workbench/effect-catalog', { cache: 'no-store' })
+          .then(async (response) => {
+            const payload = await response.json().catch(() => null)
+            if (!response.ok || !payload || payload.ok !== true || !payload.catalog) {
+              throw new Error((payload && (payload.error || payload.code)) || ('HTTP ' + response.status))
+            }
+            return payload.catalog
+          })
+          .then((catalog) => {
+            if (cancelled) return
+            const merged = mergeCatalogEffects(EFFECT_PREVIEWS, catalog)
+            if (merged.applied > 0 || merged.added > 0) {
+              setEffectList(merged.effects)
+              setCatalogNote('效果目录：ready ' + merged.ready + ' 条；更新 ' + merged.applied + ' 条，新增 ' + merged.added + ' 条；其余保留静态列表。')
+            } else {
+              setEffectList(EFFECT_PREVIEWS)
+              setCatalogNote('效果目录已读取，但没有可消费的 ready 条目或预览路径不可用；继续用静态列表。')
+            }
+          })
+          .catch((error) => {
+            if (cancelled) return
+            setEffectList(EFFECT_PREVIEWS)
+            setCatalogNote('效果目录读取失败，已回退静态列表：' + (error && error.message ? error.message : String(error)))
+          })
+        return () => { cancelled = true }
+      }, [settings.catalogUi])
       React.useEffect(() => {
         if (!page) return undefined
         if (typeof props.setWorkbenchActive === 'function') {
@@ -4069,7 +4168,7 @@ async function readJsonResponse(response, label) {
       }
       // 空态「一键体验示例」：只把参数填好，不发会话
       const startDemo = () => {
-        const list = EFFECT_PREVIEWS || []
+        const list = effectList || []
         const item = list.find((row) => row.id === '效果16') || list.find((row) => row.group === 'motion')
         if (!item) { setDemoNote('效果库里没找到示例效果，换一个也行。'); return }
         setMode('motion')
@@ -4101,10 +4200,10 @@ async function readJsonResponse(response, label) {
 
       const galleryItems = (() => {
         if (galleryView === 'motion') {
-          return EFFECT_PREVIEWS.filter((item) => item.group === 'motion')
+          return effectList.filter((item) => item.group === 'motion')
         }
         if (galleryView === 'academic') {
-          return EFFECT_PREVIEWS.filter((item) => item.group === 'academic')
+          return effectList.filter((item) => item.group === 'academic')
         }
         return []
       })()
@@ -4117,7 +4216,7 @@ async function readJsonResponse(response, label) {
       const galleryPageItems = (() => {
         const needle = galleryQuery.trim().toLowerCase()
         const group = galleryCat === '动效' ? 'motion' : (galleryCat === '学术' ? 'academic' : '')
-        return EFFECT_PREVIEWS.filter((item) => (
+        return effectList.filter((item) => (
           (!group || item.group === group)
           && (needle === ''
             || ((item.name || '') + ' ' + (item.summary || '') + ' ' + (item.id || ''))
@@ -4125,7 +4224,7 @@ async function readJsonResponse(response, label) {
         ))
       })()
       const galleryFamilies = (() => {
-        const countOf = (group) => EFFECT_PREVIEWS.filter((item) => item.group === group).length
+        const countOf = (group) => effectList.filter((item) => item.group === group).length
         return [
           { family: '动效', count: countOf('motion') },
           { family: '学术', count: countOf('academic') },
@@ -6714,7 +6813,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           const row = PALETTES.find((entry) => entry[0] === name)
           return row ? { name, primary: '#' + row[1], secondary: '#' + row[2] } : { name }
         }
-        const motionItem = EFFECT_PREVIEWS.find((item) => (
+        const motionItem = effectList.find((item) => (
           item.id === effect || item.name === effect
         ))
         return {
@@ -7257,7 +7356,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           empty: '没有匹配的效果：换个关键词，或切回「全部」。',
           families: galleryFamilies,
           activeFamily: galleryCat,
-          totalCount: EFFECT_PREVIEWS.length,
+          totalCount: effectList.length,
           onFamily: (family) => setGalleryCat(family),
           search: galleryQuery,
           onSearch: (value) => setGalleryQuery(value),
@@ -9237,6 +9336,20 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 h('div', { style: { fontSize: 10.5, opacity: 0.65, marginTop: 2 } }, '效果库与运行环境路径')),
               h('div', { style: S.fieldLabel }, '效果库路径'),
               h('code', { style: S.code }, LIB_PATH),
+              h('label', { style: { display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 14, cursor: 'pointer' } },
+                h('input', {
+                  type: 'checkbox',
+                  checked: settings.catalogUi === true,
+                  onChange: (event) => updateSetting('catalogUi', event.target.checked),
+                  style: { marginTop: 2 },
+                }),
+                h('span', { style: { minWidth: 0 } },
+                  h('span', { style: { display: 'block', fontSize: 12.5, fontWeight: 600 } }, '动态读取效果库目录（实验）'),
+                  h('span', { style: { display: 'block', fontSize: 11.5, lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)', marginTop: 2 } },
+                    '从 effect-catalog.json 读取 workbench=ready 条目；读取失败、路径不支持或条目未就绪时保留现有静态效果列表。默认关闭，确认预览正常后再开启。'),
+                ),
+              ),
+              catalogNote ? h('p', { style: S.hint }, catalogNote) : null,
             ) : h('p', { style: S.hint }, '路径与环境属于高级设置：点上方「高级」展开。'),
             h('div', { style: S.actionsRow },
               h('button', {
