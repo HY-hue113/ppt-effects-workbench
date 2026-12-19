@@ -9924,7 +9924,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                         ? 'var(--dsw-alias-state-primary, #1d5fa7)'
                         : 'var(--dsw-alias-border-l2)'),
                       background: active
-                        ? 'var(--dsw-alias-interactive-bg-hover)'
+                  ? 'var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-overlay))'
                         : 'transparent',
                     },
                   },
@@ -10032,7 +10032,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' } },
                   h('span', { style: { fontWeight: 700, fontSize: 18 } }, isSaveQuestion ? '需要保存确认' : '需要你确认'),
                   h('span', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } }, 'PPT 工作台 · 会话正在等待回答'),
-                  h('span', { style: { marginLeft: 'auto', fontSize: 12, color: 'var(--dsw-alias-label-tertiary)' } },
+                  h('span', { style: { marginLeft: 'auto', fontSize: 12, color: 'var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary))' } },
                     pending.questions.length > 1 ? '还有 ' + (pending.questions.length - 1) + ' 个提问' : ''),
                 ),
                 isSaveQuestion

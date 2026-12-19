@@ -745,6 +745,9 @@ check(source.includes("ctx.slots.inject('shell.overlay'")
   '全局提问浮层注册在 shell.overlay，并与工作台页面可见性协调')
 check(source.includes('ppt-workbench-open-new') && source.includes('ctx.layout.selectPanel'),
   '全局浮层可切回 PPT 工作台新建视图处理保存确认')
+check(source.includes('var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-overlay))')
+  && source.includes('var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary))'),
+  '全局浮层的主题 token 都有宿主主题 fallback')
 const overlayStyleAt = source.indexOf('const styleOverlay = {')
 const overlayStyleSrc = overlayStyleAt >= 0 ? source.slice(overlayStyleAt, overlayStyleAt + 500) : ''
 check(overlayStyleSrc.includes("pointerEvents: 'auto'"),
