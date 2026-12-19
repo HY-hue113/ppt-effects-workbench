@@ -4683,6 +4683,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         lines.push('请按 effect library SKILL.md + ppt-effects-workbench/docs/WORKFLOW.md 执行：')
         lines.push('提问方式：所有需要我确认 / 选择 / 补充的地方，必须调用 ask_user_question（带选项或可填空），不要只发纯文本；这样工作台才能显示交互卡片。结构、四要素、存 / 不存、草稿去留都用它。')
         lines.push('   - 单次提问控制体量：一次最多 2 个问题、每问最多 4 个选项；选项标签 ≤ 16 字、说明 ≤ 30 字；中文里用「」不要用英文双引号；问不完就分两轮。参数 JSON 太长会被截断（MALFORMED_RESPONSE），交互卡片就弹不出来。')
+        lines.push('字体规则：库内参考件 / 主题默认 / 样式库的字体只作可商用默认建议，优先效果库 docs/USER-GUIDE.md 第 6 节的开源字体清单；来源不明或未确认授权的字体不能当默认。我本次指定的字体优先；若我指定库外或商业字体，先确认本机已安装并有商用授权，否则给出同类可商用替代，不得静默换字。字体仍按四要素先问我。')
         if (settings.preflightAsk !== false) {
           lines.push('【开工前集中确认（用户已在工作台设置中开启）】')
           lines.push('1) 先只读分析所有素材 / 论文 / 模板，不要开始生成、改稿或渲染；把仍需要我决定的事项（结构、目录、页数、素材、字体、字号、文本框数量、版式 / 配色、图片与素材策略等）集中问清。')
@@ -4721,7 +4722,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         lines.push('图片颜色：默认保持原图颜色。需要改色时，在交互弹窗里问「保持原色 / 允许按配色改色」，由用户选择；不要单独做界面卡片。')
         lines.push('输出目录预检：往返转换前先确保输出目录可读写；pm_pptx_to_svg / pm_svg_to_pptx / pm_pptx_intake 会自检，失败就换到工作区 .tmp/ 或修权限，不要继续转换。')
         lines.push('保存确认：成品预览后仍用 ask_user_question 问「存 / 不存」，但不要自己列选项、不要自己复制或删除文件——工作台会把这条问题换成保存弹窗（「预览 PPT」+ 可存 / 保存到草稿 / 删除并返回），用户的选择会作为回答文本回到你这里。问之前建议先用 render_preview.py 渲一页成品预览并把路径写进问题（你自己核对用；工作台保存弹窗本身不展示预览图）。')
-        lines.push('交付自检门禁：问「存 / 不存」之前，必须已经对**同一个** pptx 跑过 pm_delivery_check（errors 为 0）和 pm_opc_validate（exit 0）；两条结果会绑定到文件路径，缺一条弹窗就显示红块并禁用「可存」，只留「再补一次」。字体类 advisory 要给出可执行替换建议（例如 华文宋体 → 思源宋体 / 微软雅黑），不要只贴原文。')
+        lines.push('交付自检门禁：问「存 / 不存」之前，必须已经对**同一个** pptx 跑过 pm_delivery_check（errors 为 0）和 pm_opc_validate（exit 0）；两条结果会绑定到文件路径，缺一条弹窗就显示红块并禁用「可存」，只留「再补一次」。字体类 advisory 要给出可执行替换建议（例如 华文宋体 → 思源宋体 / Noto Serif SC），不要只贴原文；替代建议优先可商用开源字体。')
         lines.push('输出目录命名：只用英文/数字/连字符（例如 free/2026-11-26-run-rXXXX/out/），不要用中文标题命名目录或文件名；中文路径在命令行、JSON、编码转换里容易变成乱码，导致【成品】路径找不到、存盘失败。标题写进 PPT 内容或文件名里的 runId，不进目录名。')
         lines.push('问题体量：一次 ask_user_question 的 JSON 控制在 1200 字符内；不要往选项里塞长路径/长参数，改用一句描述（例如「用刚生成的成品」），否则会被截断成 MALFORMED_RESPONSE，卡片没有选项。')
 

@@ -738,6 +738,13 @@ check(source.includes('preflightAsk: false') && source.includes('开工前一次
   && source.includes('【开工前集中确认') && source.includes('生成类工具可以直接传 confirm:true')
   && source.includes('不再逐项确认'),
   '开工前一次问完：默认关闭 + 旧配置迁移 + 提示词授权')
+check(source.includes('字体规则：库内参考件 / 主题默认 / 样式库的字体只作可商用默认建议')
+  && source.includes('优先效果库 docs/USER-GUIDE.md 第 6 节的开源字体清单')
+  && source.includes('我本次指定的字体优先')
+  && source.includes('先确认本机已安装并有商用授权')
+  && source.includes('华文宋体 → 思源宋体 / Noto Serif SC')
+  && !source.includes('华文宋体 → 思源宋体 / 微软雅黑'),
+  '提示词：字体默认只作可商用建议，用户自选字体优先；advisory 优先给开源替代')
 check(source.includes("ctx.slots.inject('shell.overlay'")
   && source.includes("id: 'ppt-effects-workbench-question-overlay'")
   && source.includes('function GlobalQuestionOverlay')
