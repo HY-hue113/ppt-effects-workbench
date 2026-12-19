@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -68,6 +69,15 @@ FONT_ALIAS = {
     '华文黑体': ['stheiti', 'stxihei'],
     '思源宋体': ['source han serif', 'noto serif cjk'],
     '思源黑体': ['source han sans', 'noto sans cjk'],
+    '思源黑体 CN': ['source han sans cn'],
+    '思源宋体 CN': ['source han serif cn'],
+    '霞鹜文楷': ['lxgw wenkai'],
+    'MiSans': ['misans'],
+    '阿里巴巴普惠体': ['alibaba puhuiti'],
+    'OPPO Sans': ['oppo sans', 'opposans'],
+    'EB Garamond': ['eb garamond'],
+    '阿里妈妈数黑体': ['alimama shuheiti'],
+    '阿里妈妈东方大楷': ['alimama dongfang dakai'],
 }
 _font_cache = None
 FONT_NOTES = []
@@ -145,6 +155,90 @@ def _add_gdi_fonts(names):
         return
 
 
+def _face_font_names(handle, offset):
+    """读单个字体 face 的 name 表；返回族名/完整名/排版族名。"""
+    handle.seek(offset)
+    header = handle.read(12)
+    if len(header) < 12:
+        return set()
+    sfnt, table_count, _, _, _ = struct.unpack('>4sHHHH', header)
+    if sfnt not in (b'\x00\x01\x00\x00', b'OTTO', b'true', b'typ1'):
+        return set()
+    directory = handle.read(table_count * 16)
+    name_offset = name_length = None
+    for index in range(table_count):
+        record = directory[index * 16:(index + 1) * 16]
+        if len(record) < 16:
+            break
+        tag, _, table_offset, table_length = struct.unpack('>4sIII', record)
+        if tag == b'name':
+            name_offset, name_length = table_offset, table_length
+            break
+    if name_offset is None:
+        return set()
+    handle.seek(name_offset)
+    table = handle.read(name_length)
+    if len(table) < 6:
+        return set()
+    _, count, string_offset = struct.unpack('>HHH', table[:6])
+    names = set()
+    for index in range(count):
+        record = table[6 + index * 12:6 + (index + 1) * 12]
+        if len(record) < 12:
+            break
+        platform, encoding, _language, name_id, length, offset = struct.unpack('>HHHHHH', record)
+        if name_id not in (1, 4, 16, 21) or length == 0:
+            continue
+        raw = table[string_offset + offset:string_offset + offset + length]
+        try:
+            if (platform == 3 and encoding in (1, 10)) or platform == 0:
+                value = raw.decode('utf-16-be', 'ignore')
+            elif platform == 1 and encoding == 0:
+                value = raw.decode('mac_roman', 'ignore')
+            else:
+                continue
+        except Exception:  # noqa: BLE001
+            continue
+        value = value.strip('\x00').strip()
+        if value:
+            names.add(value)
+    return names
+
+
+def _add_user_font_files(names):
+    """补用户字体目录里的字体名（注册表/GDI 看不到的思源宋体、MiSans 等）。"""
+    try:
+        local = os.environ.get('LOCALAPPDATA')
+        if not local:
+            return
+        folder = Path(local) / 'Microsoft' / 'Windows' / 'Fonts'
+        if not folder.is_dir():
+            return
+        for path in folder.iterdir():
+            if path.suffix.lower() not in ('.ttf', '.otf', '.ttc', '.otc'):
+                continue
+            try:
+                with path.open('rb') as handle:
+                    head = handle.read(12)
+                    if len(head) < 12:
+                        continue
+                    offsets = [0]
+                    if head[:4] == b'ttcf':
+                        face_count = struct.unpack('>I', head[8:12])[0]
+                        raw = handle.read(face_count * 4)
+                        offsets = [
+                            struct.unpack('>I', raw[index * 4:(index + 1) * 4])[0]
+                            for index in range(face_count)
+                            if len(raw) >= (index + 1) * 4
+                        ]
+                    for offset in offsets:
+                        names.update(_face_font_names(handle, offset))
+            except Exception:  # noqa: BLE001
+                continue
+    except Exception:  # noqa: BLE001
+        return
+
+
 def installed_fonts():
     """本机已装字体的族名集合（HKLM + HKCU 字体表，再补 GDI 枚举）。"""
     global _font_cache
@@ -153,6 +247,7 @@ def installed_fonts():
     names = set()
     _add_registry_fonts(names)
     _add_gdi_fonts(names)
+    _add_user_font_files(names)
     # 中文族名 ← 英文族名
     lowered = [name.lower() for name in names]
     for chinese, english in FONT_ALIAS.items():
