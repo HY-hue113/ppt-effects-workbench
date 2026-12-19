@@ -73,28 +73,86 @@ _font_cache = None
 FONT_NOTES = []
 
 
+def _add_registry_fonts(names):
+    """读机器级和用户级字体表；用户级字体（思源/霞鹜等）原先会被漏掉。"""
+    try:
+        import winreg
+    except Exception:  # noqa: BLE001
+        return
+    key_path = r'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts'
+    for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        key = None
+        try:
+            key = winreg.OpenKey(hive, key_path)
+            count = winreg.QueryInfoKey(key)[1]
+            for index in range(count):
+                value_name = winreg.EnumValue(key, index)[0]
+                # 注册表值是“微软雅黑 & 微软雅黑 Light (TrueType)”这种：去掉括号，再按 & , 拆开
+                base = value_name.split('(')[0]
+                for part in base.replace('，', ',').split('&'):
+                    for piece in part.split(','):
+                        family = piece.strip()
+                        if family:
+                            names.add(family)
+        except Exception:  # noqa: BLE001
+            continue
+        finally:
+            if key is not None:
+                try:
+                    winreg.CloseKey(key)
+                except Exception:  # noqa: BLE001
+                    pass
+
+
+def _add_gdi_fonts(names):
+    """GDI 枚举，补上用户目录里已加载、但注册表里不一定有的字体。"""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        class LOGFONTW(ctypes.Structure):
+            _fields_ = [
+                ('lfHeight', ctypes.c_long), ('lfWidth', ctypes.c_long),
+                ('lfEscapement', ctypes.c_long), ('lfOrientation', ctypes.c_long),
+                ('lfWeight', ctypes.c_long), ('lfItalic', ctypes.c_byte),
+                ('lfUnderline', ctypes.c_byte), ('lfStrikeOut', ctypes.c_byte),
+                ('lfCharSet', ctypes.c_byte), ('lfOutPrecision', ctypes.c_byte),
+                ('lfClipPrecision', ctypes.c_byte), ('lfQuality', ctypes.c_byte),
+                ('lfPitchAndFamily', ctypes.c_byte), ('lfFaceName', ctypes.c_wchar * 32),
+            ]
+
+        @ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.POINTER(LOGFONTW), ctypes.c_void_p,
+                            wintypes.DWORD, ctypes.c_void_p)
+        def _enum(lpelfe, _lptm, _fonttype, _lparam):
+            try:
+                names.add(lpelfe.contents.lfFaceName.lstrip('@'))
+            except Exception:  # noqa: BLE001
+                pass
+            return 1
+
+        hdc = ctypes.windll.user32.GetDC(None)
+        if not hdc:
+            return
+        try:
+            logfont = LOGFONTW()
+            logfont.lfCharSet = 1  # DEFAULT_CHARSET
+            ctypes.windll.gdi32.EnumFontFamiliesExW.argtypes = [
+                wintypes.HDC, ctypes.POINTER(LOGFONTW), type(_enum), wintypes.LPARAM, wintypes.DWORD,
+            ]
+            ctypes.windll.gdi32.EnumFontFamiliesExW(hdc, ctypes.byref(logfont), _enum, 0, 0)
+        finally:
+            ctypes.windll.user32.ReleaseDC(None, hdc)
+    except Exception:  # noqa: BLE001
+        return
+
+
 def installed_fonts():
-    """本机已装字体的族名集合（读注册表；失败就返回空集合，后面一律走安全字体）。"""
+    """本机已装字体的族名集合（HKLM + HKCU 字体表，再补 GDI 枚举）。"""
     global _font_cache
     if _font_cache is not None:
         return _font_cache
     names = set()
-    try:
-        import winreg
-        key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
-                             r'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts')
-        count = winreg.QueryInfoKey(key)[1]
-        for index in range(count):
-            value_name = winreg.EnumValue(key, index)[0]
-            # 注册表值是“微软雅黑 & 微软雅黑 Light (TrueType)”这种：去掉括号，再按 & , 拆开
-            base = value_name.split('(')[0]
-            for part in base.replace('，', ',').split('&'):
-                for piece in part.split(','):
-                    family = piece.strip()
-                    if family:
-                        names.add(family)
-    except Exception:
-        names = set()
+    _add_registry_fonts(names)
+    _add_gdi_fonts(names)
     # 中文族名 ← 英文族名
     lowered = [name.lower() for name in names]
     for chinese, english in FONT_ALIAS.items():
