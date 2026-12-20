@@ -144,6 +144,7 @@ try {
     pythonPath: 'python',
     powerPointExe: '',
     skillDir: path.join(tempHome, '.dsh', 'skills', 'ppt-master'),
+    updateRepo: 'test/repo',
   })
 
   process.env.USERPROFILE = tempHome
@@ -183,6 +184,7 @@ try {
   check('注册用户效果删除工具', tools.some((definition) => definition.name === 'delete_user_effect'))
   check('注册基础库更新工具', tools.some((definition) => definition.name === 'update_effect_library'))
   check('注册基础库更新路由', routes.some((item) => item.path === '/ppt-workbench/library/update'))
+  check('注册 Release 在线检查路由', routes.some((item) => item.path === '/ppt-workbench/library/latest'))
   const listed = provider ? await provider.list() : []
   const skill = provider ? await provider.get({ name: 'ppt-effects' }) : null
   check('启动后的 skill provider 读取有效库',
@@ -227,7 +229,7 @@ try {
     effective: effective2,
   }))
   check('配置响应保留基础/用户库', body.config && body.config.baseLibraryRoot === baseRoot
-    && body.config.userLibraryRoot === userRoot)
+    && body.config.userLibraryRoot === userRoot && body.config.updateRepo === 'test/repo')
   const listed2 = provider ? await provider.list() : []
   const skill2 = provider ? await provider.get({ name: 'ppt-effects' }) : null
   check('保存后 skill provider 跟随新有效库',
@@ -238,7 +240,7 @@ try {
   check('配置保存触发 skill 缓存失效', invalidations.length > 0)
   const saved = JSON.parse(fs.readFileSync(path.join(tempHome, '.dsh', 'ppt-effects-workbench.json'), 'utf8'))
   check('配置已持久化基础/用户库', saved.baseLibraryRoot === baseRoot && saved.userLibraryRoot === userRoot
-    && saved.libraryRoot === effective2)
+    && saved.libraryRoot === effective2 && saved.updateRepo === 'test/repo')
 
   const stagedSource = path.join(workspace, 'staged-host-effect')
   writeJson(path.join(stagedSource, 'spec.json'), {

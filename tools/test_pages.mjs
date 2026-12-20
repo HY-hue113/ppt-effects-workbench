@@ -1088,5 +1088,14 @@ check(source.includes("'更新效果库'")
   && source.includes("'确认更新'")
   && source.includes("libraryUpdateOpen ? h('div'"),
   '工作台提供基础库更新入口：先检查、再确认写入，使用 Host 更新路由')
+check(source.includes("'联网检查最新版'")
+  && source.includes("'下载并更新'")
+  && source.includes("fetch('/ppt-workbench/library/latest'")
+  && source.includes('body: JSON.stringify({ remote: true, confirm: true })')
+  && source.includes('只在你点击后联网')
+  && source.includes('onClick: checkRemoteLibraryUpdate')
+  && source.includes('onClick: applyRemoteLibraryUpdate')
+  && source.includes('remoteRelease ? h('),
+  '工作台提供 GitHub Release 在线检查/下载入口：只点击后联网，先检查再下载更新')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

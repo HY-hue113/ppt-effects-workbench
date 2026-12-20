@@ -6,6 +6,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { updateLibraryFromSuite } from '../lib/library-update.js'
 import { buildEffectiveLibrary, isEffectiveLibrary } from '../lib/library-overlay.js'
+import { applyLatestReleaseUpdate } from '../lib/release-update.js'
 
 const results = []
 const check = (name, ok, detail = '') => {
@@ -285,6 +286,47 @@ try {
     && fs.readFileSync(path.join(workspaceRoot, 'free', 'previews', 'effects', 'U_test', 'p01.jpg'), 'utf8') === 'USER-PREVIEW\n')
   check('更新失败后有效库仍是旧基础版本', isEffectiveLibrary(effectiveRoot)
     && JSON.parse(fs.readFileSync(path.join(effectiveRoot, 'effect-catalog.json'), 'utf8')).library.version === '1.1.0')
+
+  const remoteSuite = makeSuite(tmp, 'remote', {
+    version: '1.3.0',
+    catalog: baseCatalog('1.3.0'),
+    previews: [{ path: 'effects/001_base/p01.jpg', text: 'REMOTE-PREVIEW\n' }],
+    zipSuite: true,
+  })
+  const remoteBytes = fs.readFileSync(remoteSuite.suiteZip)
+  const remoteDigest = 'sha256:' + sha256File(remoteSuite.suiteZip)
+  const remoteFetch = async (url) => {
+    const target = String(url)
+    if (target === 'https://api.test/repos/test/repo/releases/latest') {
+      return new Response(JSON.stringify({
+        tag_name: 'v1.3.0',
+        assets: [{
+          name: 'dsh-ppt-suite-1.3.0.zip',
+          size: remoteBytes.length,
+          digest: remoteDigest,
+          browser_download_url: 'https://downloads.test/suite-1.3.0.zip',
+        }],
+      }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
+    if (target === 'https://downloads.test/suite-1.3.0.zip') return new Response(remoteBytes, { status: 200 })
+    throw new Error('unexpected remote URL: ' + target)
+  }
+  const remotelyApplied = await applyLatestReleaseUpdate({
+    baseRoot,
+    userRoot,
+    effectiveRoot,
+    workspaceRoot,
+    repo: 'test/repo',
+    apiBaseUrl: 'https://api.test',
+    fetchImpl: remoteFetch,
+  })
+  check('远程 Release 下载后应用更新',
+    remotelyApplied.applied === true
+    && remotelyApplied.release.latestVersion === '1.3.0'
+    && JSON.parse(fs.readFileSync(path.join(baseRoot, 'effect-catalog.json'), 'utf8')).library.version === '1.3.0'
+    && fs.readFileSync(path.join(workspaceRoot, 'free', 'previews', 'effects', '001_base', 'p01.jpg'), 'utf8') === 'REMOTE-PREVIEW\n'
+    && JSON.parse(fs.readFileSync(path.join(effectiveRoot, 'effect-catalog.json'), 'utf8')).library.version === '1.3.0'
+    && fs.existsSync(path.join(userRoot, 'effects', 'U_test', 'recipe.md')))
 } finally {
   removeTree(tmp)
 }

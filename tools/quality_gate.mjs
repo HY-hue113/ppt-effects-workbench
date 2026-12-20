@@ -23,6 +23,7 @@ const steps = [
   { name: '库叠加 Host 接线', file: 'tools/test_library_overlay_host.mjs' },
   { name: '用户效果发布', file: 'tools/test_user_publish.mjs' },
   { name: '基础库更新', file: 'tools/test_library_update.mjs' },
+  { name: 'Release 检查/下载', file: 'tools/test_release_update.mjs' },
   { name: '发布包一致性', file: 'tools/test_release.mjs' },
   { name: '工作台 healthcheck（offline）', file: 'tools/healthcheck.mjs', extra: ['--offline'] },
 ]
