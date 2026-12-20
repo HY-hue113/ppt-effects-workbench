@@ -10,20 +10,23 @@
 - 已安装 **DeepSeek Harness（DSH）桌面版**
 - 已安装 **Microsoft PowerPoint 桌面版**（WPS 不行）
 - 有可用的 Python 3.10+（能 `python -c "import sys; print(sys.version)"`）
-- 已安装 **ppt-master 技能**（`%USERPROFILE%\.dsh\skills\ppt-master`；13 个 `pm_*` 工具与生成路线都依赖它，缺了只能浏览）
+- 可提供 **ppt-master 技能**：套件自带的 `ppt-master-<skillver>.zip` 会安装到 `%USERPROFILE%\.dsh\skills\ppt-master`；本机已安装也可沿用。`pm_*` 工具与生成路线依赖它，缺了只能浏览
 - 用户同意插件执行本机 Python / PowerShell / PowerPoint COM
 
 任何一项不满足：**停止安装**，告诉用户缺什么，不要"先装上再说"。
 
 ## 1. 下载 Release 资产
 
-从 Releases 下载同一版本的三个文件：
+从 Releases 下载同一版本的四个文件：
 
 ```
 ppt-effects-workbench-<ver>.zip         必需（插件）
 ppt-effects-library-full-<ver>.zip      必需（素材 + 参考件 + 工具，约 350+ MB）
 ppt-effects-previews-<ver>.zip          必需（预览图 + 动效视频；不装则点开大图/播放动效空白）
+ppt-master-<skillver>.zip               若本机尚未安装 ppt-master 则必需
 ```
+
+如果下载的是 `dsh-ppt-suite-<ver>.zip`，直接解压它；下面四个 zip 和 `install.ps1` 已在同一目录中。
 
 校验（推荐）：`release.json` 里有各资产的 sha256。
 
@@ -35,19 +38,21 @@ ppt-effects-previews-<ver>.zip          必需（预览图 + 动效视频；不�
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
   -PluginZip .\ppt-effects-workbench-<ver>.zip `
   -LibraryZip .\ppt-effects-library-full-<ver>.zip `
-  -PreviewsZip .\ppt-effects-previews-<ver>.zip
+  -PreviewsZip .\ppt-effects-previews-<ver>.zip `
+  -SkillZip .\ppt-master-<skillver>.zip
 ```
 
-只做浏览、不出稿：加 `-AllowMissingSkill`；确实不要预览包：加 `-SkipPreviews`（不推荐）。
+只做浏览、不出稿：加 `-AllowMissingSkill`；确实不要预览包：加 `-SkipPreviews`（不推荐）。已有 ppt-master 时不会覆盖；要升级到套件自带版本加 `-UpdateSkill`。
 
 脚本会：
 
 1. 检查 DSH / PowerPoint / Python / ppt-master；
 2. 解压插件到 `%USERPROFILE%\Documents\deepseek-harness\default-workspace\ppt-effects-workbench`；
 3. 解压效果库到 `%USERPROFILE%\DSH效果库\ppt-effects`；
-4. `pip install` 依赖（含 `pymupdf<2`）；
-5. 写 `%USERPROFILE%\.dsh\ppt-effects-workbench.json`；
-6. 跑一次 healthcheck（带 `--preinstall`）。
+4. 缺少 ppt-master 时解压技能到 `%USERPROFILE%\.dsh\skills\ppt-master`；
+5. `pip install` 依赖（含 `pymupdf<2`）；
+6. 写 `%USERPROFILE%\.dsh\ppt-effects-workbench.json`（含 `skillDir`）；
+7. 跑一次 healthcheck（带 `--preinstall`）。
 
 预期关键输出：
 

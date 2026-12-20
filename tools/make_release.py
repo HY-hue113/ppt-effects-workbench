@@ -4,9 +4,11 @@
   release/ppt-effects-library-core-<ver>.zip 效果库 core 包（不含 references/备份）
   release/ppt-effects-library-full-<ver>.zip 效果库完整包（--with-full）
   release/ppt-effects-previews-<ver>.zip 预览图+视频（--with-previews）
+  release/ppt-master-<skillver>.zip       ppt-master 技能（--with-skill，MIT）
+  release/dsh-ppt-suite-<ver>.zip         套件总包（--suite，内含上面四类资产和安装脚本）
 
 前置：先跑 `node tools/prepare_release.mjs` 生成 dist/dsh-ppt-workbench（正式包名 + 脱敏）。
-用法：python tools/make_release.py [--out release] [--version 1.0.0] [--with-full] [--with-previews]
+用法：python tools/make_release.py [--out release] [--version 1.0.0] [--with-full] [--with-previews] [--with-skill] [--suite]
 """
 import argparse
 import hashlib
@@ -32,6 +34,8 @@ DEFAULT_LIB = (os.environ.get('PPT_EFFECTS_LIB') or CFG.get('libraryRoot')
                or str(Path.home() / 'DSH效果库' / 'ppt-effects'))
 DEFAULT_WS = (os.environ.get('DSH_WORKSPACE') or CFG.get('workspaceRoot')
               or str(Path.home() / 'Documents' / 'deepseek-harness' / 'default-workspace'))
+DEFAULT_SKILL = (os.environ.get('DSH_PPT_MASTER_SKILL') or CFG.get('skillDir')
+                 or str(Path.home() / '.dsh' / 'skills' / 'ppt-master'))
 
 LIB_EXCLUDE_DIRS = {'_backups', '__pycache__'}
 LIB_EXCLUDE_GLOBS = ('*.bak', '*.bak-*', '*.pyc')
@@ -73,6 +77,30 @@ def want_library(rel: str) -> bool:
     if rel.startswith('effects/') and '/preview/' in rel and not rel.startswith('effects/academic/'):
         return False
     return True
+
+
+def want_skill(rel: str) -> bool:
+    parts = rel.split('/')
+    if any(part in ('.git', '__pycache__', 'node_modules', '.venv', 'venv', 'dist',
+                    '.pytest_cache', '.mypy_cache', '__MACOSX', '.ipynb_checkpoints') for part in parts):
+        return False
+    if rel.endswith(('.pyc', '.pyo', '.bak', '.tmp')) or '.bak-' in rel:
+        return False
+    name = parts[-1].lower()
+    if name == '.env' or (name.startswith('.env.') and name != '.env.example'):
+        return False
+    if name == '.ds_store':
+        return False
+    return True
+
+
+def skill_version(skill_dir: Path) -> str:
+    try:
+        text = (skill_dir / 'SKILL.md').read_text(encoding='utf-8')
+    except Exception:
+        return ''
+    match = re.search(r'^\s*version:\s*["\']?([^"\'\s]+)', text, re.M)
+    return match.group(1) if match else ''
 
 
 def scrub(data: bytes, name: str) -> bytes:
@@ -117,7 +145,14 @@ def main() -> int:
     parser.add_argument('--with-full', action='store_true')
     parser.add_argument('--no-core', action='store_true')
     parser.add_argument('--with-previews', action='store_true')
+    parser.add_argument('--with-skill', action='store_true')
+    parser.add_argument('--suite', action='store_true')
+    parser.add_argument('--skill-dir', default=str(DEFAULT_SKILL))
     args = parser.parse_args()
+    if args.suite:
+        args.with_full = True
+        args.with_previews = True
+        args.with_skill = True
     out = PLUGIN / args.out
     out.mkdir(exist_ok=True)
 
@@ -127,6 +162,10 @@ def main() -> int:
     if dist_pkg.get('name') != 'dsh-ppt-workbench':
         raise SystemExit('dist 包名不对：' + str(dist_pkg.get('name')))
     version = args.version or dist_pkg.get('version') or '0.0.0'
+    full_zip = None
+    previews_zip = None
+    skill_zip = None
+    skill_version_text = ''
 
     plugin_zip = out / ('ppt-effects-workbench-%s.zip' % version)
     with zipfile.ZipFile(plugin_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
@@ -169,6 +208,16 @@ def main() -> int:
             count = add_tree(zf, preview_root, 'free/previews', lambda rel: True)
         print('previews', previews_zip.name, count, 'files', round(previews_zip.stat().st_size / 1e6, 1), 'MB')
 
+    if args.with_skill:
+        skill_root = Path(args.skill_dir).expanduser()
+        if not (skill_root / 'SKILL.md').is_file():
+            raise SystemExit('找不到 ppt-master 技能：' + str(skill_root) + '（可用 --skill-dir 指定）')
+        skill_version_text = skill_version(skill_root) or version
+        skill_zip = out / ('ppt-master-%s.zip' % skill_version_text)
+        with zipfile.ZipFile(skill_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
+            count = add_tree(zf, skill_root, 'ppt-master', want_skill)
+        print('skill', skill_zip.name, count, 'files', round(skill_zip.stat().st_size / 1e6, 1), 'MB')
+
     assets = [{'name': plugin_zip.name, 'sha256': sha256(plugin_zip)}]
     if not args.no_core and library_zip.is_file():
         assets.append({'name': library_zip.name, 'sha256': sha256(library_zip)})
@@ -176,6 +225,39 @@ def main() -> int:
         assets.append({'name': full_zip.name, 'sha256': sha256(full_zip)})
     if args.with_previews and previews_zip.is_file():
         assets.append({'name': previews_zip.name, 'sha256': sha256(previews_zip)})
+    if args.with_skill and skill_zip and skill_zip.is_file():
+        assets.append({'name': skill_zip.name, 'sha256': sha256(skill_zip), 'kind': 'ppt-master-skill'})
+
+    if args.suite:
+        if not (full_zip and full_zip.is_file() and previews_zip and previews_zip.is_file()
+                and skill_zip and skill_zip.is_file()):
+            raise SystemExit('suite 需要 library-full、previews、ppt-master skill 三类资产')
+        suite_zip = out / ('dsh-ppt-suite-%s.zip' % version)
+        suite_root = 'dsh-ppt-suite-%s' % version
+        with zipfile.ZipFile(suite_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
+            for asset in (plugin_zip, full_zip, previews_zip, skill_zip):
+                zf.write(asset, suite_root + '/' + asset.name, compress_type=zipfile.ZIP_STORED)
+            for name in ('install.ps1', 'verify.ps1', 'AI_INSTALL.md', 'LICENSE', 'README.md'):
+                source = PLUGIN / name
+                if source.is_file():
+                    zf.write(source, suite_root + '/' + name, compress_type=zipfile.ZIP_DEFLATED)
+            skill_license = Path(args.skill_dir).expanduser() / 'LICENSE'
+            if skill_license.is_file():
+                zf.write(skill_license, suite_root + '/LICENSE-ppt-master', compress_type=zipfile.ZIP_DEFLATED)
+            suite_manifest = {
+                'suiteVersion': version,
+                'platform': 'Windows 10/11 + DSH Desktop + Microsoft PowerPoint',
+                'installer': 'install.ps1',
+                'components': [
+                    {'kind': 'workbench', 'name': plugin_zip.name, 'version': version, 'sha256': sha256(plugin_zip)},
+                    {'kind': 'library', 'name': full_zip.name, 'version': version, 'sha256': sha256(full_zip)},
+                    {'kind': 'previews', 'name': previews_zip.name, 'version': version, 'sha256': sha256(previews_zip)},
+                    {'kind': 'ppt-master-skill', 'name': skill_zip.name, 'version': skill_version_text, 'sha256': sha256(skill_zip)},
+                ],
+            }
+            zf.writestr(suite_root + '/suite.json', json.dumps(suite_manifest, ensure_ascii=False, indent=2))
+        assets.append({'name': suite_zip.name, 'sha256': sha256(suite_zip), 'kind': 'suite'})
+        print('suite', suite_zip.name, round(suite_zip.stat().st_size / 1e6, 1), 'MB')
     manifest = {'version': version, 'assets': assets}
     (out / 'release.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
     print('sha256 写入', out / 'release.json')

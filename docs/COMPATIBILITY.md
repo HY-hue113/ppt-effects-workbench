@@ -43,6 +43,7 @@ Linux 只能用 LibreOffice，但：
 ## AI 模型
 
 插件不绑定具体大模型：在 DSH 里换用任何 DSH 支持的模型都可以，工具由模型通过 Host 的 tools 接口调用。
+`ppt-effects` 由工作台 Host 运行时注册为 DSH skill，因此 DSH 的任意可用模型都能单独调用；`ppt-master` 作为独立技能安装后同样由模型调用。
 但整套流程依赖模型能正确调用 Python / PowerShell 工具、遵守提示词和审批流程——能力弱的模型可能出稿质量差或不会跑工具。
 **非 DSH 的其他 AI 产品**不能直接使用本插件（见下一节），需要拆出 workbench-core 另做 CLI / Web。
 

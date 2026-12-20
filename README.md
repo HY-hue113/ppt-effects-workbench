@@ -51,7 +51,7 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 - DeepSeek Harness 桌面版
 - Microsoft PowerPoint 桌面版（生成、渲染、拼接、接缝检查依赖 COM；检测 `Program Files` 与 `Program Files (x86)`）
 - Python 3.10+：`python-pptx`、`lxml`、`Pillow`、`numpy`、`PyYAML`、`xlsxwriter`、`pathops`、`uharfbuzz`、`pymupdf`
-- 已安装 **ppt-master 技能**（`~/.dsh/skills/ppt-master`；13 个 `pm_*` 工具与生成路线依赖它，缺了只能浏览）
+- **ppt-master 技能**（`~/.dsh/skills/ppt-master`；13 个 `pm_*` 工具与生成路线依赖它，缺了只能浏览；套件安装包可提供）
 - 本地 `ppt-effects` 效果库（不包含在本仓库，单独放置并配置 `libraryRoot`；官方的效果库 / 预览包在 `release/` 生成后作为 GitHub Release 资产上传）
 - 微软雅黑 / Noto Sans SC / Noto Serif SC（缺字体会被替换）
 - 可选：`pillow-heif`（HEIC 直接导入）
@@ -95,13 +95,16 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 
 ## 安装（Release 包，推荐）
 
-到 Releases 下载同版本的三个 zip：
+到 Releases 下载同版本的四个 zip：
 
 ```
 ppt-effects-workbench-1.0.0.zip        插件（必需）
 ppt-effects-library-full-1.0.0.zip     效果库完整包（必需，约 350+ MB）
 ppt-effects-previews-1.0.0.zip         预览图 + 动效视频（必需，约 70+ MB；不装则点开大图 / 播放动效空白）
+ppt-master-<skillver>.zip              ppt-master 技能（若本机尚未安装）
 ```
+
+也可以直接使用维护者打包的 `dsh-ppt-suite-<ver>.zip`：解压后目录里已包含四个 zip 和 `install.ps1`，直接运行该脚本即可。
 
 1. 解压 / 放到任意目录，打开 PowerShell 执行：
 
@@ -109,10 +112,11 @@ ppt-effects-previews-1.0.0.zip         预览图 + 动效视频（必需，约 7
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
   -PluginZip .\ppt-effects-workbench-1.0.0.zip `
   -LibraryZip .\ppt-effects-library-full-1.0.0.zip `
-  -PreviewsZip .\ppt-effects-previews-1.0.0.zip
+  -PreviewsZip .\ppt-effects-previews-1.0.0.zip `
+  -SkillZip .\ppt-master-6.7.3.zip
 ```
 
-`install.ps1` 会检查 DSH / PowerPoint / Python / ppt-master，解压插件到 `%USERPROFILE%\Documents\deepseek-harness\default-workspace\ppt-effects-workbench`，解压效果库到 `%USERPROFILE%\DSH效果库\ppt-effects`，`pip install` 依赖，写 `%USERPROFILE%\.dsh\ppt-effects-workbench.json`，最后跑一次自检。
+`install.ps1` 会检查 DSH / PowerPoint / Python / ppt-master（缺少时从 `-SkillZip` 解压到 `%USERPROFILE%\.dsh\skills\ppt-master`，不会覆盖已有技能，除非加 `-UpdateSkill`），解压插件到 `%USERPROFILE%\Documents\deepseek-harness\default-workspace\ppt-effects-workbench`，解压效果库到 `%USERPROFILE%\DSH效果库\ppt-effects`，`pip install` 依赖，写 `%USERPROFILE%\.dsh\ppt-effects-workbench.json`，最后跑一次自检。
 
 > 此时自检里「profile 登记 / profile 链接」会是警告——因为插件还没装进 DSH，这是正常的。
 > 接着在 DSH 的插件管理里安装 / 启用这个本地 bundle（或按下面的「从仓库运行」手动登记），再打开「PPT 工作台」。
@@ -129,7 +133,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\verify.ps1
 .\ppt-effects-workbench\tools\workbench_healthcheck.cmd --offline
 ```
 
-`install.ps1` 的更多参数：`-Python <python.exe>`、`-Workspace`、`-Library`、`-Profile`、`-SkipDeps`、`-SkipPreviews`、`-AllowMissingSkill`、`-SkipHealth`。AI 助手安装请看 [AI_INSTALL.md](AI_INSTALL.md)。
+`install.ps1` 的更多参数：`-Python <python.exe>`、`-Workspace`、`-Library`、`-DshHome`、`-Profile`、`-SkillZip`、`-UpdateSkill`、`-SkipDeps`、`-SkipPreviews`、`-AllowMissingSkill`、`-SkipHealth`。AI 助手安装请看 [AI_INSTALL.md](AI_INSTALL.md)。
 
 ## 从仓库运行 / 开发
 
@@ -204,10 +208,10 @@ python tools\refresh_effect_previews.py --apply   # 写入预览帧（PPTX 需 P
 
 ```bash
 node tools/prepare_release.mjs                 # → dist/dsh-ppt-workbench（正式包名 + 脱敏）
-python tools/make_release.py --with-full --with-previews
+python tools/make_release.py --with-full --with-previews --with-skill --suite
 ```
 
-`release/` 被 `.gitignore` 忽略；把生成的三个 zip、`release.json`（sha256）和 `release/RELEASE_NOTES_v<ver>.md` 上传到 GitHub Releases。不要提交效果库、参考 PPT、字体、用户草稿或本机 `cordis.patch.yml`。
+`--suite` 会自动要求完整库、预览和 ppt-master skill，产出 `dsh-ppt-suite-<ver>.zip`（内含四个组成 zip、安装脚本、许可证和 `suite.json`）。`release/` 被 `.gitignore` 忽略；把生成的套件 / 组成 zip、`release.json`（sha256）和 `release/RELEASE_NOTES_v<ver>.md` 上传到 GitHub Releases。不要提交效果库、参考 PPT、字体、用户草稿或本机 `cordis.patch.yml`。
 
 ## 安全说明
 
