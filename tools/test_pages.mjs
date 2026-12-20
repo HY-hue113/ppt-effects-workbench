@@ -238,6 +238,12 @@ check(source.includes('复制诊断信息') && source.includes('查看高级诊�
   && source.includes('buildRepairReport') && source.includes('legacyCopyText')
   && source.includes('工作台插件文件缺失：在 DSH 插件管理里'),
   '检查并修复提供诊断复制/高级诊断跳转，字体和插件问题有具体步骤')
+check(source.includes('当前环境不能打开文件夹选择器')
+  && source.includes('当前环境不能读取本地文件路径')
+  && source.includes('复制失败；请截图本窗口')
+  && source.includes("const openDiagnostics = () => {")
+  && source.includes('setHelpDiagnosticsOpen(true)'),
+  '选择器/剪贴板不可用时都有可见 fallback 提示，高级诊断跳转真实展开')
 check(source.includes('const [helpDiagnosticsOpen, setHelpDiagnosticsOpen] = React.useState(false)')
   && (source.match(/display: helpDiagnosticsOpen \? 'block' : 'none'/g) || []).length >= 2,
   '自检文档与 Host 诊断默认隐藏，展开高级诊断后才显示')
