@@ -11,6 +11,7 @@ const steps = [
   { name: '语法 client.js', args: ['--check', 'client.js'] },
   { name: '语法 lib/index.js', args: ['--check', 'lib/index.js'] },
   { name: '语法 lib/effect-catalog.js', args: ['--check', 'lib/effect-catalog.js'] },
+  { name: '运行时 skill 提供器', file: 'tools/test_effects_skill.mjs' },
   { name: '视图模型', file: 'tools/test_view_model.mjs' },
   { name: '整页视图', file: 'tools/test_pages.mjs' },
   { name: '界面冒烟', file: 'tools/test_ui_smoke.mjs' },

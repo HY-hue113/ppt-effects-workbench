@@ -58,14 +58,18 @@ try {
 
 const mod = await import(pathToFileURL(path.join(PLUGIN, 'lib', 'index.js')).href)
 const routes = []
+const skillProviders = []
 const ctx = {
   tools: { register() {} },
   commands: { register() {} },
   webServer: { register(def) { routes.push(def); return () => {} } },
   agents: { list: () => [] },
+  skills: { registerProvider(factory) { skillProviders.push(factory); return () => {} } },
   effect: (fn) => { if (typeof fn === 'function') { try { fn() } catch (_error) {} } },
 }
 mod.apply(ctx, { pythonPath: pythonPath() })
+check('runtime skill wired', Array.isArray(mod.inject) && mod.inject.includes('skills')
+  && skillProviders.length === 1, 'provider=' + skillProviders.length)
 
 const post = async (routePath, body) => {
   const route = routes.find((item) => item.path === routePath)

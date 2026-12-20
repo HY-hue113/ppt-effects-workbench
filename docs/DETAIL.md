@@ -35,6 +35,16 @@
 | `pythonPath` | 当前 runtime 的 python 绝对路径 |
 | `timeoutMs` | 600000 |
 
+## 技能入口
+
+Host 端通过 DSH 的 `skills` 服务注册运行时 provider，名称 `ppt-effects-workbench`：
+
+- 每次 `list/get` 都读取当前 `libraryRoot/SKILL.md`，库目录作为 skill 资源根；
+- skill 名 `ppt-effects`，模型和用户都可调用（`modelInvocable` / `userInvocable`）；
+- 保存路径配置后会调用 provider 的 `invalidate`，使新库路径尽快进入 skill 目录；
+- 不依赖 `~/.dsh/skills/ppt-effects` 或 Junction；DSH 没有 `skills` 服务时自动降级，不影响工作台。
+- 修改 `lib/index.js` 后需要重启 DSH 才会加载注册逻辑；新会话验证 skill 可调用。
+
 ## 三、纪律
 
 1. 每次调用都用**绝对路径**，不 `cd`、不改脚本
