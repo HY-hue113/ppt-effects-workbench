@@ -32,7 +32,11 @@ function cliOptions(argv) {
   const result = {}
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
-    if (arg === '--stdio' || arg === '--help' || arg === '-h') {
+    if (arg === '-h') {
+      result.help = true
+      continue
+    }
+    if (arg === '--stdio' || arg === '--help') {
       result[arg] = true
       continue
     }

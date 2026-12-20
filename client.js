@@ -7889,6 +7889,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                   '基础库路径：' + libraryStatus.base.root),
                 h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal', wordBreak: 'break-all' } },
                   '用户库路径：' + libraryStatus.user.root),
+                h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal' } },
+                  'GitHub token：' + (libraryStatus.githubTokenConfigured
+                    ? '已通过环境变量配置（值不回显）'
+                    : '未配置（公开仓库无需；私有仓库请在启动 DSH 前设置环境变量）')),
               ) : null,
               h('div', { style: { ...S.actionsRow, marginTop: 6 } },
                 h('button', {

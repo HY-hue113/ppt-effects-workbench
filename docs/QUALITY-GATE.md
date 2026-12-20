@@ -82,6 +82,7 @@ node tools\quality_gate.mjs
 - [ ] 在线更新：打开弹窗不联网；点「联网检查最新版」才查 GitHub Release，显示当前/最新版本与资产；点「下载并更新」才下载并更新；无 Release/私有仓库/网络失败有明确报错；插件本体不会被更新。
 - [ ] 私有仓库：未设 token 时私有仓库给出可理解的访问提示；启动 DSH 前设置 `PPT_EFFECTS_GITHUB_TOKEN` 后可检查/下载；token 只在 GitHub 请求头中出现，不写入配置、不回显在界面/结果/日志里。
 - [ ] 库状态：更新弹窗显示基础库/用户库/有效库版本、gitHead、效果数和生成时间；刷新按钮可用；原仓库未同步时界面提示不会自动进入基础库。
+- [ ] 源库/快照对比：`tools/source-snapshot-diff.mjs` 能列出新增/移除/变更且不写文件；当前原库与快照应显示文件数/内容一致。
 - [ ] MCP：外部 MCP 客户端用 stdio 启动 `tools/mcp-server.mjs` 后能看到三个工具；`list_effects` 能按关键词过滤；`get_effect` 返回 recipe/spec；调用不写文件、不联网。
 - [ ] 作者预览：`render_preview_jpg.py convert` 能连续 pNN.png → pNN.jpg；不连续默认拒绝，`--partial` 仅用于检查；`render` 模式仍只调用 `render_preview.py`。
 - [ ] 作者草稿审核：「我的草稿」页可按来源切到「作者草稿」，列表来自 `free/authoring`；点击草稿打开详情，详情里有「入库/更新」并需二次确认；缺 spec/recipe/预览被打回；更新保留原 ID；已入库草稿显示 `sourceDraft` 映射。

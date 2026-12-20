@@ -739,3 +739,10 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 - 新增 `hideBaseEffect` / `restoreBaseEffect` 与 `POST /ppt-workbench/base-effect/visibility`；新增工具 `set_base_effect_visibility`。隐藏只写用户目录 `baseDeletions`，不删除基础文件。
 - 工作台作者草稿详情增加「覆盖基础效果（可选）」选择；更新弹窗新增「基础效果可见性」卡（隐藏/恢复，均二次确认）；库状态显示有效效果数、隐藏数和覆盖数。
 - 测试覆盖目录合并、覆盖/隐藏/恢复/重复覆盖、Host 路由、作者草稿 UI 参数；保留原 ID/`sourceDraft`，基础库不被改。
+
+## 2026-12-20 源库对比与 token 状态
+
+- 新增只读命令 `tools/source-snapshot-diff.mjs`：按文件内容比较原效果库仓库与基础库快照，列出新增/移除/变更；不写文件，不改变套件更新策略。
+- 对照当前真实库：原仓库与基础快照均 798 个文件，完全一致；说明当前基础库没有未同步的原仓库改动。
+- `GET /ppt-workbench/library/status` 增加 `githubTokenConfigured` 布尔值；更新弹窗显示 token 是否已通过环境变量配置，不显示值。
+- `tools/test_source_snapshot_diff.mjs` 覆盖差异/忽略目录/一致场景；质量门现为 22 项。

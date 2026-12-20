@@ -236,6 +236,24 @@ try {
   }
   check('重复覆盖基础效果被拒绝', duplicateOverrideError.includes('已有用户覆盖'), duplicateOverrideError)
 
+  const overrideUpdated = updateUserEffect({
+    baseRoot,
+    userRoot: overrideUserRoot,
+    effectiveRoot: overrideEffectiveRoot,
+    workspaceRoot,
+    sourceDir: updateSource,
+    effectId: '效果1',
+    name: '更新后的基础覆盖',
+    summary: '更新覆盖条目',
+  })
+  check('更新基础覆盖保留覆盖标记与 ID',
+    overrideUpdated.effectId === '效果1'
+      && overrideUpdated.effect.baseOverride === true
+      && overrideUpdated.effect.name === '更新后的基础覆盖'
+      && JSON.parse(fs.readFileSync(
+        path.join(overrideUserRoot, overrideUpdated.effectDir, 'spec.json'), 'utf8'
+      )).baseOverrideOf === '效果1')
+
   const overrideDeleted = deleteUserEffect({
     baseRoot,
     userRoot: overrideUserRoot,

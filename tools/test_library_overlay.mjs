@@ -50,6 +50,7 @@ function baseCatalog() {
     effects: [
       {
         id: '效果1',
+        libraryId: '001',
         name: '基础效果',
         group: 'motion',
         kind: 'page',
@@ -198,6 +199,7 @@ try {
       && overrideCatalog.effects[0].name === '覆盖后的基础效果'
       && overrideCatalog.effects[0].layer === 'user'
       && overrideCatalog.effects[0].baseOverride === true
+      && overrideCatalog.effects[0].libraryId === '001'
       && overrideMarker.baseOverrides === 1
       && overrideMarker.effectiveEffects === 1)
   check('用户覆盖基础效果：文件走用户目录且基础源文件未改',
@@ -220,6 +222,7 @@ try {
       && hiddenCatalog.effects.length === 0
       && hiddenMarker.baseDeletions === 1
       && hiddenMarker.effectiveEffects === 0
+      && hiddenCatalog.baseDeletionDisplayIds.includes('001')
       && fs.existsSync(path.join(baseRoot, 'effects', '001_base', 'recipe.md'))
       && fs.readFileSync(path.join(hiddenEffective, 'SKILL.md'), 'utf8').includes('用户隐藏的基础效果'))
 
