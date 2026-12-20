@@ -87,6 +87,9 @@ const stubs = {
   MONO: 'mono',
   PathInput: (props) => h('input', { value: props.value || '' }),
   Lightbox: (props) => h('div', null, 'lightbox'),
+  Segmented: (props) => h('div', { 'aria-label': props.label },
+    (Array.isArray(props.options) ? props.options : []).map(([id, label]) => h('button', { key: id }, label))),
+  AuthorDraftsPanel: (props) => h('div', null, 'author drafts panel'),
   shotFileUrl: (dir, file) => '/free-shot?rel=' + dir + '/' + file,
   window: { confirm: () => true, open: () => {}, localStorage: { getItem: () => null, setItem: () => {} } },
   document: { addEventListener: () => {}, removeEventListener: () => {} },
@@ -1078,7 +1081,7 @@ check(source.includes("'学习模板'")
   && source.includes("props.runWorkflow(AUTHORING_START_PROMPT, { fullAccess: true })")
   && source.includes('以完全权限开始')
   && source.includes("authoringAsk ? h('div'"),
-  '工作台顶部提供作者学习入口：先完全权限确认，再创建 ppt-effects-author 会话')
+  '工作台模板学习与更新页提供作者学习入口：先完全权限确认，再创建 ppt-effects-author 会话')
 check(source.includes("'更新效果库'")
   && source.includes("fetch('/ppt-workbench/library/update'")
   && source.includes('body: JSON.stringify({ suitePath, confirm })')
@@ -1087,7 +1090,7 @@ check(source.includes("'更新效果库'")
   && source.includes("'检查更新'")
   && source.includes("'确认更新'")
   && source.includes("libraryUpdateOpen ? h('div'"),
-  '工作台提供基础库更新入口：先检查、再确认写入，使用 Host 更新路由')
+  '工作台模板学习与更新页提供基础库更新入口：先检查、再确认写入，使用 Host 更新路由')
 check(source.includes("'联网检查最新版'")
   && source.includes("'下载并更新'")
   && source.includes("fetch('/ppt-workbench/library/latest'")
@@ -1105,5 +1108,26 @@ check(source.includes("'作者草稿'")
   && source.includes("authorDraftsOpen ? h('div'")
   && source.includes('free/authoring'),
   '工作台提供作者草稿审核入口：展示预览，二次确认后入库或更新用户效果')
+check(source.includes("['template', '模板学习与更新'")
+  && source.includes("{ new: 'new', gallery: 'gallery', template: 'template'")
+  && source.includes("view === 'template' ? h(TemplateUpdatePage")
+  && source.includes('function TemplateUpdatePage')
+  && source.includes('data-view="template"')
+  && source.includes('onAuthoring: openAuthoring')
+  && source.includes('onUpdate: openLibraryUpdate')
+  && !source.includes('onClick: openAuthorDrafts')
+  && !source.includes('先预览确认，再以完全权限创建作者会话')
+  && !source.includes('查看工作区作者草稿；预览后逐份确认入库或更新'),
+  '左侧新增模板学习与更新页；顶部旧学习/更新/作者草稿按钮已移走')
+check(source.includes('function AuthorDraftsPanel')
+  && source.includes("['ppt', '演示稿草稿 ('")
+  && source.includes("['author', '作者草稿 ('")
+  && source.includes('onOpenAuthorDraft: openAuthorDraft')
+  && source.includes("if (view === 'drafts') void loadAuthorDrafts()")
+  && source.includes('[authorDraftFocus].map')
+  && source.includes('查看并入库')
+  && source.includes('查看并更新')
+  && source.includes('确认入库'),
+  '作者草稿并入我的草稿页：来源切换、点击详情、二次确认入库/更新')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

@@ -734,7 +734,7 @@ async function readJsonResponse(response, label) {
         const data = raw ? JSON.parse(raw) : null
         if (!data || typeof data !== 'object') return {}
         const views = ['new', 'gallery', 'drafts', 'results', 'help']
-        const navs = ['new', 'gallery', 'drafts', 'result', 'help']
+    const navs = ['new', 'gallery', 'template', 'drafts', 'result', 'help']
         const modes = ['motion', 'academic', 'free']
         return {
           view: views.includes(data.view) ? data.view : '',
@@ -1673,6 +1673,138 @@ async function readJsonResponse(response, label) {
         h('span', { style: S.pathHint }, '可直接把文件拖进上面的框'),
       ),
       message ? h('p', { style: S.pathHint, role: 'status' }, message) : null,
+      )
+    }
+
+    function TemplateUpdatePage(props) {
+      const entries = [
+        {
+          key: 'authoring',
+          label: '学习模板',
+          hint: '解析模板或效果，先在工作区预览，确认后再写入用户效果库；不改基础库',
+          onClick: props.onAuthoring,
+        },
+        {
+          key: 'update',
+          label: '更新效果库',
+          hint: '从 GitHub Releases 或本地套件更新基础库与预览；保留用户库和用户预览',
+          onClick: props.onUpdate,
+        },
+      ]
+      return h('div', {
+        className: 'w-page w-page-template',
+        style: { display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 },
+      },
+      h('div', { style: S.card },
+        h('div', { style: S.cardHead },
+          h('span', { style: S.cardTitle }, '模板学习与更新'),
+          h('span', { style: S.cardNote }, '只列两项：学习模板 / 更新效果库'),
+        ),
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: 10, padding: '6px 0' } },
+          entries.map((entry) => h('button', {
+            key: entry.key,
+            type: 'button',
+            onClick: entry.onClick,
+            style: {
+              display: 'flex', alignItems: 'center', gap: 18, width: '100%',
+              minHeight: 88, boxSizing: 'border-box',
+              padding: '20px 22px', borderRadius: 14, cursor: 'pointer',
+              textAlign: 'left', fontFamily: 'inherit', color: 'inherit',
+              border: '1px solid var(--dsw-alias-border-l2)',
+              background: 'transparent',
+            },
+          },
+          h('span', { style: { fontSize: 18, fontWeight: 700, minWidth: 112, flex: '0 0 auto' } }, entry.label),
+          h('span', {
+            style: {
+              flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: '21px',
+              color: 'var(--dsw-alias-label-secondary)',
+            },
+          }, entry.hint),
+          h('span', { style: { fontSize: 22, opacity: 0.45, flex: '0 0 auto' } }, '›'),
+          )),
+        ),
+      ),
+      h('p', { style: { ...S.hint, whiteSpace: 'normal' } },
+        '作者草稿已移到「我的草稿」页：点击草稿可查看预览，并在弹窗里确认入库或更新。'),
+      )
+    }
+
+    function AuthorDraftsPanel(props) {
+      const drafts = Array.isArray(props.drafts) ? props.drafts : []
+      const note = String(props.note || '')
+      const open = (draft) => {
+        if (draft && typeof props.onOpen === 'function') props.onOpen(draft)
+      }
+      return h('div', { style: { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 } },
+        h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
+          h('span', { style: { fontSize: 15, fontWeight: 600 } }, '作者草稿'),
+          h('span', { style: S.cardNote }, '点击草稿查看预览，在弹窗里确认入库或更新'),
+          h('button', {
+            type: 'button', style: S.button, disabled: props.busy === true,
+            onClick: () => { if (typeof props.onReload === 'function') props.onReload() },
+          }, props.busy ? '读取中…' : '刷新作者草稿'),
+        ),
+        h('p', { style: { ...S.hint, whiteSpace: 'normal', margin: 0 } },
+          '文件来自工作区 free/authoring；只有 spec、recipe 和连续预览帧齐全的草稿才能入库。入库会写入用户效果库，不改基础库。'),
+        note ? h('p', {
+          style: {
+            ...S.hint,
+            color: note.startsWith('已')
+              ? 'var(--dsw-alias-label-success, #1a7f37)'
+              : 'var(--dsw-alias-label-danger, #c0392b)',
+            whiteSpace: 'normal',
+            margin: 0,
+          },
+          role: 'alert',
+        }, note) : null,
+        props.busy && drafts.length === 0 ? h('p', { style: S.hint, role: 'status' }, '读取作者草稿中…') : null,
+        drafts.length === 0
+          ? h('p', { style: S.hint }, '还没有作者草稿。去「模板学习与更新」点「学习模板」创建。')
+          : h('div', {
+            style: {
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+              gap: 10,
+            },
+          }, drafts.map((draft) => h('div', {
+            key: draft.sourceDir,
+            onClick: () => open(draft),
+            style: {
+              border: '1px solid var(--dsw-alias-border-l2)',
+              borderRadius: 10, padding: 10,
+              display: 'flex', flexDirection: 'column', gap: 7,
+              cursor: 'pointer',
+            },
+          },
+          draft.previewRels.length > 0
+            ? h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
+              draft.previewRels.slice(0, 2).map((rel, index) => h('img', {
+                key: rel,
+                src: '/ppt-workbench/free-shot?rel=' + encodeURIComponent(rel),
+                alt: draft.displayName + ' 预览 ' + (index + 1),
+                loading: 'lazy',
+                style: {
+                  width: 128, height: 72, objectFit: 'cover',
+                  borderRadius: 6, border: '1px solid var(--dsw-alias-border-l2)',
+                },
+              })))
+            : h('span', { style: S.hint }, draft.previewError || '没有预览帧'),
+          h('div', { style: { fontSize: 12.5, fontWeight: 600 } }, draft.displayName),
+          h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal' } }, draft.summary || '（缺少说明）'),
+          h('span', { style: S.hint },
+            draft.publishedEffectId
+              ? '已入库：' + draft.publishedEffectId
+              : (draft.publishable ? '待入库' : '暂不可入库（需补 spec / recipe / 预览）')),
+          h('span', { style: { ...S.hint, wordBreak: 'break-all' } }, draft.sourceDir),
+          h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 2 } },
+            h('button', {
+              type: 'button', style: S.button,
+              onClick: (event) => { event.stopPropagation(); open(draft) },
+            }, draft.publishedEffectId ? '查看并更新' : '查看并入库'),
+          ),
+          )),
+        ),
       )
     }
 
@@ -3110,6 +3242,8 @@ async function readJsonResponse(response, label) {
       const [busy, setBusy] = React.useState(false)
       const [note, setNote] = React.useState('')
       const [selected, setSelected] = React.useState([])
+      const [draftTab, setDraftTab] = React.useState('ppt')
+      const authorDrafts = Array.isArray(props.authorDrafts) ? props.authorDrafts : []
       React.useEffect(() => {
         const onKey = (event) => {
           if (event.key === 'Escape') props.onClose()
@@ -3196,6 +3330,15 @@ async function readJsonResponse(response, label) {
       }
       const nameOf = (path) => String(path || '').split(/[\\/]/).pop() || path
       const pageMode = props.page === true
+      const authorPanel = pageMode && draftTab === 'author'
+        ? h(AuthorDraftsPanel, {
+          drafts: authorDrafts,
+          busy: props.authorDraftsBusy === true,
+          note: props.authorDraftsNote || '',
+          onOpen: props.onOpenAuthorDraft,
+          onReload: props.onReloadAuthorDrafts,
+        })
+        : null
       const shell = (head, body) => (pageMode
         ? h('div', {
           className: 'w-page w-page-drafts',
@@ -3211,9 +3354,11 @@ async function readJsonResponse(response, label) {
         : S.modalHead },
         h('span', { style: pageMode ? { fontSize: 20, fontWeight: 600 } : S.modalTitle }, '我的草稿'),
         h('span', { style: S.cardNote }, pageMode
-      ? '保留在工作区的未存盘 PPT：可以接着编辑、存到成品区，或直接删掉文件'
+      ? (draftTab === 'ppt'
+        ? '保留在工作区的未存盘 PPT：可以接着编辑、存到成品区，或直接删掉文件'
+        : '工作区 free/authoring 下的作者草稿：点击查看预览，在弹窗里确认入库或更新')
           : '保留在工作区的未存盘 PPT'),
-        pageMode && typeof props.onOpenNew === 'function' ? h('button', {
+        pageMode && draftTab === 'ppt' && typeof props.onOpenNew === 'function' ? h('button', {
           type: 'button', style: S.primary, onClick: props.onOpenNew,
         }, '＋ 新建一册') : null,
         pageMode ? null : h('button', { type: 'button', style: S.button, onClick: props.onClose }, '关闭'),
@@ -3224,6 +3369,24 @@ async function readJsonResponse(response, label) {
           padding: 0, maxHeight: 'none', overflow: 'visible', minWidth: 0,
         }
         : { ...S.modalBody, padding: 16 } },
+        pageMode ? h('div', { style: { marginBottom: 10 } },
+          h(Segmented, {
+            label: '草稿来源',
+            options: [
+              ['ppt', '演示稿草稿 (' + props.drafts.length + ')'],
+              ['author', '作者草稿 (' + authorDrafts.length + ')'],
+            ],
+            value: draftTab,
+            onChange: setDraftTab,
+          }),
+        ) : null,
+        authorPanel,
+        h('div', {
+          style: {
+            display: pageMode && draftTab === 'author' ? 'none' : 'flex',
+            flexDirection: 'column', gap: 12,
+          },
+        },
         h('div', { style: { marginBottom: 10 } },
           h('p', { style: S.hint }, '导入一份已在工作区的草稿（可拖入或插入文件）：'),
           h(PathInput, {
@@ -3405,6 +3568,7 @@ async function readJsonResponse(response, label) {
           ),
         ),
         ) : null,
+        ),
       ),
       )
     }
@@ -3524,7 +3688,7 @@ async function readJsonResponse(response, label) {
       const page = props.page === true
       const [uiRestore] = React.useState(loadUiState)
       const initialView = uiRestore.view || 'new'
-      const viewToNav = { new: 'new', gallery: 'gallery', drafts: 'drafts', results: 'result', help: 'help' }
+      const viewToNav = { new: 'new', gallery: 'gallery', template: 'template', drafts: 'drafts', results: 'result', help: 'help' }
       const [runUiRestore] = React.useState(() => deriveRunUi(loadRunState()))
       const [settings, setSettings] = React.useState(loadSettings)
       const [effectList, setEffectList] = React.useState(() => EFFECT_PREVIEWS)
@@ -4078,6 +4242,7 @@ async function readJsonResponse(response, label) {
       const [authorDraftsBusy, setAuthorDraftsBusy] = React.useState(false)
       const [authorDraftsNote, setAuthorDraftsNote] = React.useState('')
       const [authorDraftConfirm, setAuthorDraftConfirm] = React.useState('')
+      const [authorDraftFocus, setAuthorDraftFocus] = React.useState(null)
       const [demoNote, setDemoNote] = React.useState('')
       const [tasks, setTasks] = React.useState([])
       const [jobQueue, setJobQueue] = React.useState([])
@@ -6114,12 +6279,12 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setAuthorDraftsBusy(false)
         }
       }
-      const openAuthorDrafts = () => {
+      const openAuthorDraft = (draft) => {
+        if (!draft) return
         setAuthorDraftsNote('')
         setAuthorDraftConfirm('')
+        setAuthorDraftFocus(draft)
         setAuthorDraftsOpen(true)
-        setAuthorDrafts([])
-        void loadAuthorDrafts()
       }
       const publishAuthorDraft = async (draft) => {
         if (authorDraftsBusy || !draft) return
@@ -6156,12 +6321,17 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setAuthorDraftConfirm('')
           setAuthorDraftsNote(`已${verb}：${payload.result.effectId}（${payload.result.effect.name}）。刷新工作台后查看。`)
           await loadAuthorDrafts(true)
+          setAuthorDraftsOpen(false)
+          setAuthorDraftFocus(null)
         } catch (error) {
           setAuthorDraftsNote('草稿入库失败：' + (error && error.message ? error.message : String(error)))
         } finally {
           setAuthorDraftsBusy(false)
         }
       }
+      React.useEffect(() => {
+        if (view === 'drafts') void loadAuthorDrafts()
+      }, [view])
       React.useEffect(() => {
         if (!generating) return undefined
         const timer = setInterval(() => setClockTick((value) => value + 1), 1000)
@@ -7697,11 +7867,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             },
           },
             h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' } },
-              h('h3', { style: { margin: '0 0 8px', fontSize: 18 } }, '作者草稿'),
+              h('h3', { style: { margin: '0 0 8px', fontSize: 18 } }, '作者草稿入库'),
               h('span', { style: { ...S.cardNote, marginLeft: 'auto' } }, 'free/authoring'),
             ),
             h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
-              '查看工作区里的作者草稿；每份先看预览，再点「入库」或「更新」并二次确认。入库只写用户效果库，不改基础库；更新会保留原 ID 并备份旧内容。'),
+              '查看这份草稿的预览，再点「入库」或「更新」并二次确认。入库只写用户效果库，不改基础库；更新会保留原 ID 并备份旧内容。'),
             !authorDraftLayersReady
               ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', whiteSpace: 'normal' } },
                 '当前未启用基础库/用户库三层模式；可以先看草稿，但入库/更新需要先启用三层库。')
@@ -7709,11 +7879,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             h('div', { style: S.actionsRow },
               h('button', {
                 type: 'button', style: S.button, disabled: authorDraftsBusy,
-                onClick: () => { setAuthorDraftsNote(''); void loadAuthorDrafts() },
-              }, '刷新'),
-              h('button', {
-                type: 'button', style: S.button, disabled: authorDraftsBusy,
-                onClick: () => { setAuthorDraftsOpen(false); setAuthorDraftConfirm('') },
+                onClick: () => { setAuthorDraftsOpen(false); setAuthorDraftConfirm(''); setAuthorDraftFocus(null) },
               }, '关闭'),
             ),
             authorDraftsNote ? h('p', {
@@ -7727,9 +7893,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               role: 'alert',
             }, authorDraftsNote) : null,
             authorDraftsBusy ? h('p', { style: S.hint, role: 'status' }, '读取/处理中…') : null,
-            authorDrafts.length === 0
-              ? h('p', { style: { ...S.hint, whiteSpace: 'normal' } }, '没有找到草稿。用顶部「学习模板」创建后，草稿会出现在这里。')
-              : h('div', null, authorDrafts.map((draft) => {
+            !authorDraftFocus
+              ? h('p', { style: { ...S.hint, whiteSpace: 'normal' } }, '没有选中草稿。请从「我的草稿」里点开一份作者草稿。')
+              : h('div', null, [authorDraftFocus].map((draft) => {
                 const confirmOpen = authorDraftConfirm === draft.sourceDir
                 const canPublish = authorDraftLayersReady && draft.publishable
                 const verb = draft.publishedEffectId ? '更新' : '入库'
@@ -8100,10 +8266,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           .ppt-workbench .w-hide { display: none !important; }
           .ppt-workbench[data-view="new"] .w-help-card { display: none !important; }
           ${stepGateCss}
-          .ppt-workbench[data-view="drafts"] .w-content > *:not(.w-page-drafts),
-          .ppt-workbench[data-view="results"] .w-content > *:not(.w-page-results),
-          .ppt-workbench[data-view="gallery"] .w-content > *:not(.w-page-gallery),
-          .ppt-workbench[data-view="help"] .w-content > *:not(.w-page-help) { display: none !important; }
+        .ppt-workbench[data-view="drafts"] .w-content > *:not(.w-page-drafts),
+        .ppt-workbench[data-view="results"] .w-content > *:not(.w-page-results),
+        .ppt-workbench[data-view="gallery"] .w-content > *:not(.w-page-gallery),
+        .ppt-workbench[data-view="template"] .w-content > *:not(.w-page-template),
+        .ppt-workbench[data-view="help"] .w-content > *:not(.w-page-help) { display: none !important; }
           .ppt-workbench[data-view="help"][data-help-tab="guide"] .w-content > .w-help-pane:not([data-help-pane="guide"]),
           .ppt-workbench[data-view="help"][data-help-tab="settings"] .w-content > .w-help-pane:not([data-help-pane="settings"]),
           .ppt-workbench[data-view="help"][data-help-tab="support"] .w-content > .w-help-pane:not([data-help-pane="support"]) {
@@ -8141,10 +8308,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           },
         }, 'P'),
         [
-          ['new', '新建', '＋', () => { setNavActive('new'); setView('new'); setStep(1); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' }) }],
-          ['gallery', '效果库', '▦', () => { setNavActive('gallery'); setView('gallery'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0 }) }],
-          ['drafts', '我的草稿', '▤', () => { setNavActive('drafts'); setView('drafts'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0 }) }],
-          ['result', '最近成品', '◷', () => { setNavActive('result'); setView('results'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0 }) }],
+        ['new', '新建', '＋', () => { setNavActive('new'); setView('new'); setStep(1); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' }) }],
+        ['gallery', '效果库', '▦', () => { setNavActive('gallery'); setView('gallery'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0 }) }],
+        ['template', '模板学习与更新', '✎', () => { setNavActive('template'); setView('template'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0 }) }],
+        ['drafts', '我的草稿', '▤', () => { setNavActive('drafts'); setView('drafts'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0 }) }],
+        ['result', '最近成品', '◷', () => { setNavActive('result'); setView('results'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0 }) }],
         ['help', '帮助', '?', () => { setNavActive('help'); setView('help'); setHelpTab('guide'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' }) }],
         ].map(([key, label, icon, action]) => h('button', {
           key, type: 'button', onClick: action,
@@ -8183,6 +8351,15 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             return true
           },
           onStart: startDraft,
+          authorDrafts,
+          authorDraftsBusy,
+          authorDraftsNote,
+          onOpenAuthorDraft: openAuthorDraft,
+          onReloadAuthorDrafts: () => { void loadAuthorDrafts() },
+        }) : null,
+        view === 'template' ? h(TemplateUpdatePage, {
+          onAuthoring: openAuthoring,
+          onUpdate: openLibraryUpdate,
         }) : null,
         view === 'results' ? h(ResultsPage, {
           items: recent.files,
@@ -8259,24 +8436,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               if (scroller) scroller.scrollTo({ top: 0 })
             },
           }, '工作台设置'),
-          h('button', {
-            type: 'button', style: S.button,
-            title: '学习模板/效果并加入用户效果库（先预览确认，再以完全权限创建作者会话）',
-            onClick: openAuthoring,
-            disabled: authoringBusy,
-          }, '学习模板'),
-          h('button', {
-            type: 'button', style: S.button,
-            title: '查看工作区作者草稿；预览后逐份确认入库或更新',
-            onClick: openAuthorDrafts,
-            disabled: authorDraftsBusy,
-          }, '作者草稿'),
-          h('button', {
-            type: 'button', style: S.button,
-            title: '从 GitHub 或本地套件检查更新基础效果库（先检查，再确认写入）',
-            onClick: openLibraryUpdate,
-            disabled: libraryUpdateBusy,
-          }, '更新效果库'),
           h('span', { style: S.cardNote }, settings.preflightAsk !== false
             ? '第一次用先看「? 引导」；开工前集中确认，生成中不再逐项停（保存前仍问）'
             : '第一次用先看「? 引导」；写正文前仍会先问四要素'),

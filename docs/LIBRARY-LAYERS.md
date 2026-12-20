@@ -36,8 +36,8 @@ node lib\library-overlay.js --base <基础库> --user <用户库> --out <有效�
 
 - 用户库支持新增、更新、删除用户效果；基础效果修改与覆盖、版本替换、删除基础条目尚未开放。
 - 用户效果使用 `效果U-<8 hex>` 稳定 ID；更新保留 ID，删除和更新都保留 `_backups/` 备份。
-- 发布时可从源效果的 `preview/pNN.jpg` 复制预览帧到用户库和工作台预览包；作者流程已提供 `tools\render_preview_jpg.py`（渲染并转 JPG，或转换已有 PNG）；工作台「作者草稿」弹窗可审核并二次确认入库/更新。
-- Host 已接入启动、配置保存、用户效果发布/更新/删除路由和基础库内容更新工具/路由；工作台顶部「更新效果库」弹窗可从 GitHub Releases 在线检查/下载，也可使用本地套件；源目录变化需经发布、安装或基础库更新触发重建。
+- 发布时可从源效果的 `preview/pNN.jpg` 复制预览帧到用户库和工作台预览包；作者流程已提供 `tools\render_preview_jpg.py`（渲染并转 JPG，或转换已有 PNG）；工作台「我的草稿」页的「作者草稿」来源可审核并二次确认入库/更新。
+- Host 已接入启动、配置保存、用户效果发布/更新/删除路由和基础库内容更新工具/路由；工作台左侧「模板学习与更新」页里的「更新效果库」弹窗可从 GitHub Releases 在线检查/下载，也可使用本地套件；源目录变化需经发布、安装或基础库更新触发重建。
 - 安装器 `-UseLayers` 会把基础库快照设为只读；构建器本身不会擅自修改源库属性。基础库内容更新已实现，但需要本地套件包；插件本体和 `ppt-master` 技能更新尚未整合。
 
 ## Host 接入（2026-12-20）
@@ -120,8 +120,8 @@ Host 路由 `POST /ppt-workbench/user-effect/publish`，核心在 `lib/user-publ
 4. 调用 `publish_user_effect` 写入用户库并重建有效库。
 
 未确认前不得发布。`publish_user_effect` 与 Host 发布路由使用同一发布服务；`ppt-effects` / `ppt-effects-author`
-均是运行时 skill，不依赖 `~/.dsh/skills` 安装。工作台顶部已有「学习模板」入口：先确认完全权限，再创建
-`ppt-effects-author` 会话；「作者草稿」弹窗扫描 `free/authoring`，展示预览并在二次确认后入库或更新（更新用原 ID）；
+均是运行时 skill，不依赖 `~/.dsh/skills` 安装。工作台左侧已有「模板学习与更新」页：其中的「学习模板」先确认完全权限，再创建
+`ppt-effects-author` 会话；「我的草稿」页的作者草稿来源扫描 `free/authoring`，展示预览并在二次确认后入库或更新（更新用原 ID）；
 当前仍不是独立整页，也没有自动审核模型。
 
 ## 验证
