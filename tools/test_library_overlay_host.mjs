@@ -158,11 +158,36 @@ try {
   const providers = []
   const tools = []
   const invalidations = []
+  const credentialValues = new Map()
+  const credentials = {
+    async resolve(ref) {
+      if (credentialValues.has(ref)) return { value: credentialValues.get(ref), source: 'file' }
+      const env = process.env[ref]
+      return env && String(env).trim() ? { value: String(env).trim(), source: 'env' } : undefined
+    },
+    async describe(ref) {
+      if (credentialValues.has(ref)) return { configured: true, source: 'file', writable: true }
+      const env = process.env[ref]
+      return env && String(env).trim()
+        ? { configured: true, source: 'env', writable: true }
+        : { configured: false, writable: true }
+    },
+    async set(ref, value) {
+      if (!String(value || '').trim()) throw new Error('empty credential')
+      credentialValues.set(ref, String(value))
+    },
+    async unset(ref) {
+      credentialValues.delete(ref)
+    },
+  }
   const ctx = {
     tools: { register(definition) { tools.push(definition) } },
     commands: { register() {} },
     webServer: { register(def) { routes.push(def); return () => {} } },
     agents: { list: () => [] },
+    get(name) {
+      return name === 'credentials' ? credentials : undefined
+    },
     skills: {
       registerProvider(factory) {
         const control = { invalidate() { invalidations.push(Date.now()) } }
@@ -190,14 +215,15 @@ try {
 check('注册基础库更新路由', routes.some((item) => item.path === '/ppt-workbench/library/update'))
 check('注册 Release 在线检查路由', routes.some((item) => item.path === '/ppt-workbench/library/latest'))
 check('注册库状态路由', routes.some((item) => item.path === '/ppt-workbench/library/status'))
+check('注册 GitHub token 路由', routes.some((item) => item.path === '/ppt-workbench/github-token'))
 check('注册基础效果可见性路由', routes.some((item) => item.path === '/ppt-workbench/base-effect/visibility'))
 check('注册基础效果可见性工具', tools.some((item) => item.name === 'set_base_effect_visibility'))
 check('注册小鲸娘形象路由', routes.some((item) => item.path === '/ppt-workbench/mascot/dsh'))
 {
   const indexSource = fs.readFileSync(path.join(ROOT, 'lib', 'index.js'), 'utf8')
-  check('Release 路由只从环境变量读取 GitHub token',
-    indexSource.includes("for (const key of ['PPT_EFFECTS_GITHUB_TOKEN', 'GITHUB_TOKEN', 'GH_TOKEN'])")
-      && indexSource.includes('githubToken: githubTokenFromEnv()'))
+  check('Release 路由优先通过凭据存储读取 GitHub token',
+    indexSource.includes("const GITHUB_TOKEN_REFS = ['PPT_EFFECTS_GITHUB_TOKEN', 'GITHUB_TOKEN', 'GH_TOKEN']")
+      && indexSource.includes('githubToken: await resolveGithubToken()'))
 }
   check('注册作者草稿审核路由', routes.some((item) => item.path === '/ppt-workbench/authoring/drafts'))
   const listed = provider ? await provider.list() : []
@@ -270,7 +296,8 @@ check('注册小鲸娘形象路由', routes.some((item) => item.path === '/ppt-w
       && status.base.effectCount === 1
       && status.user.effectCount === 2
       && status.effective.baseEffects === 1
-      && status.effective.userEffects === 2)
+      && status.effective.userEffects === 2
+      && status.githubTokenStoreAvailable === true)
 
   const mascotRoute = routes.find((item) => item.path === '/ppt-workbench/mascot/dsh')
   const mascotResponse = mascotRoute
@@ -280,6 +307,21 @@ check('注册小鲸娘形象路由', routes.some((item) => item.path === '/ppt-w
     Boolean(mascotResponse && mascotResponse.status === 200
       && mascotResponse.headers.get('content-type') === 'image/png'
       && (await mascotResponse.text()) === 'fake-dsh-mascot'))
+
+  const tokenRoute = routes.find((item) => item.path === '/ppt-workbench/github-token')
+  const tokenSave = await callHandler(tokenRoute, { token: 'ghp_TestHostToken_1234567890' })
+  const tokenSaveBody = JSON.parse(tokenSave.text || '{}')
+  check('GitHub token 可写入 DSH 凭据存储且不回显',
+    tokenSave.status === 200 && tokenSaveBody.ok === true
+      && tokenSaveBody.token && tokenSaveBody.token.stored === true
+      && tokenSaveBody.token.source === 'store'
+      && tokenSaveBody.token.configured === true
+      && !tokenSave.text.includes('ghp_TestHostToken_1234567890'))
+  const tokenClear = await callHandler(tokenRoute, { clear: true })
+  const tokenClearBody = JSON.parse(tokenClear.text || '{}')
+  check('GitHub token 可从凭据存储清除',
+    tokenClear.status === 200 && tokenClearBody.ok === true
+      && tokenClearBody.token && tokenClearBody.token.stored === false)
 
   const stagedSource = path.join(workspace, 'staged-host-effect')
   writeJson(path.join(stagedSource, 'spec.json'), {

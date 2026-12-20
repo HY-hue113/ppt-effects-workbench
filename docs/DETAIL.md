@@ -713,11 +713,11 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 
 ## 2026-12-20 私有 GitHub 仓库 token
 
-- 在线更新支持环境变量 token：`PPT_EFFECTS_GITHUB_TOKEN` 优先，依次回退 `GITHUB_TOKEN`、`GH_TOKEN`；启动 DSH 前设置，Host 每次请求时读取。
+- 在线更新支持 token：环境变量 `PPT_EFFECTS_GITHUB_TOKEN` 优先，依次回退 `GITHUB_TOKEN`、`GH_TOKEN`；2026-12-21 起也可在更新弹窗保存到 DSH 凭据存储（优先于环境变量）。
 - token 仅作为 `Authorization: Bearer …` 用于 GitHub API 请求；带 token 时套件下载优先使用 Release 资产 API 地址，不写入工作台配置，不出现在返回结果、界面或日志里。
 - 无 token 时私有仓库仍按 404/不可访问报错；有 token 但 401/403 会提示 token 权限或失效；token 含空白/换行会在发请求前拒绝。
 - 插件本体更新方式已确认：当前本地 link 随源码，分发版随安装器；DSH 插件管理器不更新该 link，工作台不自替换。
-- `tools/test_release_update.mjs` 增加 Authorization 头、token 不回显、非法 token、带 token 下载 API 地址断言；`test_library_overlay_host` 增加 Host 只从环境变量读取 token 的断言。
+- `tools/test_release_update.mjs` 增加 Authorization 头、token 不回显、非法 token、带 token 下载 API 地址断言；`test_library_overlay_host` 增加凭据存储读写和环境变量回退的断言。
 
 ## 2026-12-20 库状态详情与快照同步说明
 
@@ -763,3 +763,10 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 - 统一 `questionIsMulti`：同时识别 `multiSelect` 与 `multi_select`；页面内问答的多选/单选行为、问答记忆、提交结果保持一致；多选问题显示「可多选」。
 - 给页面内问答选项加 `aria-pressed` 与异常 label 兜底；其余模式/版式/配色/路径/标签页/效果库分类/高级页签/阶段按钮逐组核对为单一状态驱动。
 - 审计记录见 `docs/BUTTON-AUDIT-2026-12-20.md`；质量门 23 项全过。
+
+## 2026-12-21 GitHub token 保存到 DSH 凭据存储
+
+- 新增 `GET /ppt-workbench/github-token`（状态，不含值）与 `POST /ppt-workbench/github-token`（`{token}` 保存 / `{clear:true}` 清除）；通过 `ctx.get('credentials')` 的 `describe` / `resolve` / `set` / `unset` 读写 `PPT_EFFECTS_GITHUB_TOKEN` 凭据引用。
+- 更新弹窗的「GitHub 访问令牌」区可保存/清除 token；状态区分凭据库、环境变量和未配置。未挂载 DSH 凭据服务时 UI 只提示继续用环境变量，不写工作台配置。
+- Host 的 Release 请求改为每次 `await resolveGithubToken()`（凭据库优先、环境变量回退）；`/library/status` 增加来源/存储可用性字段。token 不落入配置、返回体或日志。
+- 测试：Host 夹具用模拟 credentials 验证保存、清除、不回显；客户端验证 token UI 与 API 接线；旧环境变量断言更新。

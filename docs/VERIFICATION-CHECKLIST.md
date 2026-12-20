@@ -8,7 +8,7 @@
 
 - [ ] 当前效果库为三层模式：`baseLibraryRoot`、`userLibraryRoot`、`libraryRoot` 均已配置。
 - [ ] 当前有效库路径为 `D:\DSH效果库\ppt-effects-effective`。
-- [ ] 如需测试私有 GitHub 仓库，启动 DSH 前设置 `PPT_EFFECTS_GITHUB_TOKEN`（或 `GITHUB_TOKEN` / `GH_TOKEN`）；不要把 token 写进配置文件。
+- [ ] 如需测试私有 GitHub 仓库，在更新弹窗保存 token（DSH 凭据存储），或启动 DSH 前设置 `PPT_EFFECTS_GITHUB_TOKEN`（或 `GITHUB_TOKEN` / `GH_TOKEN`）；不要把 token 写进工作台配置文件。
 - [ ] 重启 DSH 后刷新工作台页面。
 - [ ] 当前没有正在运行的会话/任务，避免更新或入库被忙碌状态拦住。
 
@@ -29,7 +29,7 @@
 - [ ] 基础库显示版本 `1.0.0`、gitHead、31 个效果、catalog v1。
 - [ ] 用户库显示效果数（当前 0）和 catalogVersion。
 - [ ] 有效库显示有效效果数、隐藏基础数、覆盖基础数和生成时间。
-- [ ] GitHub token 状态显示已配置/未配置，但不显示 token 值。
+- [ ] GitHub token 状态显示已配置/未配置与来源（凭据库/环境变量），但不显示 token 值；可在弹窗内保存/清除凭据库 token。
 - [ ] 基础库/用户库路径显示正确。
 - [ ] 点「刷新库状态」后数据重新读取，不联网。
 - [ ] 卡内明确提示：原效果库仓库的后续改动不会自动进入基础库。
@@ -53,6 +53,7 @@
 - [ ] 公开仓库无需 token 也能检查。
 - [ ] 私有仓库未设 token 时，错误提示能说明访问/权限问题。
 - [ ] 设置 token 后重试能检查；界面、结果和日志里不出现 token。
+- [ ] 保存 token 时只写 DSH 凭据存储；清除后若没有环境变量则回到未配置，有环境变量则回退到环境变量。
 - [ ] 带 token 时下载走 Release 资产 API；不带 token 时走浏览器下载地址。
 - [ ] **只检查**时不要点「下载并更新」；它会在用户确认后替换基础库并重建有效库。
 

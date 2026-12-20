@@ -4333,6 +4333,9 @@ async function readJsonResponse(response, label) {
       const [libraryStatus, setLibraryStatus] = React.useState(null)
       const [libraryStatusBusy, setLibraryStatusBusy] = React.useState(false)
       const [libraryStatusNote, setLibraryStatusNote] = React.useState('')
+      const [githubTokenInput, setGithubTokenInput] = React.useState('')
+      const [githubTokenBusy, setGithubTokenBusy] = React.useState(false)
+      const [githubTokenNote, setGithubTokenNote] = React.useState('')
       const [baseVisibilityId, setBaseVisibilityId] = React.useState('')
       const [baseVisibilityBusy, setBaseVisibilityBusy] = React.useState(false)
       const [baseVisibilityNote, setBaseVisibilityNote] = React.useState('')
@@ -6297,11 +6300,45 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setLibraryStatusBusy(false)
         }
       }
+      const saveGithubToken = async (clear) => {
+        if (githubTokenBusy) return
+        if (!clear && !githubTokenInput.trim()) {
+          setGithubTokenNote('请先粘贴 GitHub token。')
+          return
+        }
+        setGithubTokenBusy(true)
+        setGithubTokenNote('')
+        try {
+          const response = await fetch('/ppt-workbench/github-token', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(clear ? { clear: true } : { token: githubTokenInput.trim() }),
+          })
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || !payload || payload.ok !== true) {
+            throw new Error((payload && payload.error) || ('HTTP ' + response.status))
+          }
+          if (clear) {
+            setGithubTokenInput('')
+            setGithubTokenNote('已清除凭据库中保存的 token。')
+          } else {
+            setGithubTokenInput('')
+            setGithubTokenNote('已保存到 DSH 凭据存储（不回显）。')
+          }
+          await loadLibraryStatus()
+        } catch (error) {
+          setGithubTokenNote('token 操作失败：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setGithubTokenBusy(false)
+        }
+      }
       const openLibraryUpdate = () => {
         setLibraryUpdateNote('')
         setLibraryUpdateResult(null)
         setRemoteRelease(null)
         setRemoteNote('')
+        setGithubTokenInput('')
+        setGithubTokenNote('')
         setBaseVisibilityId('')
         setBaseVisibilityNote('')
         setLibraryUpdateOpen(true)
@@ -6473,6 +6510,14 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
       const baseVisibilitySelected = baseVisibilityEffects.find((effect) => effect.id === baseVisibilityId) || null
       const baseVisibilitySelectedHidden = Boolean(baseVisibilitySelected
         && baseVisibilityHiddenIds.has(baseVisibilitySelected.id))
+      const githubTokenSummary = !libraryStatus
+        ? ''
+        : libraryStatus.githubTokenStored
+          ? '已保存到 DSH 凭据存储（不回显）'
+          : libraryStatus.githubTokenConfigured
+            ? '来自环境变量（不回显）'
+            : '未配置'
+      const githubTokenStoreAvailable = Boolean(libraryStatus && libraryStatus.githubTokenStoreAvailable)
       const loadAuthorDrafts = async (keepNote = false) => {
         setAuthorDraftsBusy(true)
         if (!keepNote) setAuthorDraftsNote('')
@@ -7962,8 +8007,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             h('h3', { style: { margin: '0 0 8px', fontSize: 18 } }, '更新效果库'),
             h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
               '可从 GitHub Releases 检查最新套件，也可使用本地 suite zip 或已解压目录。只更新基础库和工作台预览；用户库和用户预览保留。插件本体与 ppt-master 技能不在这里更新。'),
-            h('p', { style: { ...S.hint, whiteSpace: 'normal' } },
-              '私有仓库：启动 DSH 前设置环境变量 PPT_EFFECTS_GITHUB_TOKEN（依次回退 GITHUB_TOKEN、GH_TOKEN）；token 只用于 GitHub 请求，不写入配置、不在界面回显。'),
             h('div', { style: { ...S.card, marginBottom: 12 } },
               h('div', { style: S.cardHead },
                 h('span', { style: S.cardTitle }, '当前库状态'),
@@ -7992,10 +8035,39 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                   '基础库路径：' + libraryStatus.base.root),
                 h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal', wordBreak: 'break-all' } },
                   '用户库路径：' + libraryStatus.user.root),
-                h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal' } },
-                  'GitHub token：' + (libraryStatus.githubTokenConfigured
-                    ? '已通过环境变量配置（值不回显）'
-                    : '未配置（公开仓库无需；私有仓库请在启动 DSH 前设置环境变量）')),
+                h('div', { style: { marginTop: 6, paddingTop: 8, borderTop: '1px solid var(--dsw-alias-border-l2)' } },
+                  h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                    h('span', { style: { fontSize: 12.5, fontWeight: 600 } }, 'GitHub 访问令牌'),
+                    h('span', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } }, githubTokenSummary),
+                  ),
+                  githubTokenStoreAvailable
+                    ? h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 } },
+                      h('input', {
+                        type: 'password', value: githubTokenInput,
+                        'aria-label': 'GitHub 访问令牌', autoComplete: 'off', spellCheck: false, maxLength: 512,
+                        style: { ...S.fieldInput, flex: '1 1 220px', width: 'auto', marginTop: 0 },
+                        placeholder: 'ghp_…（只保存到 DSH 凭据存储）',
+                        disabled: githubTokenBusy,
+                        onChange: (event) => setGithubTokenInput(event.target.value),
+                      }),
+                      h('button', {
+                        type: 'button', style: S.button,
+                        disabled: githubTokenBusy || !githubTokenInput.trim(),
+                        onClick: () => { void saveGithubToken(false) },
+                      }, githubTokenBusy ? '处理中…' : '保存 token'),
+                      h('button', {
+                        type: 'button', style: S.button,
+                        disabled: githubTokenBusy || !libraryStatus.githubTokenStored,
+                        onClick: () => { void saveGithubToken(true) },
+                      }, '清除已存'),
+                    )
+                    : h('p', { style: { ...S.hint, margin: '6px 0 0', whiteSpace: 'normal' } },
+                      '当前 DSH 未提供凭据存储；token 只能通过环境变量设置。'),
+                  githubTokenNote ? h('p', {
+                    style: { ...S.hint, margin: '4px 0 0', whiteSpace: 'normal' },
+                    role: 'status',
+                  }, githubTokenNote) : null,
+                ),
               ) : null,
               h('div', { style: { ...S.actionsRow, marginTop: 6 } },
                 h('button', {

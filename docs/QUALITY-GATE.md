@@ -80,7 +80,7 @@ node tools\quality_gate.mjs
 - [ ] 基础库更新：`update_effect_library` 不传 `confirm` 只返回计划且不写盘；`confirm=true` 才替换基础库、覆盖基础预览并重建有效库；用户库/用户预览不变；不兼容结构被拒绝；失败后基础库/预览/有效库恢复。
 - [ ] 「模板学习与更新」页的「更新效果库」入口；弹窗先填本地套件并点「检查更新」，计划出现后才出现「确认更新」；关闭/取消不写入；更新中禁止重复提交。
 - [ ] 在线更新：打开弹窗不联网；点「联网检查最新版」才查 GitHub Release，显示当前/最新版本与资产；点「下载并更新」才下载并更新；无 Release/私有仓库/网络失败有明确报错；插件本体不会被更新。
-- [ ] 私有仓库：未设 token 时私有仓库给出可理解的访问提示；启动 DSH 前设置 `PPT_EFFECTS_GITHUB_TOKEN` 后可检查/下载；token 只在 GitHub 请求头中出现，不写入配置、不回显在界面/结果/日志里。
+- [ ] 私有仓库：未设 token 时私有仓库给出可理解的访问提示；在更新弹窗「GitHub 访问令牌」可保存/清除 token（写入 DSH 凭据存储），也兼容环境变量 `PPT_EFFECTS_GITHUB_TOKEN`；token 只在 GitHub 请求头中出现，不写入工作台配置、不回显在界面/结果/日志里。
 - [ ] 库状态：更新弹窗显示基础库/用户库/有效库版本、gitHead、效果数和生成时间；刷新按钮可用；原仓库未同步时界面提示不会自动进入基础库。
 - [ ] 源库/快照对比：`tools/source-snapshot-diff.mjs` 能列出新增/移除/变更且不写文件；当前原库与快照应显示文件数/内容一致。
 - [ ] MCP：外部 MCP 客户端用 stdio 启动 `tools/mcp-server.mjs` 后能看到三个工具；`list_effects` 能按关键词过滤；`get_effect` 返回 recipe/spec；调用不写文件、不联网。

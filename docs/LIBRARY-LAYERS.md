@@ -88,7 +88,8 @@ node lib\library-overlay.js --base <基础库> --user <用户库> --out <有效�
 - 写入时先把旧基础库改名为 `<base>.bak-<时间>`，复制新基础库并锁定只读；预览包覆盖基础文件，覆盖前把旧文件备份到工作区 `.backups/previews-<时间>`。用户效果目录和用户预览路径不允许被基础预览覆盖。
 - 重建有效库；任何一步失败都恢复旧基础库与旧预览文件，旧有效库保持不变（旧有效库的替换由构建器自身事务保护）。
 - 预览包只做覆盖，不删除新包里已移除的旧基础预览文件；这类旧文件可能残留但不会被目录引用。
-- **在线更新（2026-12-20）**：`GET /ppt-workbench/library/latest` 通过 GitHub Releases API 检查最新套件；`POST /ppt-workbench/library/update` 带 `{remote:true, confirm:true}` 时先下载套件资产、校验后调用同一个更新引擎。仓库默认 `HY-hue113/ppt-effects-workbench`，可用配置键 `updateRepo`（owner/repo）或环境变量 `PPT_EFFECTS_UPDATE_REPO` 覆盖。私有仓库支持 token：启动 DSH 前设置环境变量 `PPT_EFFECTS_GITHUB_TOKEN`（依次回退 `GITHUB_TOKEN`、`GH_TOKEN`）；只作为 GitHub 请求的 Authorization 头发送，不写入配置、不返回界面或结果；带 token 下载时优先使用 Release 资产 API 地址。
+- **在线更新（2026-12-20）**：`GET /ppt-workbench/library/latest` 通过 GitHub Releases API 检查最新套件；`POST /ppt-workbench/library/update` 带 `{remote:true, confirm:true}` 时先下载套件资产、校验后调用同一个更新引擎。仓库默认 `HY-hue113/ppt-effects-workbench`，可用配置键 `updateRepo`（owner/repo）或环境变量 `PPT_EFFECTS_UPDATE_REPO` 覆盖。私有仓库 token 可在更新弹窗保存到 DSH 凭据存储（`PPT_EFFECTS_GITHUB_TOKEN` 这个 CredentialRef；也可继续用环境变量 `GITHUB_TOKEN` / `GH_TOKEN` 回退）；每次请求时解析，只作为 GitHub 请求的 Authorization 头发送，不写工作台配置、不返回界面或结果；带 token 下载时优先使用 Release 资产 API 地址。
+- **token 界面（2026-12-21）**：`GET /ppt-workbench/github-token` 返回是否配置、来源（凭据库 / 环境变量）和存储可用性（不含值）；`POST /ppt-workbench/github-token` 写入/清除 `PPT_EFFECTS_GITHUB_TOKEN`，通过 DSH `credentials` 服务完成，未挂载凭据服务时拒绝保存并提示继续使用环境变量。`/library/status` 同步返回 `githubTokenConfigured` / `githubTokenSource` / `githubTokenStored` / `githubTokenStoreAvailable`。token 不进入工作台配置文件。
 - **库状态（2026-12-20）**：`GET /ppt-workbench/library/status` 只读返回基础库/用户库目录摘要与有效库标记（版本、gitHead、catalogVersion、效果数、生成时间、路径）；不检查网络、不写文件。更新弹窗打开时读取，更新成功后重新读取。
 - **不联网时不请求**：检查/下载只在用户点击工作台「联网检查最新版」/「下载并更新」后由 Host 发起；打开弹窗不会自动检查，也不会后台轮询。
 - **不更新**插件本体和 `ppt-master` 技能：在线入口只更新基础库和预览。插件本体按用户选择走源码/安装器（当前是本地 link，DSH 插件管理器不能更新该 link）；`ppt-master` 技能仅在版本需要时单独更新。
