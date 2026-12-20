@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { isEffectiveLibrary } from '../lib/library-overlay.js'
-import { publishUserEffect, USER_EFFECT_ID_PREFIX } from '../lib/user-publish.js'
+import { deleteUserEffect, publishUserEffect, updateUserEffect, USER_EFFECT_ID_PREFIX } from '../lib/user-publish.js'
 import { createEffectsSkillProvider } from '../lib/effects-skill.js'
 
 const results = []
@@ -146,6 +146,45 @@ try {
   check('发布结果返回预览信息', Boolean(withPreview.preview)
     && withPreview.preview.frames === 2
     && withPreview.preview.previewTarget === workspacePreviewDir)
+
+  const updateSource = path.join(workspaceRoot, 'staged-preview-update')
+  writeJson(path.join(updateSource, 'spec.json'), { ...stagedEffect(), name: '更新前名称' })
+  writeFile(path.join(updateSource, 'recipe.md'), '# updated recipe\n')
+  writeFile(path.join(updateSource, 'preview', 'p01.jpg'), 'updated-jpeg-1')
+  const updated = updateUserEffect({
+    baseRoot,
+    userRoot,
+    effectiveRoot,
+    workspaceRoot,
+    sourceDir: updateSource,
+    effectId: withPreview.effectId,
+    name: '更新后的带预览效果',
+    summary: '更新后的说明',
+  })
+  check('更新保留用户效果 ID', updated.effectId === withPreview.effectId
+    && updated.effect.name === '更新后的带预览效果'
+    && JSON.parse(fs.readFileSync(path.join(userRoot, updated.effectDir, 'spec.json'), 'utf8')).name === '更新后的带预览效果')
+  check('更新替换预览帧并备份旧内容', updated.effect.frames === 1
+    && fs.existsSync(path.join(workspacePreviewDir, 'p01.jpg'))
+    && !fs.existsSync(path.join(workspacePreviewDir, 'p02.jpg'))
+    && fs.existsSync(path.join(updated.backupPreviewDir, 'p01.jpg'))
+    && fs.existsSync(path.join(updated.backupPreviewDir, 'p02.jpg'))
+    && fs.existsSync(path.join(updated.backupEffectDir, 'spec.json')))
+  check('更新后 skill 读取新名称', (await provider.get({ name: 'ppt-effects' })).content.includes('更新后的带预览效果'))
+  const deleted = deleteUserEffect({
+    baseRoot,
+    userRoot,
+    effectiveRoot,
+    workspaceRoot,
+    effectId: withPreview.effectId,
+  })
+  const catalogAfterDelete = JSON.parse(fs.readFileSync(path.join(userRoot, 'effect-catalog.json'), 'utf8'))
+  check('删除用户效果并保留备份', deleted.deleted === true
+    && !catalogAfterDelete.effects.some((effect) => effect.id === withPreview.effectId)
+    && !fs.existsSync(path.join(userRoot, updated.effectDir))
+    && !fs.existsSync(workspacePreviewDir)
+    && fs.existsSync(path.join(deleted.backupEffectDir, 'spec.json')))
+  check('删除后 skill 不再列出该效果', !(await provider.get({ name: 'ppt-effects' })).content.includes(withPreview.effectId))
 
   const duplicateUserRoot = path.join(tmp, 'duplicate-user')
   const duplicateEffective = path.join(tmp, 'duplicate-effective')

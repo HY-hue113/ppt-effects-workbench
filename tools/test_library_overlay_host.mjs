@@ -180,6 +180,7 @@ try {
   const provider = providers.find((item) => item.name === 'ppt-effects-workbench')
   check('注册作者学习 skill provider', providers.some((item) => item.name === 'ppt-effects-workbench-author'))
   check('注册用户效果发布工具', tools.some((definition) => definition.name === 'publish_user_effect'))
+  check('注册用户效果删除工具', tools.some((definition) => definition.name === 'delete_user_effect'))
   const listed = provider ? await provider.list() : []
   const skill = provider ? await provider.get({ name: 'ppt-effects' }) : null
   check('启动后的 skill provider 读取有效库',
@@ -286,6 +287,26 @@ try {
   check('publish_user_effect 工具可发布',
     Boolean(toolResult && toolResult.ok === true && toolResult.workbenchReady === true
       && /^效果U-[0-9A-F]{8}$/.test(toolResult.effectId || '')))
+  const updateToolResult = publishTool && toolResult
+    ? await publishTool.execute({
+      sourceDir: stagedSource,
+      name: '工具更新效果',
+      summary: '通过 publish_user_effect 更新',
+      effectId: toolResult.effectId,
+    })
+    : null
+  check('publish_user_effect 工具可更新用户效果',
+    Boolean(updateToolResult && updateToolResult.ok === true
+      && updateToolResult.effectId === toolResult.effectId))
+  const deleteTool = tools.find((definition) => definition.name === 'delete_user_effect')
+  const deleteToolResult = deleteTool && updateToolResult
+    ? await deleteTool.execute({ effectId: toolResult.effectId })
+    : null
+  check('delete_user_effect 工具可删除用户效果',
+    Boolean(deleteToolResult && deleteToolResult.ok === true))
+  const skillAfterDelete = provider ? await provider.get({ name: 'ppt-effects' }) : null
+  check('删除后 skill 不再列出该效果',
+    Boolean(skillAfterDelete && toolResult && !skillAfterDelete.content.includes(toolResult.effectId)))
 } finally {
   for (const disposer of disposers.reverse()) {
     try { disposer() } catch (_error) { /* ignore */ }
