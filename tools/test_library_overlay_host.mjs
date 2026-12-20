@@ -215,6 +215,7 @@ try {
 check('注册基础库更新路由', routes.some((item) => item.path === '/ppt-workbench/library/update'))
 check('注册 Release 在线检查路由', routes.some((item) => item.path === '/ppt-workbench/library/latest'))
 check('注册库状态路由', routes.some((item) => item.path === '/ppt-workbench/library/status'))
+check('注册原库同步路由', routes.some((item) => item.path === '/ppt-workbench/library/source-sync'))
 check('注册 GitHub token 路由', routes.some((item) => item.path === '/ppt-workbench/github-token'))
 check('注册基础效果可见性路由', routes.some((item) => item.path === '/ppt-workbench/base-effect/visibility'))
 check('注册基础效果可见性工具', tools.some((item) => item.name === 'set_base_effect_visibility'))

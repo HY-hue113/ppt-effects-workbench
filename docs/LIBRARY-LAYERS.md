@@ -75,10 +75,10 @@ node lib\library-overlay.js --base <基础库> --user <用户库> --out <有效�
 `D:\DSH效果库\ppt-effects`（或安装时的源仓库）是效果维护源；`ppt-effects-base` 是发布快照，`ppt-effects-user` 是用户层，`ppt-effects-effective` 是供工作台/skill 读取的有效库。三者用途不同：
 
 - 原仓库的后续修改**不会自动**进入基础库快照，也不会自动进入有效库；这是有意隔离，避免维护中的改动直接影响正在使用的工作台。
-- 要把原仓库改动变为基础库内容：先在源仓库维护并校验，再按套件格式打包带新 `library` 组件的 suite，通过「更新效果库」或安装器更新基础库；用户效果和用户预览始终保留。
+- 要把原仓库改动变为基础库内容：可以继续走套件更新/安装器；2026-12-21 起也可在更新弹窗的「从原效果库同步」里先「检查差异」再「确认同步」，或运行 `node tools/source-sync.mjs --source <原库> --apply`。同步会把原库和预览包打成临时 suite，再交给现有 `updateLibraryFromSuite` 做预览校验、版本检查、备份、覆盖和回滚。
 - 更新弹窗的「当前库状态」会展示当前基础库版本、gitHead、效果数、用户效果数和有效库生成时间；它只读本地文件，不检查原仓库是否有未同步改动。
 - 只读对账：`node tools\source-snapshot-diff.mjs --source <原效果库仓库> --base <基础库快照>` 比较两边文件的新增/移除/变更；不写任何文件，适合判断是否需要重新打包套件。
-- 暂不做原仓库到快照的自动同步/后台轮询；如果以后要自动同步，需要新增明确的 sourceLibraryRoot 配置和单独的同步执行器，不能绕过套件校验直接覆盖基础库。
+- 明确不做后台轮询/启动自动同步；当前是显式触发。`sourceLibraryRoot` 配置可选，未配置时从 `baseLibraryRoot` 去掉 `-base` 推导；`POST /ppt-workbench/library/source-sync` 默认只返回差异计划，`confirm:true` 才写入。原库和用户层都不改。
 
 ## 基础库内容更新（2026-12-20）
 

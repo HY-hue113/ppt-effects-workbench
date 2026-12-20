@@ -4336,6 +4336,10 @@ async function readJsonResponse(response, label) {
       const [githubTokenInput, setGithubTokenInput] = React.useState('')
       const [githubTokenBusy, setGithubTokenBusy] = React.useState(false)
       const [githubTokenNote, setGithubTokenNote] = React.useState('')
+      const [sourceSyncOpen, setSourceSyncOpen] = React.useState(false)
+      const [sourceSyncBusy, setSourceSyncBusy] = React.useState(false)
+      const [sourceSyncResult, setSourceSyncResult] = React.useState(null)
+      const [sourceSyncNote, setSourceSyncNote] = React.useState('')
       const [baseVisibilityId, setBaseVisibilityId] = React.useState('')
       const [baseVisibilityBusy, setBaseVisibilityBusy] = React.useState(false)
       const [baseVisibilityNote, setBaseVisibilityNote] = React.useState('')
@@ -5770,8 +5774,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         } catch (error) {
           setConfigNote(error && error.message ? error.message : String(error))
         }
-        setSetupConfig({
-          workspaceRoot: '', desktopDir: '', libraryRoot: '', pythonPath: '', powerPointExe: '', skillDir: '',
+    setSetupConfig({
+      workspaceRoot: '', desktopDir: '', libraryRoot: '', sourceLibraryRoot: '', pythonPath: '', powerPointExe: '', skillDir: '',
         })
       }
 
@@ -6332,6 +6336,35 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setGithubTokenBusy(false)
         }
       }
+      const runSourceSync = async (confirm) => {
+        if (sourceSyncBusy) return
+        setSourceSyncBusy(true)
+        setSourceSyncNote('')
+        try {
+          const response = await fetch('/ppt-workbench/library/source-sync', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ confirm: confirm === true }),
+          })
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || !payload || payload.ok !== true || !payload.result) {
+            throw new Error((payload && payload.error) || ('HTTP ' + response.status))
+          }
+          setSourceSyncResult(payload.result)
+          if (confirm === true) {
+            setSourceSyncNote('已同步原库到基础库；请刷新页面读取新效果。')
+            void loadLibraryStatus()
+          } else if (payload.result.diff && payload.result.diff.identical) {
+            setSourceSyncNote('原库与基础库文件一致；如需刷新预览，可确认同步。')
+          } else {
+            setSourceSyncNote('已检查到差异；确认后才会写入基础库。')
+          }
+        } catch (error) {
+          setSourceSyncNote('原库同步失败：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setSourceSyncBusy(false)
+        }
+      }
       const openLibraryUpdate = () => {
         setLibraryUpdateNote('')
         setLibraryUpdateResult(null)
@@ -6339,6 +6372,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         setRemoteNote('')
         setGithubTokenInput('')
         setGithubTokenNote('')
+        setSourceSyncOpen(false)
+        setSourceSyncResult(null)
+        setSourceSyncNote('')
         setBaseVisibilityId('')
         setBaseVisibilityNote('')
         setLibraryUpdateOpen(true)
@@ -8006,13 +8042,12 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           },
             h('h3', { style: { margin: '0 0 8px', fontSize: 18 } }, '更新效果库'),
             h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
-              '可从 GitHub Releases 检查最新套件，也可使用本地 suite zip 或已解压目录。只更新基础库和工作台预览；用户库和用户预览保留。插件本体与 ppt-master 技能不在这里更新。'),
+              '只更新基础库和预览；插件本体与 ppt-master 技能不在这里更新。'),
             h('div', { style: { ...S.card, marginBottom: 12 } },
               h('div', { style: S.cardHead },
-                h('span', { style: S.cardTitle }, '当前库状态'),
-                h('span', { style: S.cardNote }, libraryStatusBusy ? '读取中…' : '本地只读，不联网')),
+                h('span', { style: S.cardTitle }, '当前库状态')),
               h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
-                '工作台读取的是基础库快照；原效果库仓库的后续改动不会自动进入基础库，需先做成套件再通过「更新效果库」写回。'),
+                '工作台读取基础库快照；原库改动可用下方「从原效果库同步」显式写回。'),
               libraryStatusNote ? h('p', {
                 style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', whiteSpace: 'normal' },
                 role: 'alert',
@@ -8122,16 +8157,45 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 role: 'alert',
               }, baseVisibilityNote) : null,
             ),
+            h('div', { style: { ...S.card, marginBottom: 12 } },
+              h('button', {
+                type: 'button', style: S.groupButton, 'aria-expanded': sourceSyncOpen,
+                onClick: () => setSourceSyncOpen((value) => !value),
+              },
+                h('span', { style: S.groupTitle }, '从原效果库同步'),
+                h('span', { style: S.chevron }, sourceSyncOpen ? '▾' : '▸'),
+              ),
+              sourceSyncOpen ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 } },
+                h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal', wordBreak: 'break-all' } },
+                  '原库：' + (libraryStatus && libraryStatus.sourceLibraryRoot
+                    ? libraryStatus.sourceLibraryRoot
+                    : '未识别；请在 sourceLibraryRoot 配置')),
+                h('div', { style: { ...S.actionsRow, marginTop: 0 } },
+                  h('button', {
+                    type: 'button', style: S.button, disabled: sourceSyncBusy,
+                    onClick: () => { void runSourceSync(false) },
+                  }, sourceSyncBusy ? '处理中…' : '检查差异'),
+                  sourceSyncResult && sourceSyncResult.applied !== true ? h('button', {
+                    type: 'button', style: S.primary, disabled: sourceSyncBusy,
+                    onClick: () => { void runSourceSync(true) },
+                  }, '确认同步') : null,
+                ),
+                sourceSyncResult ? h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal', lineHeight: 1.7 } },
+                  sourceSyncResult.applied
+                    ? `已同步：${sourceSyncResult.fromVersion || '?'} → ${sourceSyncResult.toVersion || '?'}；备份 ${sourceSyncResult.backupBase || '—'}`
+                    : `计划：新增 ${sourceSyncResult.diff ? sourceSyncResult.diff.added : 0} / 移除 ${sourceSyncResult.diff ? sourceSyncResult.diff.removed : 0} / 变更 ${sourceSyncResult.diff ? sourceSyncResult.diff.changed : 0}；预览 ${sourceSyncResult.previewFiles} 个文件。原库 ${sourceSyncResult.sourceVersion || '?'}，基础库 ${sourceSyncResult.baseVersion || '?'}。`) : null,
+                sourceSyncNote ? h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal' }, role: 'status' }, sourceSyncNote) : null,
+              ) : null,
+            ),
             setupConfig && !(setupConfig.baseLibraryRoot && setupConfig.userLibraryRoot)
               ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', whiteSpace: 'normal' } },
                 '当前未启用基础库/用户库三层模式；请先配置或安装三层库，更新工具只能在三层库模式下使用。')
               : null,
             h('div', { style: { ...S.card, marginBottom: 12 } },
               h('div', { style: S.cardHead },
-                h('span', { style: S.cardTitle }, '从 GitHub Releases 检查'),
-                h('span', { style: S.cardNote }, '只在你点击后联网')),
+                h('span', { style: S.cardTitle }, '从 GitHub Releases 检查')),
               h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
-                '先检查最新 Release，再手动点「下载并更新」；不会自动检查，也不会自动下载。只更新基础库和工作台预览；插件本体和 ppt-master 技能仍需单独更新。'),
+                '点按钮才联网，不会自动检查或下载；只更新基础库和预览。'),
               h('div', { style: S.actionsRow },
                 h('button', {
                   type: 'button', style: S.button, disabled: libraryUpdateBusy,
@@ -8213,7 +8277,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                     }, '刷新页面'))
                   : null,
               )
-              : h('p', { style: { ...S.hint, whiteSpace: 'normal' } }, '先填本地套件路径并点「检查更新」；检查不会写入。'),
+              : null,
           )
         ) : null,
         authorDraftsOpen ? h('div', {
@@ -8474,16 +8538,15 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 onClick: () => setSetupAdvancedOpen((value) => !value),
               },
                 h('span', { style: S.groupTitle }, '高级路径与环境'),
-                h('span', { style: S.groupNote }, '一般不用改'),
                 h('span', { style: S.chevron }, setupAdvancedOpen ? '▾' : '▸'),
               ),
               setupAdvancedOpen ? h('div', null,
                 h('div', { style: S.fieldLabel }, '工作区（草稿和中间文件）'),
                 folderInputRow('workspaceRoot', setupConfig.workspaceRoot, 'C:\\Users\\你\\Documents\\deepseek-harness\\default-workspace'),
-                h('p', { style: S.hint }, '普通使用会自动识别，不用手动配置；换工作区时才改。'),
                 h('div', { style: S.fieldLabel }, '效果库'),
                 folderInputRow('libraryRoot', setupConfig.libraryRoot, '如 D:\\DSH效果库\\ppt-effects'),
-                h('p', { style: S.hint }, '系统会自动找到效果库；一般不用改。'),
+                h('div', { style: S.fieldLabel }, '原效果库（同步用，可留空）'),
+                folderInputRow('sourceLibraryRoot', setupConfig.sourceLibraryRoot || '', 'D:\\DSH效果库\\ppt-effects'),
                 h('div', { style: S.fieldLabel }, 'Python（可留空自动查找）'),
                 h('input', { value: setupConfig.pythonPath || '', style: S.fieldInput, placeholder: 'C:\\...\\python.exe', onChange: (event) => setSetupConfig({ ...setupConfig, pythonPath: event.target.value }) }),
                 h('div', { style: S.fieldLabel }, 'PowerPoint（可留空自动查找）'),
@@ -9175,7 +9238,6 @@ outline-offset: 2px;
         mode === 'academic' ? h('div', { style: S.card },
           h('div', { style: S.cardHead },
             h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-logo' }, '4. 校徽与校名'),
-            h('span', { style: S.cardNote }, '都可以跳过，之后也能补'),
           ),
           h('div', { style: { ...S.fieldLabel, fontSize: 14 } }, '校徽（可选，可拖入 / 插入图片）'),
           h(PathInput, {
@@ -9199,7 +9261,6 @@ outline-offset: 2px;
           h('div', { style: S.card },
             h('div', { style: S.cardHead },
               h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-path' }, '2. 选路径'),
-              h('span', { style: S.cardNote }, '这条决定后面按哪套流程走'),
             ),
             h('div', { 'data-tour': 'free-path', style: { display: 'flex', flexDirection: 'column', gap: 10, marginTop: 8 } },
               FREE_PATHS.map(([id, text]) => h('button', {
@@ -9514,7 +9575,6 @@ outline-offset: 2px;
         mode === 'free' && freeLegacy ? h('div', { id: 'stage-free-material', style: S.card },
           h('div', { style: S.cardHead, 'data-tour': 'material-card-head' },
             h('span', { style: { ...S.cardTitle, fontSize: 17 }, className: 'w-new-mark w-k-assets' }, '4. 图片与要求'),
-            h('span', { style: S.cardNote }, '整册换图与补充要求'),
           ),
           h('div', { style: S.fieldLabel }, '配色（预设 / 自定义 / 无）'),
           h('div', { style: S.actionsRow },
@@ -10140,10 +10200,6 @@ outline-offset: 2px;
           h(Segmented, {
             label: '帮助分类', options: HELP_TABS, value: helpTab, onChange: setHelpTab,
           }),
-          h('p', { style: { ...S.hint, marginTop: 8 } },
-            helpTab === 'guide' ? '按流程顺序完成；第一次用建议先看一遍新手导引。'
-              : helpTab === 'settings' ? '成品区、工作区和默认样式；通常会自动识别，换电脑或换位置才需要改。'
-              : '常用排查在「遇到问题」；自检、文档和高级工具默认收起，一般不用。'),
         ),
         h('div', { style: S.card, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'support' },
           h('div', { style: S.cardHead },
@@ -10757,9 +10813,6 @@ outline-offset: 2px;
             h('div', { style: S.fieldLabel }, '工作区（草稿和中间文件）'),
             h('div', { style: { ...S.code, display: 'block', whiteSpace: 'normal', wordBreak: 'break-all' } },
               setupConfig && setupConfig.workspaceRoot ? setupConfig.workspaceRoot : '读取中…'),
-            h('p', { style: S.hint }, '草稿、图片和中间文件自动放这里；普通使用不用手动配置。'),
-            h('p', { style: { ...S.hint, marginTop: 6 } }, '「最近成品」只是列出成品区和工作区 out/ 的成品，不是另一个保存位置。'),
-            h('p', { style: { ...S.hint, marginTop: 2 } }, '效果库、Python、PowerPoint 一般由系统自动识别，需要时才在路径配置的高级里改。'),
             h('div', { style: S.actionsRow },
               h('button', { type: 'button', style: S.button, onClick: () => setSetupOpen(true) },
                 '修改保存位置 / 路径配置')),
@@ -10882,7 +10935,6 @@ outline-offset: 2px;
               onClick: () => setHelpToolsOpen((value) => !value),
             },
               h('span', { style: S.groupTitle }, '高级工具与手动兜底'),
-              h('span', { style: S.groupNote }, helpToolsOpen ? '已展开；点击标题收起' : '一般不用看；搜索底层工具或打开手动兜底时再展开'),
               h('span', { style: S.chevron }, helpToolsOpen ? '▾' : '▸'),
             ),
           ),
@@ -10909,8 +10961,7 @@ outline-offset: 2px;
           helpToolsOpen ? h('div', { style: S.card },
             h('div', { style: S.cardHead },
               h('span', { style: S.cardTitle }, '助手记录 / 手动兜底'),
-              h('span', { style: S.cardNote }, '高级操作，不常用；需要时再打开')),
-            h('p', { style: S.hint }, '需要手动处理素材、模板、排版或接缝时再打开；日常流程一般不用。'),
+              h('span', { style: S.cardNote }, '高级操作，不常用')),
             h('div', { style: S.actionsRow },
               h('button', {
                 type: 'button', style: S.button,

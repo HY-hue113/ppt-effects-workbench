@@ -27,8 +27,9 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 - 13 个 `pm_*` 工具（依赖 ppt-master 技能）+ 本插件补充的脚本
 - 作者学习入库：`ppt-effects-author` 运行时 skill + `publish_user_effect` / `delete_user_effect` 工具；左侧「模板学习与更新」页中的「学习模板」可在完全权限确认后发起作者会话；作者草稿已并入「我的草稿」页的作者草稿来源，可看预览并二次确认后入库/更新；预览渲染/PNG→JPG 由 `tools/render_preview_jpg.py` 统一完成；先在工作区生成 spec/recipe/预览并让用户确认，再新增/更新/删除用户效果库条目（不改基础库）
 - 基础库内容更新：`update_effect_library` 工具 / `/ppt-workbench/library/update` 路由从本地套件 zip 或解压目录更新基础库与预览，保留用户层；默认只检查，用户确认后 `confirm=true` 才写入。左侧「模板学习与更新」页的「更新效果库」弹窗可从 GitHub Releases 在线检查/下载（只在点击后联网），也可使用本地套件；插件本体不在本弹窗更新（本地 link 随源码，分发版随安装器）；私有仓库 token 可在弹窗保存到 DSH 凭据存储（`ctx.credentials`），也兼容环境变量 `PPT_EFFECTS_GITHUB_TOKEN` / `GITHUB_TOKEN` / `GH_TOKEN`；不写入工作台配置、不回显
-- 库状态详情：更新弹窗读取 `/ppt-workbench/library/status`，展示基础库/用户库/有效库版本、gitHead、效果数与生成时间；不改文件、不联网。原效果库仓库是维护源，基础库是发布快照，不会自动双向同步；写回需通过套件更新或安装器。
-- 原库/快照对账：`node tools/source-snapshot-diff.mjs --source <原库> --base <基础快照>` 只读比较新增/移除/变更文件；不改库、不改预览，写回仍走套件更新或安装器。
+- 库状态详情：更新弹窗读取 `/ppt-workbench/library/status`，展示基础库/用户库/有效库版本、gitHead、效果数与生成时间；不改文件、不联网。原效果库仓库是维护源，基础库是发布快照。
+- 原库→基础快照显式同步：更新弹窗展开「从原效果库同步」后可先「检查差异」、再「确认同步」；也可用 `POST /ppt-workbench/library/source-sync` 或 `node tools/source-sync.mjs --source <原库> [--apply]`。源码位置取 `sourceLibraryRoot` 配置，未配时从 `...-base` 推导；同步只在确认后把原库和预览打成临时 suite，交给现有基础库更新引擎做校验、备份和回滚；不改原库、不删用户层；不做后台轮询或启动自动同步。
+- 原库/快照对账：`node tools/source-snapshot-diff.mjs --source <原库> --base <基础快照>` 只读比较新增/移除/变更文件；不改库、不改预览。
 - MCP 只读服务：`tools/mcp-server.mjs` 通过 stdio 暴露 `library_status` / `list_effects` / `get_effect` 三个工具，外部 MCP 客户端可读取当前有效库、recipe 与 spec；不提供写入或发布能力。
 - 基础效果覆盖与隐藏：`publish_user_effect` 可带 `baseEffectId` 写用户层覆盖；`set_base_effect_visibility` 隐藏/恢复基础条目（只写用户层，不改基础库）。工作台作者草稿详情可选覆盖目标，更新弹窗可管理基础效果可见性。
 - 现有引导扩展：顶部「? 引导」的步骤气泡内嵌 DSH 小鲸娘 2D 形象，并新增「功能总览」引导，覆盖新建、效果库、模板学习与更新、我的草稿、最近成品、帮助和设置；首次引导默认先看总览。形象从已安装的 `dsh-whale-widget` 读取，不复制进插件仓库；也可用 `PPT_EFFECTS_MASCOT_IMAGE` 指定本地图片。

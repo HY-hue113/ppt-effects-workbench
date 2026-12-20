@@ -770,3 +770,10 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 - 更新弹窗的「GitHub 访问令牌」区可保存/清除 token；状态区分凭据库、环境变量和未配置。未挂载 DSH 凭据服务时 UI 只提示继续用环境变量，不写工作台配置。
 - Host 的 Release 请求改为每次 `await resolveGithubToken()`（凭据库优先、环境变量回退）；`/library/status` 增加来源/存储可用性字段。token 不落入配置、返回体或日志。
 - 测试：Host 夹具用模拟 credentials 验证保存、清除、不回显；客户端验证 token UI 与 API 接线；旧环境变量断言更新。
+
+## 2026-12-21 原库 → 基础快照显式同步
+
+- 新增 `lib/source-sync.js`：计划阶段只读比较原库/基础库、校验源目录与 `free/previews` 中 ready 效果及 `versions` 的连续 `pNN.jpg`；应用阶段把原库和预览包打成临时 suite，再交给现有 `updateLibraryFromSuite` 做备份、覆盖、重建和回滚。
+- 源库打包使用 Windows `tar`，排除 `.git` / `_backups` / `__pycache__` / `node_modules` / `.venv` / `venv`；预览包按用户目录排除用户预览后打包。原库不修改，用户层不删除。
+- Host：新增 `POST /ppt-workbench/library/source-sync`（默认计划、`confirm:true` 写入）；配置增加 `sourceLibraryRoot`（未配置时从 `...-base` 推导）；`/library/status` 返回 `sourceLibraryRoot`；更新弹窗增加默认折叠的「从原效果库同步」区。
+- CLI：`node tools/source-sync.mjs --source <原库> [--apply]`；默认只检查，`--apply` 才写回。质量门继续通过，真实原库只读计划为 798/798 文件、660 个预览文件、31 个 ready 效果和 10 个版本目录。
