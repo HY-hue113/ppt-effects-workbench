@@ -4,6 +4,7 @@
 用法：
   python tools/refresh_workbench_assets.py --check
   python tools/refresh_workbench_assets.py
+  python tools/refresh_workbench_assets.py --previews
   python tools/refresh_workbench_assets.py --skip-render
   python tools/refresh_workbench_assets.py --check --visual
 
@@ -11,12 +12,13 @@
   1. 从效果库 spec.preview 重建卡片缩略图（会更新 client.js 内嵌预览块）
   2. 重渲染过期/缺失的素材预览（需要 PowerPoint）
   3. 刷新过期/缺失的动效预览视频（需要 PowerPoint）
+  4. --previews 时，额外刷新映射明确的效果预览帧（需要 PowerPoint）
 
 只读检查 --check 不写任何东西。--skip-render 跳过所有 PowerPoint 步骤。
 --visual 额外跑全量视觉矩阵对比，只对比不更新基线。
 
-本脚本不重建效果预览帧、不改效果库文件、不改视觉基线：
-  这些需要效果库侧映射和人工验收，不能在本地静默覆盖。
+本脚本不改效果库文件、不改视觉基线；效果预览帧只会在加 --previews 时交给
+tools/refresh_effect_previews.py 处理映射明确的部分，多版本/学术等映射未确认的项目不会覆盖。
 检测到 POWERPNT.EXE 正在运行时，所有 PowerPoint 步骤会自动跳过。
 """
 from __future__ import annotations
@@ -223,6 +225,7 @@ def main() -> int:
     )
     parser.add_argument("--check", action="store_true", help="只读检查，不写文件")
     parser.add_argument("--skip-render", action="store_true", help="跳过所有 PowerPoint 步骤")
+    parser.add_argument("--previews", action="store_true", help="额外刷新映射明确的效果预览帧")
     parser.add_argument("--visual", action="store_true", help="额外跑全量视觉矩阵对比（不更新基线）")
     args = parser.parse_args()
 
@@ -314,7 +317,7 @@ def main() -> int:
     else:
         print("OK 无过期视频")
 
-    # 4) 效果目录预览帧：只检查与提示，不重建。
+    # 4) 效果目录预览帧：先检查与提示；--previews 时调用安全刷新工具。
     print("\n== 效果目录预览帧 ==")
     checked, missing_frames = catalog_frame_check(lib, ws)
     if missing_frames:
@@ -324,10 +327,20 @@ def main() -> int:
         print("OK 目录 ready 条目/版本的 %d 帧齐全" % checked)
     stale_reference_previews = preview_reference_staleness(lib, ws)
     if stale_reference_previews:
-        pending.append("参考件比预览帧新（需重建效果预览帧）：" + "、".join(stale_reference_previews[:12]))
-        print("需要库侧或人工重建预览帧:", "、".join(stale_reference_previews[:12]))
+        pending.append("参考件比预览帧新（预览帧重建见 refresh_effect_previews.py）：" + "、".join(stale_reference_previews[:12]))
+        print("预览帧需重建（映射明确的可用 refresh_effect_previews.py；其余需库侧映射）:", "、".join(stale_reference_previews[:12]))
     else:
         print("OK 预览帧不早于参考件（自动检查未发现过期）")
+
+    if args.previews:
+        print("\n== 效果预览帧（安全映射） ==")
+        preview_cmd = [sys.executable, str(PLUGIN / "tools" / "refresh_effect_previews.py"),
+                       "--check" if args.check else "--apply"]
+        if not render_allowed:
+            preview_cmd.append("--skip-render")
+        rc, _ = run(preview_cmd, env)
+        if rc != 0:
+            pending.append("效果预览帧有需处理项（含需库侧映射，详见上方输出）")
 
     # 5) 视觉矩阵：只对比，不自动更新基线。
     if args.visual:
@@ -355,7 +368,7 @@ def main() -> int:
             print(" - " + item)
     else:
         print("OK 本次自动检查/刷新范围内没有待处理项")
-    print("效果预览帧、视觉基线和效果库源文件不会由本脚本自动覆盖。")
+    print("效果预览帧只在 --previews 时由安全映射工具处理；视觉基线和效果库源文件不会自动覆盖。")
     print("完成后请运行: node tools\\quality_gate.mjs")
     return 1 if pending else 0
 

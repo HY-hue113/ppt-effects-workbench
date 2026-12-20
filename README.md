@@ -177,12 +177,17 @@ node tools/test_release.mjs
 ```powershell
 python tools\refresh_workbench_assets.py --check   # 只读检查
 python tools\refresh_workbench_assets.py           # 重建缩略图 + 过期素材预览/视频
+python tools\refresh_workbench_assets.py --previews   # 连带重建可安全判定的效果预览帧
 python tools\refresh_workbench_assets.py --skip-render   # 跳过所有 PowerPoint 步骤
 python tools\refresh_workbench_assets.py --check --visual   # 额外跑全量视觉矩阵对比
+
+python tools\refresh_effect_previews.py --check   # 单独只查效果预览帧
+python tools\refresh_effect_previews.py --apply   # 写入预览帧（需 PowerPoint，先备份）
 ```
 
 - 默认会从效果库 `spec.preview` 重跑卡片缩略图、重渲染过期/缺失的素材预览、刷新过期/缺失的动效视频；检测到 `POWERPNT.EXE` 正在运行时会自动跳过所有 PowerPoint 步骤。
-- 脚本**不会**自动重出效果预览帧，也不会静默覆盖视觉基线：预览帧需按参考件页码重建；视觉矩阵只做对比，基线更新仍需改完并人工验收后单独执行。
+- 效果预览帧由 `tools/refresh_effect_previews.py` 负责，也可通过上面 `--previews` 连带触发。自动范围是“只有一个参考件且页数=目录 frames”的动效基础帧（当前 18 个）；5 个多版本效果（基础与版本共 15 个目录）和学术 8 条需要先在 `tools/effect_preview_map.json` 的 `targets` 里补“目标目录 → 参考件 + 页码”，未确认前只报告、不覆盖。写入前会把旧帧备份到工作区 `tmp/preview-frame-backups/<时间>/`；检测到 `POWERPNT.EXE` 正在运行会跳过。
+- 预览帧工具默认只读，`--apply` 才写入；字体变了但参考件时间没变时用 `--apply --force`。自动重建后仍需跑 `node tools\quality_gate.mjs` 并人工看图；视觉矩阵只做对比，基线更新仍需人工验收后单独执行。
 - 自动重建后仍需跑 `node tools\quality_gate.mjs`；若素材源比参考件旧，脚本会明确列出，需要效果库会话先同步源。
 
 ## 数据位置

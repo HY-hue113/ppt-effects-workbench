@@ -297,6 +297,8 @@ bundle 带客户端半 `client.js`：
     **左键选中**、**右键放大**；放大后可点左右「‹ / ›」或按 ←/→ 切换（Esc / 遮罩关闭）；
     动效/学术源图 900px，标题/导航/文框卡 300px，版式等 480px；页面整体可上下滚动。
   缩略图由 `tools/build_effect_previews.py` 生成并 base64 嵌入 `client.js`；效果库更新后重跑两个脚本即可。
+  效果预览帧另由 `tools/refresh_effect_previews.py` 安全刷新：单参考件且页数=目录 frames 的动效基础帧自动重建（18 个）；
+  多版本和学术条目需先在 `tools/effect_preview_map.json` 补映射，未确认前只报告不覆盖；默认只读，`--apply` 写入前备份旧帧。
 - 只在 Sidebar 注册入口 + Main 注册整页内容；不再注册 `settings.section`，
   避免设置页和主页面各出现一套「生成结果 / 保存 / 查看 PPT」。
   设置仍由页面内的「工作台设置」卡片负责。
