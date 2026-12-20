@@ -770,10 +770,15 @@ check(source.includes("'data-tour': 'tour-open'") && source.includes("'? 引导'
 check(source.includes('onWorkbenchStep') && tourBlock.includes('workbenchStep: 2'), '引导翻步会同步切换工作台步骤（目标卡片才会显示）')
 check(tourBlock.includes('[data-tour="settings-open"]') && !tourBlock.includes("target: '工作台设置'"), '引导最后一步指向顶栏设置按钮（真实存在，不再指向隐藏的卡片）')
 const tourAnchors = [...new Set([...tourBlock.matchAll(/\[data-tour="([a-z0-9-]+)"\]/g)].map((m) => m[1]))]
-const missingTourAnchors = tourAnchors.filter((name) => !source.includes("'" + name + "'"))
+const missingTourAnchors = tourAnchors.filter((name) => (
+  name.startsWith('nav-')
+    ? !source.includes("'data-tour': 'nav-' + key")
+    : !source.includes("'" + name + "'")
+))
 check(missingTourAnchors.length === 0, '引导用到的 data-tour 目标都有锚点', missingTourAnchors.join(','))
 check(source.includes("if (!localStorage.getItem('ppt-workbench-setup-v1')) return false")
-  && source.includes('if (!localStorage.getItem(TOUR_KEY)) { setTourStep(0); setTourOpen(true) }'),
+  && source.includes('if (!localStorage.getItem(TOUR_KEY))')
+  && source.includes('setTourOverview(true)'),
   '首次先完成「保存位置与环境」检查，检查完才自动开始引导（不再两个遮罩叠着）')
 check(source.includes("event.key === 'ArrowRight'") && source.includes("event.key === 'ArrowLeft'") && source.includes('targetMissing'),
   '引导支持 ←/→ 翻步、Esc 退出，目标不在屏幕上会提示')
@@ -788,12 +793,14 @@ check(!/background: '#102c52'/.test(source) && source.includes('var(--dsw-alias-
   && source.includes('var(--dsw-alias-label-secondary, #cfe0f6)') && source.includes('var(--dsw-alias-state-primary, #1d5fa7)'),
   '侧栏背景 / 文字 / 选中色都跟宿主主题 token（带 fallback）')
 // 引导选择浮窗：点「? 引导」先选看哪种模式（2026-12-15）
-check(source.includes("'看哪种模式的引导？'") && source.includes('const TOUR_CHOICES')
+check(source.includes("'想看哪种引导？'") && source.includes('const TOUR_CHOICES')
+  && source.includes("'功能总览'") && source.includes('const openOverviewTour')
   && source.includes('const openTourMenu') && source.includes('const pickTour'),
-  '点引导先弹小浮窗，选模式后再开始')
-check(source.includes('动效模式') && source.includes('学术模式') && source.includes('自由创作 · 修改')
-  && source.includes('自由创作 · 创制') && source.includes('选效果 → 填素材 → 发起'),
-  '浮窗列出 4 个入口：动效 / 学术 / 自由创作修改 / 自由创作创制')
+  '点引导先弹小浮窗，可选功能总览或按模式引导')
+check(source.includes("'overview'") && source.includes('功能总览') && source.includes('动效模式') && source.includes('学术模式')
+  && source.includes('自由创作 · 修改') && source.includes('自由创作 · 创制')
+  && source.includes('选效果 → 填素材 → 发起'),
+  '浮窗列出 5 个入口：功能总览 / 动效 / 学术 / 自由创作修改 / 自由创作创制')
 check(source.includes('setMode(choice.mode)') && source.includes('if (choice.freePath) setFreePath(choice.freePath)')
   && source.includes('openTour()'), '选完会切到对应模式/路径再开始引导')
 check((source.match(/onClick: openTourMenu/g) || []).length >= 3,
@@ -1161,14 +1168,13 @@ check(source.includes("fetch('/ppt-workbench/base-effect/visibility'")
   && source.includes("'覆盖基础效果（可选）'")
   && source.includes('baseEffectId'),
   '工作台提供基础效果隐藏/恢复与作者草稿覆盖入口（调用 Host 路由和发布参数）')
-check(source.includes('function WorkbenchGuide')
+check(source.includes('const TOUR_OVERVIEW = [')
   && source.includes("'/ppt-workbench/mascot/dsh'")
-  && source.includes("'工作台功能地图'")
-  && source.includes("'常见任务'")
-  && source.includes("'小鲸娘的提醒：'")
-  && source.includes("'先看工作台功能地图（小鲸娘）'")
-  && source.includes('h(WorkbenchGuide, {')
-  && source.includes("'看小鲸娘功能地图'"),
-  '帮助页提供小鲸娘功能地图，顶部引导可直达')
+  && source.includes('function DshMascot')
+  && source.includes('h(DshMascot, {')
+  && source.includes('tourOverview')
+  && source.includes("'看小鲸娘引导'")
+  && !source.includes('WorkbenchGuide'),
+  '现有新手引导扩展为小鲸娘功能总览，不再单列帮助页卡片')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

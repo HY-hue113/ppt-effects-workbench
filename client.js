@@ -398,6 +398,48 @@ async function readJsonResponse(response, label) {
         ],
       },
     }
+    const TOUR_OVERVIEW = [
+      {
+        selector: '[data-tour="tour-open"]',
+        title: '小鲸娘带你逛工作台',
+        body: '我会用几步认识新建、效果库、模板学习与更新、我的草稿、最近成品和设置。随时可以按 Esc 退出；之后点「? 引导」还能重看。',
+      },
+      {
+        selector: '[data-tour="nav-new"]',
+        title: '新建：从这里开始做 PPT',
+        body: '新建里有三种模式：动效（挑一个效果快速成稿）、学术（配色、版式、校徽）、自由创作（从零搭或改已有稿）。选模式 → 选效果/版式 → 填素材 → 发起。',
+      },
+      {
+        selector: '[data-tour="nav-gallery"]',
+        title: '效果库：先看再选',
+        body: '可以按图挑效果、看大图和播放视频；选中后会带着效果编号回到新建，不需要手动抄编号。',
+      },
+      {
+        selector: '[data-tour="nav-template"]',
+        title: '模板学习与更新',
+        body: '两个入口：学习模板会先在工作区出草稿，确认后再入库；更新效果库先检查计划，再确认写入。作者草稿去「我的草稿」里审核。',
+      },
+      {
+        selector: '[data-tour="nav-drafts"]',
+        title: '我的草稿',
+        body: '演示稿草稿和作者草稿在这里。作者草稿点开可以预览，再选择入库、覆盖基础效果或更新；每一步都会二次确认。',
+      },
+      {
+        selector: '[data-tour="nav-result"]',
+        title: '最近成品',
+        body: '保存过的 PPT 都在这里，可以查看预览、页级编辑、打开或在文件夹中显示。',
+      },
+      {
+        selector: '[data-tour="nav-help"]',
+        title: '帮助与设置',
+        body: '路径、环境检查、自检和排错在这里；不确定先看「疑难与文档」。MCP 等进阶说明也在文档里。',
+      },
+      {
+        selector: '[data-tour="settings-open"]',
+        title: '设置和路径随时能改',
+        body: '「工作台设置」打开成品区、工作区和环境设置。结束总览后，点左侧「新建」就可以开始。',
+      },
+    ]
       // 旧版队列流程（编辑器打不开才切过来）：卡片在「3. 排页序」「4. 图片与要求」
     const TOUR_BY_MODE_LEGACY = {
       free: {
@@ -1739,8 +1781,8 @@ async function readJsonResponse(response, label) {
       h('div', { style: S.actionsRow },
         h('button', {
           type: 'button', style: S.button,
-          onClick: () => { if (typeof props.onGuide === 'function') props.onGuide() },
-        }, '看小鲸娘功能地图'),
+          onClick: () => { if (typeof props.onTour === 'function') props.onTour() },
+        }, '看小鲸娘引导'),
       ),
       )
     }
@@ -1823,152 +1865,6 @@ async function readJsonResponse(response, label) {
       )
     }
 
-    function WorkbenchGuide(props) {
-      const features = [
-        { key: 'new', icon: '＋', label: '新建', hint: '做一份 PPT：动效 / 学术 / 自由创作', onClick: props.onNew },
-        { key: 'gallery', icon: '▦', label: '效果库', hint: '按图找效果，预览或播放视频', onClick: props.onGallery },
-        { key: 'template', icon: '✎', label: '模板学习与更新', hint: '学习新模板、检查/更新效果库', onClick: props.onTemplate },
-        { key: 'drafts', icon: '▤', label: '我的草稿', hint: '演示稿草稿、作者草稿和入库', onClick: props.onDrafts },
-        { key: 'results', icon: '◷', label: '最近成品', hint: '找回保存过的 PPT', onClick: props.onResults },
-        { key: 'settings', icon: '⚙', label: '帮助与设置', hint: '路径、环境检查、排错', onClick: props.onSettings },
-      ]
-      const tasks = [
-        {
-          key: 'ppt',
-          title: '第一次做 PPT',
-          text: '新建 → 选模式 → 选效果 / 版式 → 填素材 → 发起 → 预览确认 → 保存',
-          action: '去新建',
-          onClick: props.onNew,
-        },
-        {
-          key: 'learn',
-          title: '学一个新模板',
-          text: '模板学习与更新 → 学习模板 → 确认完全权限 → 等作者会话产出草稿 → 我的草稿 → 作者草稿 → 入库',
-          action: '学习模板',
-          onClick: props.onAuthoring,
-        },
-        {
-          key: 'update',
-          title: '更新效果库',
-          text: '模板学习与更新 → 更新效果库 → 检查更新（只读）→ 确认更新',
-          action: '打开更新',
-          onClick: props.onUpdate,
-        },
-        {
-          key: 'drafts',
-          title: '审核一份草稿',
-          text: '我的草稿 → 演示稿草稿 / 作者草稿 → 点卡片 → 入库 / 覆盖 / 更新',
-          action: '去我的草稿',
-          onClick: props.onDrafts,
-        },
-      ]
-      const mascot = h('div', {
-        style: {
-          position: 'relative', width: 132, height: 132, flex: '0 0 auto',
-          borderRadius: 24, overflow: 'hidden',
-          background: 'linear-gradient(135deg, #e8f1ff, #ffffff)',
-          border: '1px solid var(--dsw-alias-border-l2)',
-        },
-        'aria-hidden': 'true',
-      },
-      h('div', {
-        style: {
-          position: 'absolute', inset: 0, display: 'flex',
-          alignItems: 'center', justifyContent: 'center',
-          color: '#315a9c', fontSize: 48, fontWeight: 700,
-        },
-      }, '鲸'),
-      h('img', {
-        src: '/ppt-workbench/mascot/dsh',
-        alt: 'DSH 小鲸娘',
-        style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' },
-        onError: (event) => { event.currentTarget.style.display = 'none' },
-      }))
-      return h('div', {
-        className: 'w-page-help w-help-card w-help-pane',
-        'data-help-pane': 'guide',
-        style: { ...S.card, order: 0 },
-      },
-      h('div', { style: { display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' } },
-        mascot,
-        h('div', { style: { flex: '1 1 300px', minWidth: 0 } },
-          h('div', { style: { fontSize: 19, fontWeight: 700, marginBottom: 4 } }, '你好，我是 DSH 小鲸娘'),
-          h('p', { style: { ...S.hint, margin: '0 0 8px', lineHeight: 1.7, whiteSpace: 'normal' } },
-            '这个工作台把效果库、草稿、学习模板和更新放在一张地图里。第一次来不知道从哪开始？先点「去新建」，或按下面的常见任务走。'),
-          h('div', { style: S.actionsRow },
-            h('button', { type: 'button', style: S.primary, onClick: props.onNew }, '开始新建'),
-            h('button', { type: 'button', style: S.button, onClick: props.onTemplate }, '学习模板 / 更新'),
-          ),
-        ),
-      ),
-      h('div', { style: { marginTop: 16, fontSize: 14, fontWeight: 700 } }, '工作台功能地图'),
-      h('div', {
-        style: {
-          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-          gap: 10, marginTop: 8,
-        },
-      }, features.map((feature) => h('button', {
-        key: feature.key, type: 'button', onClick: feature.onClick,
-        className: 'w-guide-feature',
-        style: {
-          display: 'flex', alignItems: 'flex-start', gap: 10,
-          padding: '12px 14px', borderRadius: 12, cursor: 'pointer',
-          textAlign: 'left', fontFamily: 'inherit', color: 'inherit',
-          border: '1px solid var(--dsw-alias-border-l2)',
-          background: 'transparent',
-        },
-      },
-      h('span', { style: { width: 24, textAlign: 'center', fontSize: 18, flex: '0 0 auto' } }, feature.icon),
-      h('span', { style: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 } },
-        h('span', { style: { fontSize: 13.5, fontWeight: 700 } }, feature.label),
-        h('span', { style: { fontSize: 11.5, lineHeight: '17px', color: 'var(--dsw-alias-label-secondary)' } }, feature.hint),
-      ),
-      ))),
-      h('p', { style: { ...S.hint, margin: '12px 0 0', lineHeight: 1.7, whiteSpace: 'normal' } },
-        '新建里有三种模式：动效适合挑一个效果快速成稿；学术适合论文/答辩（配色、版式、校徽）；自由创作适合用素材从零搭，或改一份已有 PPT。'),
-      h('div', { style: { marginTop: 16, fontSize: 14, fontWeight: 700 } }, '常见任务'),
-      h('div', { style: { display: 'flex', flexDirection: 'column', marginTop: 4 } },
-        tasks.map((task, index) => h('div', {
-          key: task.key,
-          style: {
-            display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap',
-            padding: '9px 0', borderTop: index === 0 ? 0 : '1px solid var(--dsw-alias-border-l2)',
-          },
-        },
-        h('span', {
-          style: {
-            width: 24, flex: '0 0 auto', fontSize: 11, fontWeight: 700,
-            color: 'var(--dsw-alias-label-secondary)', paddingTop: 2,
-          },
-        }, String(index + 1).padStart(2, '0')),
-        h('div', { style: { flex: '1 1 260px', minWidth: 0 } },
-          h('div', { style: { fontSize: 12.5, fontWeight: 600 } }, task.title),
-          h('div', {
-            style: {
-              marginTop: 2, fontSize: 11.5, lineHeight: '17px',
-              color: 'var(--dsw-alias-label-secondary)', whiteSpace: 'normal',
-            },
-          }, task.text),
-        ),
-        h('button', {
-          type: 'button', style: S.button, onClick: task.onClick,
-        }, task.action),
-        ))),
-      h('p', { style: { ...S.hint, margin: '10px 0 0', lineHeight: 1.7, whiteSpace: 'normal' } },
-        '进阶：外部模型可以通过 MCP 只读服务读取当前效果库；基础效果可以在作者草稿里做用户层覆盖，或在更新弹窗里隐藏/恢复，都不会修改基础库文件。'),
-      h('div', {
-        style: {
-          marginTop: 14, padding: '10px 12px', borderRadius: 12,
-          background: 'var(--dsw-alias-bg-layer-3)',
-          border: '1px solid var(--dsw-alias-border-l2)',
-          fontSize: 12, lineHeight: '19px', color: 'var(--dsw-alias-label-secondary)',
-        },
-      },
-      h('span', { style: { fontWeight: 700, color: 'var(--dsw-alias-label-primary)' } }, '小鲸娘的提醒：'),
-      '入库前先看预览；更新前先点「检查更新」；参数不确定时先别点确认。'),
-      )
-    }
-
     function DocRow(props) {
       const [state, setState] = React.useState('')
       const open = async () => {
@@ -2014,6 +1910,31 @@ async function readJsonResponse(response, label) {
         h('span', { style: S.desc }, desc),
         )) : null,
       )
+    }
+
+    function DshMascot(props) {
+      const size = Math.max(32, Number(props.size) || 56)
+      return h('div', {
+        style: {
+          position: 'relative', width: size, height: size, flex: '0 0 auto',
+          borderRadius: Math.round(size * 0.28), overflow: 'hidden',
+          background: 'linear-gradient(135deg, #e8f1ff, #ffffff)',
+          border: '1px solid var(--dsw-alias-border-l2)',
+        },
+      },
+      h('div', {
+        style: {
+          position: 'absolute', inset: 0, display: 'flex',
+          alignItems: 'center', justifyContent: 'center',
+          color: '#315a9c', fontSize: Math.round(size * 0.46), fontWeight: 700,
+        },
+      }, '鲸'),
+      h('img', {
+        src: '/ppt-workbench/mascot/dsh',
+        alt: 'DSH 小鲸娘',
+        style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' },
+        onError: (event) => { event.currentTarget.style.display = 'none' },
+      }))
     }
 
     function SpotlightTour(props) {
@@ -2074,8 +1995,8 @@ async function readJsonResponse(response, label) {
         { left: 0, top: hole.top, width: Math.max(0, hole.left), height: hole.height },
         { left: hole.left + hole.width, top: hole.top, width: Math.max(0, window.innerWidth - hole.left - hole.width), height: hole.height },
       ] : [{ left: 0, top: 0, width: '100%', height: '100%' }]
-      const tipWidth = 330
-      const tipHeight = 250
+      const tipWidth = Math.min(380, Math.max(280, window.innerWidth - 32))
+      const tipHeight = 330
       const margin = 16
       const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
       let tipLeft = 24
@@ -2108,7 +2029,7 @@ async function readJsonResponse(response, label) {
           tipTop = Math.max(margin, hole.top - tipHeight - margin)
         }
       }
-      return h('div', { style: { position: 'fixed', inset: 0, zIndex: 4000 }, role: 'dialog', 'aria-modal': 'true', 'aria-label': '新手导引' },
+      return h('div', { style: { position: 'fixed', inset: 0, zIndex: 4000 }, role: 'dialog', 'aria-modal': 'true', 'aria-label': '小鲸娘新手导引' },
         panels.map((panel, index) => h('div', {
           key: 'dim-' + index,
           style: { position: 'fixed', background: dim, pointerEvents: 'auto', ...panel },
@@ -2128,22 +2049,27 @@ async function readJsonResponse(response, label) {
             borderRadius: 12, padding: 16, boxShadow: '0 18px 50px rgba(0,0,0,.35)', pointerEvents: 'auto',
           },
         },
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 } },
-          h('span', { style: { fontSize: 11.5, opacity: 0.6 } }, '第 ' + (step + 1) + ' / ' + steps.length + ' 步'),
-          h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 4, marginLeft: 'auto' } },
-            steps.map((entry, index) => h('span', {
-              key: 'tour-dot-' + index,
-              style: {
-                width: index === step ? 16 : 6, height: 6, borderRadius: 3,
-                background: index <= step ? '#f5a623' : 'rgba(120,130,150,.35)',
-              },
-            })),
+        h('div', { style: { display: 'flex', gap: 12, alignItems: 'flex-start' } },
+          h(DshMascot, { size: 56 }),
+          h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 } },
+              h('span', { style: { fontSize: 11.5, opacity: 0.6 } }, '第 ' + (step + 1) + ' / ' + steps.length + ' 步'),
+              h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 4, marginLeft: 'auto' } },
+                steps.map((entry, index) => h('span', {
+                  key: 'tour-dot-' + index,
+                  style: {
+                    width: index === step ? 16 : 6, height: 6, borderRadius: 3,
+                    background: index <= step ? '#f5a623' : 'rgba(120,130,150,.35)',
+                  },
+                })),
+              ),
+            ),
+            h('div', { style: { fontSize: 15.5, fontWeight: 700, marginBottom: 6 } }, current ? current.title : ''),
+            h('p', { style: { margin: '0 0 12px', fontSize: 12.5, lineHeight: 1.7, opacity: 0.85 } }, current ? current.body : ''),
+            targetMissing ? h('p', { style: { margin: '0 0 10px', fontSize: 11.5, opacity: 0.55 } },
+              '这一步的目标当前不在屏幕上，直接点下一步。') : null,
           ),
         ),
-        h('div', { style: { fontSize: 15.5, fontWeight: 700, marginBottom: 6 } }, current ? current.title : ''),
-        h('p', { style: { margin: '0 0 12px', fontSize: 12.5, lineHeight: 1.7, opacity: 0.85 } }, current ? current.body : ''),
-        targetMissing ? h('p', { style: { margin: '0 0 10px', fontSize: 11.5, opacity: 0.55 } },
-          '这一步的目标当前不在屏幕上，直接点下一步。') : null,
         h('div', { style: { display: 'flex', gap: 8, alignItems: 'center' } },
           h('button', {
             type: 'button', style: { ...S.button },
@@ -4570,6 +4496,12 @@ async function readJsonResponse(response, label) {
           return !localStorage.getItem(TOUR_KEY)
         } catch (_error) { return false }
       })
+      const [tourOverview, setTourOverview] = React.useState(() => {
+        try {
+          if (!localStorage.getItem('ppt-workbench-setup-v1')) return false
+          return !localStorage.getItem(TOUR_KEY)
+        } catch (_error) { return false }
+      })
       const [tourStep, setTourStep] = React.useState(0)
       const [tourMenu, setTourMenu] = React.useState(null)
       const closeTour = () => {
@@ -4578,14 +4510,23 @@ async function readJsonResponse(response, label) {
       }
       const openTour = () => {
         try { localStorage.setItem(TOUR_KEY, '1') } catch (_error) {}
+        setTourOverview(false)
         setView('new')
         setNavActive('new')
         setStep(1)
         setTourStep(0)
         setTourOpen(true)
       }
-      // 引导选择浮窗：点「? 引导」/「重看新手导引」先选看哪种模式的引导
+      const openOverviewTour = () => {
+        try { localStorage.setItem(TOUR_KEY, '1') } catch (_error) {}
+        setTourMenu(null)
+        setTourOverview(true)
+        setTourStep(0)
+        setTourOpen(true)
+      }
+      // 引导选择浮窗：点「? 引导」/「重看新手导引」先选看哪种引导
       const TOUR_CHOICES = [
+        { key: 'overview', label: '功能总览', overview: true, hint: '小鲸娘带你认识六个入口' },
         { key: 'motion', label: '动效模式', mode: 'motion', hint: '选效果 → 填素材 → 发起' },
         { key: 'academic', label: '学术模式', mode: 'academic', hint: '选配色 → 选版式 → 校徽 → 发起' },
         { key: 'free-修改', label: '自由创作 · 修改', mode: 'free', freePath: '修改', hint: '原稿 → 编辑器 → 提交 → 发起' },
@@ -4596,11 +4537,15 @@ async function readJsonResponse(response, label) {
         const width = 292
         setTourMenu({
           left: box ? Math.max(10, Math.min(window.innerWidth - width - 10, box.left)) : Math.max(10, (window.innerWidth - width) / 2),
-          top: box ? Math.min(window.innerHeight - 250, box.bottom + 6) : 120,
+          top: box ? Math.min(window.innerHeight - 330, box.bottom + 6) : 120,
         })
       }
       const pickTour = (choice) => {
         setTourMenu(null)
+        if (choice.overview) {
+          openOverviewTour()
+          return
+        }
         setMode(choice.mode)
         if (choice.freePath) setFreePath(choice.freePath)
         openTour()
@@ -6042,7 +5987,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         setSetupOpen(false)
         try { localStorage.setItem('ppt-workbench-setup-v1', '1') } catch (_error) { /* ignore */ }
         try {
-          if (!localStorage.getItem(TOUR_KEY)) { setTourStep(0); setTourOpen(true) }
+          if (!localStorage.getItem(TOUR_KEY)) {
+            setTourStep(0)
+            setTourOpen(true)
+            setTourOverview(true)
+          }
         } catch (_error) { /* ignore */ }
       }
 
@@ -7941,10 +7890,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         setGalleryView(null)
       }
 
-      const scrollWorkbenchTop = () => {
-        const scroller = document.querySelector('.ppt-workbench')
-        if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' })
-      }
 
 
       const q = query.trim().toLowerCase()
@@ -8401,10 +8346,12 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           },
           onClick: (event) => event.stopPropagation(),
         },
-        h('div', { style: { fontSize: 12.5, fontWeight: 700, padding: '2px 6px 2px' } }, '看哪种模式的引导？'),
-        h('div', { style: { fontSize: 11, opacity: 0.6, padding: '0 6px 8px' } }, '会切到那个模式，再按当前界面走一遍'),
+        h('div', { style: { fontSize: 12.5, fontWeight: 700, padding: '2px 6px 2px' } }, '想看哪种引导？'),
+        h('div', { style: { fontSize: 11, opacity: 0.6, padding: '0 6px 8px' } }, '按模式走一遍，或先看小鲸娘功能总览'),
         TOUR_CHOICES.map((choice) => {
-          const current = mode === choice.mode && (choice.mode !== 'free' || freePath === choice.freePath)
+          const current = choice.overview
+            ? tourOverview
+            : (mode === choice.mode && (choice.mode !== 'free' || freePath === choice.freePath))
           return h('button', {
             key: choice.key, type: 'button',
             onClick: () => pickTour(choice),
@@ -8422,36 +8369,13 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           current ? h('span', { style: { marginLeft: 'auto', fontSize: 10.5, opacity: 0.65 } }, '当前') : null,
           )
         }),
-        h('div', {
-          style: {
-            borderTop: '1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08))',
-            marginTop: 6, paddingTop: 6,
-          },
-        },
-        h('button', {
-          type: 'button',
-          onClick: () => {
-            setTourMenu(null)
-            setView('help')
-            setNavActive('help')
-            setHelpTab('guide')
-            scrollWorkbenchTop()
-          },
-          style: {
-            width: '100%', display: 'flex', alignItems: 'center', gap: 8,
-            padding: '8px 10px', borderRadius: 8, border: 0, cursor: 'pointer',
-            background: 'transparent', color: 'inherit', textAlign: 'left',
-            fontFamily: 'inherit', fontSize: 13,
-          },
-        }, '先看工作台功能地图（小鲸娘）'),
-        ),
         ),
         ) : null,
         tourOpen ? h(SpotlightTour, {
-          steps: mode === 'free'
+          steps: tourOverview ? TOUR_OVERVIEW : (mode === 'free'
             ? ((freeLegacy ? TOUR_BY_MODE_LEGACY.free : TOUR_BY_MODE.free)[freePath]
               || (freeLegacy ? TOUR_BY_MODE_LEGACY.free['修改'] : TOUR_BY_MODE.free['修改']))
-            : (TOUR_BY_MODE[mode] || TOUR_BY_MODE.motion),
+            : (TOUR_BY_MODE[mode] || TOUR_BY_MODE.motion)),
           onClose: closeTour,
           onWorkbenchStep: (next) => setStep(next),
         }) : null,
@@ -8676,21 +8600,21 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
 .ppt-workbench[data-view="help"][data-help-tab="support"] .w-content > .w-help-pane:not([data-help-pane="support"]) {
 display: none !important;
 }
-.w-template-option, .w-guide-feature {
+.w-template-option {
 transition: background-color .16s ease, border-color .16s ease, transform .16s ease;
 }
-.w-template-option:hover, .w-guide-feature:hover {
+.w-template-option:hover {
 background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.08)) !important;
 transform: translateY(-1px);
 }
-.w-template-option:focus-visible, .w-guide-feature:focus-visible {
+.w-template-option:focus-visible {
 outline: 2px solid var(--dsw-alias-brand-primary, #4f7cff);
 outline-offset: 2px;
 }
-.w-template-option:active, .w-guide-feature:active { transform: translateY(0); }
+.w-template-option:active { transform: translateY(0); }
 @media (prefers-reduced-motion: reduce) {
-.w-template-option, .w-guide-feature { transition: none; }
-.w-template-option:hover, .w-guide-feature:hover { transform: none; }
+.w-template-option { transition: none; }
+.w-template-option:hover { transform: none; }
 }
 @media (max-width: 900px) {
             .ppt-workbench .w-rail {
@@ -8732,6 +8656,7 @@ outline-offset: 2px;
         ['help', '帮助', '?', () => { setNavActive('help'); setView('help'); setHelpTab('guide'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' }) }],
         ].map(([key, label, icon, action]) => h('button', {
           key, type: 'button', onClick: action,
+          'data-tour': 'nav-' + key,
           style: {
             display: 'flex', alignItems: 'center', gap: 9, width: '100%',
             padding: '9px 10px', borderRadius: 9, border: 0, cursor: 'pointer',
@@ -8776,7 +8701,7 @@ outline-offset: 2px;
         view === 'template' ? h(TemplateUpdatePage, {
           onAuthoring: openAuthoring,
           onUpdate: openLibraryUpdate,
-          onGuide: () => { setView('help'); setNavActive('help'); setHelpTab('guide'); scrollWorkbenchTop() },
+          onTour: openOverviewTour,
         }) : null,
         view === 'results' ? h(ResultsPage, {
           items: recent.files,
@@ -8841,7 +8766,7 @@ outline-offset: 2px;
         h('div', { style: S.actionsRow },
           h('button', {
             type: 'button', style: S.button, 'data-tour': 'tour-open',
-            title: '按模式看引导，或先看小鲸娘功能地图（Esc 退出，←/→ 翻步）',
+            title: '按模式看引导，或先看小鲸娘功能总览（Esc 退出，←/→ 翻步）',
             onClick: openTourMenu,
           }, '? 引导'),
           h('button', {
@@ -8854,8 +8779,8 @@ outline-offset: 2px;
             },
           }, '工作台设置'),
           h('span', { style: S.cardNote }, settings.preflightAsk !== false
-            ? '第一次用先看「? 引导」里的小鲸娘功能地图；开工前集中确认，生成中不再逐项停（保存前仍问）'
-            : '第一次用先看「? 引导」里的小鲸娘功能地图；写正文前仍会先问四要素'),
+            ? '第一次用先看「? 引导」里的小鲸娘功能总览；开工前集中确认，生成中不再逐项停（保存前仍问）'
+            : '第一次用先看「? 引导」里的小鲸娘功能总览；写正文前仍会先问四要素'),
         ),
         h('div', { style: S.card },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
@@ -10847,19 +10772,11 @@ outline-offset: 2px;
             ),
           ),
         ),
-        h(WorkbenchGuide, {
-          onNew: () => { setStep(1); setView('new'); setNavActive('new'); scrollWorkbenchTop() },
-          onGallery: () => { setView('gallery'); setNavActive('gallery'); scrollWorkbenchTop() },
-          onTemplate: () => { setView('template'); setNavActive('template'); scrollWorkbenchTop() },
-          onDrafts: () => { setView('drafts'); setNavActive('drafts'); scrollWorkbenchTop() },
-          onResults: () => { setView('results'); setNavActive('result'); scrollWorkbenchTop() },
-          onSettings: () => { setView('help'); setNavActive('help'); setHelpTab('settings'); scrollWorkbenchTop() },
-          onAuthoring: openAuthoring,
-          onUpdate: openLibraryUpdate,
-        }),
         h('div', { style: S.card, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'guide' },
           h('div', { style: S.cardHead },
-            h('span', { style: S.cardTitle }, '固定顺序'),
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+              h(DshMascot, { size: 40 }),
+              h('span', { style: S.cardTitle }, '固定顺序')),
             h('button', { type: 'button', style: S.button, onClick: openTourMenu }, '重看新手导引'),
           ),
           STEPS.map(([no, name, text]) => h('div', { key: no, style: S.stepRow },

@@ -5,7 +5,7 @@
 
 ## 自动结果
 
-- [x] 质量门 **23 项全过**：语法、页面/路由/库叠加、基础库更新、Release、预览、作者草稿、MCP、小鲸娘功能地图、源库对比、发布包一致性和离线 healthcheck。
+- [x] 质量门 **23 项全过**：语法、页面/路由/库叠加、基础库更新、Release、预览、作者草稿、MCP、小鲸娘功能总览、源库对比、发布包一致性和离线 healthcheck。
 - [x] 当前配置为三层库：
   - `libraryRoot` = `D:\DSH效果库\ppt-effects-effective`
   - `baseLibraryRoot` = `D:\DSH效果库\ppt-effects-base`
@@ -19,7 +19,8 @@
   - `list_effects` 关键词「湖景」命中效果1「湖景斜切滑入」。
   - `get_effect` 能读到效果1的 recipe 与 spec；子进程 stderr 为空。
 - [x] 小鲸娘素材：已安装的 `dsh-whale-widget/assets/DSniang1.png` 存在（610×610 PNG）；Host 路由在临时 profile 夹具中可读取并返回 `image/png`。
-- [x] 小鲸娘功能地图纯渲染测试：六个功能入口、四条常见任务、2D 形象、按钮回调通过。
+- [x] 小鲸娘功能总览测试：六个入口、三种模式、常见任务、引导菜单接线和头像引用通过；不再单列帮助页独立引导卡。
+- [x] 现有引导扩展：`? 引导` 菜单现在包含 5 项（功能总览 + 原四种模式引导）；`SpotlightTour` 每步内嵌小鲸娘；帮助页原有「固定顺序」卡头部也嵌入小鲸娘，不新增独立卡。
 - [x] 代码层自检覆盖：基础效果覆盖/隐藏/恢复、作者草稿 UI 参数、库状态、token 环境变量读取、MCP、源库对比。
 - [x] Git 状态：工作台 `main` 已本地提交，未 push、未发 Release；本轮最终提交号见交付回执。
 
