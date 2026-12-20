@@ -9,6 +9,7 @@
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -16,8 +17,8 @@ from pathlib import Path
 
 from pptx import Presentation
 
-LIB = Path(r'D:/DSH效果库/ppt-effects/effects')
-WS = Path(__file__).resolve().parent.parent.parent
+LIB = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:/DSH效果库/ppt-effects') / 'effects'
+WS = Path(os.environ.get('DSH_WORKSPACE') or str(Path(__file__).resolve().parent.parent.parent))
 OUT = WS / 'free' / 'previews' / 'effect-videos'
 TMP = WS / 'tmp' / 'effect-video-src'
 

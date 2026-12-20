@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""登记人工导出的动效视频：只做文件检查与索引，不碰 PowerPoint。
+"""登记/刷新动效视频索引：只做文件检查与索引，不碰 PowerPoint；自动导出后也会调用。
 
 用法：
   1. 在 PowerPoint 里把效果参考件「导出 → 创建视频」，按 `<效果目录>.mp4` 命名；
@@ -10,7 +10,7 @@ import os
 import json
 from pathlib import Path
 
-LIB = Path(r'D:/DSH效果库/ppt-effects/effects')
+LIB = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:/DSH效果库/ppt-effects') / 'effects'
 WS = Path(os.environ.get('DSH_WORKSPACE') or str(Path.home() / 'Documents/deepseek-harness/default-workspace'))
 VIDEO_DIR = WS / 'free' / 'previews' / 'effect-videos'
 

@@ -296,7 +296,7 @@ bundle 带客户端半 `client.js`：
   - 弹窗按页浏览：每页 15 个，底部「上一页 / 下一页」翻页，缩略图 `object-fit: contain` 完整显示；
     **左键选中**、**右键放大**；放大后可点左右「‹ / ›」或按 ←/→ 切换（Esc / 遮罩关闭）；
     动效/学术源图 900px，标题/导航/文框卡 300px，版式等 480px；页面整体可上下滚动。
-  缩略图由 `tools/build_effect_previews.py` 生成并 base64 嵌入 `client.js`；效果库更新后重跑两个脚本即可。
+  缩略图由 `tools/build_effect_previews.py` 生成并 base64 嵌入 `client.js`；效果库更新后先跑 `tools/refresh_workbench_assets.py --check`，再按输出重建缩略图/素材/视频。
   效果预览帧另由 `tools/refresh_effect_previews.py` 安全刷新：单参考件且页数=目录 frames 的动效基础帧自动重建（18 个）；
   多版本和学术条目需先在 `tools/effect_preview_map.json` 补映射，未确认前只报告不覆盖；默认只读，`--apply` 写入前备份旧帧。
 - 只在 Sidebar 注册入口 + Main 注册整页内容；不再注册 `settings.section`，
@@ -608,7 +608,7 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 
 ## 动效视频预览（人工导出，2026-11-28）
 
-- 视频由用户在 PowerPoint「导出→创建视频」人工导出，放 `free/previews/effect-videos/<效果目录>.mp4`；
+- 动效预览视频可由 `tools/refresh_workbench_assets.py`（或 `refresh_effect_videos.py`）在过期/缺失时自动导出，也支持手动导出到同一路径；放 `free/previews/effect-videos/<效果目录>.mp4`；
 - `tools/register_effect_videos.py` 只做文件校验与 `index.json`（不碰 PowerPoint，避免安全软件告警）；
 - 客户端放大弹窗底部出现「播放动效」，用 `<video>` 播放，可切回「看静态图」；路由 `/ppt-workbench/free-media`；
 - 流程见 `docs/动效视频导出.md`。

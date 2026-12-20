@@ -1,21 +1,25 @@
 # -*- coding: utf-8 -*-
 """把每个素材的 source.pptx 逐页渲染成预览图，供「选素材」弹窗显示参考件样子。
 
-输出：ppt-effects-workbench/free/previews/<素材名>/pNN.png
+输出：<workspace>/free/previews/<素材名>/pNN.png
 实现：不自己写渲染，统一走 tools/render_preview.py（PowerPoint COM），已存在且页数够就跳过。
 用法：python tools/build_material_previews.py [--force] [--only 关键词]
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MATERIALS = Path(r'D:/DSH效果库/ppt-effects/effects/_materials')
+MATERIALS = (Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:/DSH效果库/ppt-effects')
+             / 'effects' / '_materials')
 # 预览缓存放在**工作区**里（不塞进插件仓库，避免几十 MB PNG 进 git）
-OUT = ROOT.parent / 'free' / 'previews'
+OUT = (Path(os.environ.get('DSH_WORKSPACE')
+            or str(Path.home() / 'Documents' / 'deepseek-harness' / 'default-workspace'))
+       / 'free' / 'previews')
 RENDER = ROOT / 'tools' / 'render_preview.py'
 
 
