@@ -31,15 +31,17 @@ node tools\quality_gate.mjs
 它依次跑：
 
 1. 语法检查：`client.js`、`lib/index.js`、`lib/effect-catalog.js`
-2. `tools\test_view_model.mjs`
-3. `tools\test_pages.mjs`
-4. `tools\test_ui_smoke.mjs`
-5. `tools\test_routes.mjs`
-6. `tools\test_image_need.mjs`
-7. `tools\test_free_state.mjs`
-8. `tools\test_effect_catalog.mjs`
-9. `tools\test_release.mjs`
-10. `tools\healthcheck.mjs`（含 profile 登记 / 工具注册 / 页面自检）
+2. `tools\test_effects_skill.mjs`（运行时 skill provider）
+3. `tools\test_view_model.mjs`
+4. `tools\test_pages.mjs`
+5. `tools\test_ui_smoke.mjs`
+6. `tools\test_routes.mjs`
+7. `tools\test_image_need.mjs`
+8. `tools\test_free_state.mjs`
+9. `tools\test_effect_catalog.mjs`
+10. `tools\test_library_overlay.mjs`（库叠加层）
+11. `tools\test_release.mjs`
+12. `tools\healthcheck.mjs`（含 profile 登记 / 工具注册 / 页面自检）
 
 任何一项失败即停止合并/发布。**自动门禁通过 ≠ 出稿质量通过**，还要跑下面人工验收和对比。
 
