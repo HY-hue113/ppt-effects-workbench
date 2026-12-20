@@ -36,7 +36,7 @@ node lib\library-overlay.js --base <基础库> --user <用户库> --out <有效�
 
 - 只支持**新增**用户效果/文件；基础效果修改与覆盖、版本替换、删除基础条目尚未开放。
 - 用户效果发布已实现新增（`效果U-<8 hex>` 稳定 ID）；用户效果更新、删除尚未实现。
-- 有效库预览帧仍走现有 preview 路径，用户效果的预览图生成尚未接入。
+- 发布时可从源效果的 `preview/pNN.jpg` 复制预览帧到用户库和工作台预览包；预览帧的自动生成仍由作者流程负责，审核界面未接入。
 - Host 已接入启动、配置保存和用户效果发布路由；还没有“重建叠加库”的界面按钮；源目录变化需经发布/安装更新触发重建。
 - 安装器 `-UseLayers` 会把基础库快照设为只读；构建器本身不会擅自修改源库属性。基础库升级/合并尚未实现。
 
@@ -59,7 +59,7 @@ node lib\library-overlay.js --base <基础库> --user <用户库> --out <有效�
 - 工作台效果目录：有效库 `effect-catalog.json`；
 - 各 Python/PM 脚本：有效库下对应工具/效果（通过叠加层只读访问）。
 
-尚未做：用户效果更新/删除；界面展示基础库/用户库；重建按钮；基础效果覆盖；基础库更新/合并；用户效果预览帧和 workbench 就绪状态。
+尚未做：用户效果更新/删除；界面展示基础库/用户库；重建按钮；基础效果覆盖；基础库更新/合并；预览帧自动生成与审核界面。
 
 ## 安装器接入（可选，2026-12-20）
 
@@ -88,13 +88,26 @@ Host 路由 `POST /ppt-workbench/user-effect/publish`，核心在 `lib/user-publ
 }
 ```
 
-- `sourceDir` 必须在工作区或 `drafts` 内；必须含 `spec.json` 和 `recipe.md`。
+- `sourceDir` 必须在工作区内；必须含 `spec.json` 和 `recipe.md`。
 - 发布生成稳定用户 ID `效果U-<8 位大写十六进制>`，目录为 `effects/U-<hex>`。
 - 只写用户库；`spec.json` 的 `id` / `slug` / `name` 在用户库副本里回写，源目录不改。
-- 用户目录条目 `status.workbench` 为 `pending`，`library` / `skill` 为 `ready`；不带预览帧。
+- 如果源效果目录有 `preview/p01.jpg` 起的连续 JPG 帧，发布时同步到用户库和工作台预览包，目录条目为 `workbench=ready`；否则为 `pending`。`library` / `skill` 均为 `ready`。
 - 用户目录更新前备份到用户库 `_backups/`；有效库重建失败时恢复旧用户目录并移除新效果目录。
 - 成功后调用 skill provider 的 `invalidate`。
 - 当前只新增，不支持覆盖已有用户效果或修改基础效果；基础效果覆盖/版本在后续阶段。
+
+## 作者学习入库（2026-12-20）
+
+插件 Host 注册运行时 skill `ppt-effects-author`（内容来自 `docs/skills/ppt-effects-author.md`）和工具
+`publish_user_effect`。流程是：
+
+1. 用户给出参考件和效果信息；
+2. 模型按 skill 在工作区准备 `spec.json`、`recipe.md`、`reference/`、`preview/pNN.jpg`；
+3. 展示预览并用 `ask_user_question` 取得用户明确确认；
+4. 调用 `publish_user_effect` 写入用户库并重建有效库。
+
+未确认前不得发布。`publish_user_effect` 与 Host 发布路由使用同一发布服务；`ppt-effects` / `ppt-effects-author`
+均是运行时 skill，不依赖 `~/.dsh/skills` 安装。当前没有作者页面，只有 skill + 工具链路。
 
 ## 验证
 

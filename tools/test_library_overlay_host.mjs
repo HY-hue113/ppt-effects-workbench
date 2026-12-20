@@ -151,9 +151,10 @@ try {
   const mod = await import(pathToFileURL(path.join(ROOT, 'lib', 'index.js')).href)
   const routes = []
   const providers = []
+  const tools = []
   const invalidations = []
   const ctx = {
-    tools: { register() {} },
+    tools: { register(definition) { tools.push(definition) } },
     commands: { register() {} },
     webServer: { register(def) { routes.push(def); return () => {} } },
     agents: { list: () => [] },
@@ -176,7 +177,9 @@ try {
 
   check('启动时构建有效库', isEffectiveLibrary(effectiveRoot)
     && fs.existsSync(path.join(effectiveRoot, 'effect-catalog.json')))
-  const provider = providers[0]
+  const provider = providers.find((item) => item.name === 'ppt-effects-workbench')
+  check('注册作者学习 skill provider', providers.some((item) => item.name === 'ppt-effects-workbench-author'))
+  check('注册用户效果发布工具', tools.some((definition) => definition.name === 'publish_user_effect'))
   const listed = provider ? await provider.list() : []
   const skill = provider ? await provider.get({ name: 'ppt-effects' }) : null
   check('启动后的 skill provider 读取有效库',
@@ -242,6 +245,8 @@ try {
     pages: 1,
   })
   writeFile(path.join(stagedSource, 'recipe.md'), '# staged host recipe\n')
+  writeFile(path.join(stagedSource, 'preview', 'p01.jpg'), 'host-preview-1')
+  writeFile(path.join(stagedSource, 'preview', 'p02.jpg'), 'host-preview-2')
   const publishRoute = routes.find((item) => item.path === '/ppt-workbench/user-effect/publish')
   check('存在用户效果发布路由', Boolean(publishRoute))
   const invalidationsBeforePublish = invalidations.length
@@ -260,10 +265,27 @@ try {
     Boolean(publishEffect)
     && userCatalogAfterPublish.effects.some((effect) => effect.id === publishEffect.id)
     && fs.existsSync(path.join(userRoot, publishBody.result.effectDir, 'spec.json')))
-  const currentProvider = providers[0]
-  const skill3 = currentProvider ? await currentProvider.get({ name: 'ppt-effects' }) : null
+  const skill3 = provider ? await provider.get({ name: 'ppt-effects' }) : null
   check('发布后 skill 可见新用户效果', Boolean(skill3 && publishEffect && skill3.content.includes(publishEffect.id)))
   check('发布触发 skill 缓存失效', invalidations.length > invalidationsBeforePublish)
+  const publishedPreviewDir = publishEffect
+    ? path.join(workspace, 'free', 'previews', publishBody.result.effectDir)
+    : ''
+  check('Host 路由发布把预览同步到工作台',
+    Boolean(publishEffect && publishEffect.status.workbench === 'ready')
+    && fs.existsSync(path.join(publishedPreviewDir, 'p01.jpg'))
+    && fs.existsSync(path.join(publishedPreviewDir, 'p02.jpg')))
+  const publishTool = tools.find((definition) => definition.name === 'publish_user_effect')
+  const toolResult = publishTool
+    ? await publishTool.execute({
+      sourceDir: stagedSource,
+      name: '工具发布效果',
+      summary: '通过 publish_user_effect 工具加入',
+    })
+    : null
+  check('publish_user_effect 工具可发布',
+    Boolean(toolResult && toolResult.ok === true && toolResult.workbenchReady === true
+      && /^效果U-[0-9A-F]{8}$/.test(toolResult.effectId || '')))
 } finally {
   for (const disposer of disposers.reverse()) {
     try { disposer() } catch (_error) { /* ignore */ }

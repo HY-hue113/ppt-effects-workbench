@@ -69,7 +69,7 @@ const ctx = {
 }
 mod.apply(ctx, { pythonPath: pythonPath() })
 check('runtime skill wired', Array.isArray(mod.inject) && mod.inject.includes('skills')
-  && skillProviders.length === 1, 'provider=' + skillProviders.length)
+  && skillProviders.length === 2, 'provider=' + skillProviders.length)
 
 const post = async (routePath, body) => {
   const route = routes.find((item) => item.path === routePath)

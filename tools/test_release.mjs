@@ -34,7 +34,7 @@ try {
   const files = walk(tmp)
   check(!files.some((f) => /(^|\/)(release|dist|\.github)\//.test(f) || f.startsWith('tools/baseline')),
     'dist 不带 release / dist / .github / 视觉基线')
-  const needed = ['tools/workbench_healthcheck.cmd', 'tools/healthcheck.mjs', 'install.ps1', 'verify.ps1', 'AI_INSTALL.md']
+  const needed = ['tools/workbench_healthcheck.cmd', 'tools/healthcheck.mjs', 'install.ps1', 'verify.ps1', 'AI_INSTALL.md', 'docs/skills/ppt-effects-author.md']
   check(needed.every((f) => files.includes(f)), '安装/自检文件齐全', needed.filter((f) => !files.includes(f)).join(','))
   check(!files.includes('cordis.patch.yml'), 'dist 不带本机 cordis.patch.yml')
   check(!read('tools/healthcheck.mjs').includes("bundles.includes('@local/ppt-effects-workbench')"),

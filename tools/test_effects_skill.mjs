@@ -3,12 +3,19 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   EFFECTS_SKILL_NAME,
   EFFECTS_SKILL_PROVIDER,
   createEffectsSkillProvider,
   registerEffectsSkillProvider,
 } from '../lib/effects-skill.js'
+import {
+  AUTHORING_SKILL_NAME,
+  AUTHORING_SKILL_PROVIDER,
+  createAuthoringSkillProvider,
+  registerAuthoringSkillProvider,
+} from '../lib/authoring-skill.js'
 
 const HOME = os.homedir()
 let libraryRoot = process.env.PPT_EFFECTS_LIB || ''
@@ -79,4 +86,49 @@ assert.equal(unavailable.available, false, 'DSH 无 skills 服务时插件必须
 unavailable.invalidate()
 unavailable.dispose()
 
-console.log('PASS ppt-effects 运行时 skill：读取、资源根、缓存失效、回收')
+const workspaceRoot = path.join(os.tmpdir(), 'ppt-authoring-skill-test')
+const authoring = createAuthoringSkillProvider({
+  getWorkspaceRoot: () => workspaceRoot,
+  getBaseRoot: () => libraryRoot,
+})
+const authoringCandidates = await authoring.list({})
+assert.equal(authoringCandidates.length, 1, '应恰好暴露一个 ppt-effects-author skill')
+const authoringCandidate = authoringCandidates[0]
+assert.equal(authoringCandidate.name, AUTHORING_SKILL_NAME)
+assert.equal(authoringCandidate.provider, AUTHORING_SKILL_PROVIDER)
+assert.equal(authoringCandidate.source, 'runtime')
+assert.equal(authoringCandidate.invocation.modelInvocable, true)
+assert.equal(authoringCandidate.invocation.userInvocable, true)
+const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+assert.equal(path.resolve(authoringCandidate.resourceBase.path), pluginRoot)
+const authoringDefinition = await authoring.get({ name: AUTHORING_SKILL_NAME })
+assert.equal(authoringDefinition.name, AUTHORING_SKILL_NAME)
+assert.equal(authoringDefinition.content.includes('publish_user_effect'), true)
+assert.equal(authoringDefinition.content.includes(workspaceRoot), true)
+assert.equal(authoringDefinition.content.includes('{{'), false, 'skill 内容不应保留占位符')
+assert.equal(await authoring.get({ name: 'another-skill' }), undefined)
+
+let authoringFactory = null
+let authoringDisposer = null
+const authoringCtx = {
+  skills: {
+    registerProvider(factory) {
+      authoringFactory = factory
+      return () => {}
+    },
+  },
+  effect(callback) {
+    authoringDisposer = callback()
+  },
+}
+const authoringRegistration = registerAuthoringSkillProvider(authoringCtx, {
+  getWorkspaceRoot: () => workspaceRoot,
+  getBaseRoot: () => libraryRoot,
+})
+assert.equal(typeof authoringFactory, 'function')
+assert.equal(authoringRegistration.available, true)
+authoringFactory({ invalidate() {} })
+assert.equal(typeof authoringDisposer, 'function')
+assert.equal(registerAuthoringSkillProvider({}, {}).available, false)
+
+console.log('PASS 运行时 skill：ppt-effects 读取/资源根/缓存失效/回收 + ppt-effects-author 内容/注册')

@@ -62,7 +62,8 @@ try {
   const baseRoot = path.join(tmp, 'base')
   const userRoot = path.join(tmp, 'user')
   const effectiveRoot = path.join(tmp, 'effective')
-  const sourceDir = path.join(tmp, 'workspace', 'staged-new-effect')
+  const workspaceRoot = path.join(tmp, 'workspace')
+  const sourceDir = path.join(workspaceRoot, 'staged-new-effect')
   writeFile(path.join(baseRoot, 'SKILL.md'), '# 基础技能\n')
   writeFile(path.join(baseRoot, 'index.md'), '# 基础目录\n')
   writeJson(path.join(baseRoot, 'effect-catalog.json'), baseCatalog())
@@ -78,6 +79,7 @@ try {
     baseRoot,
     userRoot,
     effectiveRoot,
+    workspaceRoot,
     sourceDir,
     name: '用户发布测试',
     summary: '通过发布服务加入的效果',
@@ -107,6 +109,7 @@ try {
     baseRoot,
     userRoot,
     effectiveRoot,
+    workspaceRoot,
     sourceDir,
     name: '用户发布测试二',
     summary: '第二个发布',
@@ -116,6 +119,33 @@ try {
   check('两次发布的 ID 不同', second.effectId !== first.effectId)
   const skill2 = await provider.get({ name: 'ppt-effects' })
   check('skill 同时可见两个用户效果', skill2.content.includes(first.effectId) && skill2.content.includes(second.effectId))
+
+  const previewSource = path.join(workspaceRoot, 'staged-preview-effect')
+  writeJson(path.join(previewSource, 'spec.json'), { ...stagedEffect(), name: '带预览效果' })
+  writeFile(path.join(previewSource, 'recipe.md'), '# preview recipe\n')
+  writeFile(path.join(previewSource, 'preview', 'p01.jpg'), 'jpeg-1')
+  writeFile(path.join(previewSource, 'preview', 'p02.jpg'), 'jpeg-2')
+  const withPreview = publishUserEffect({
+    baseRoot,
+    userRoot,
+    effectiveRoot,
+    workspaceRoot,
+    sourceDir: previewSource,
+    name: '带预览效果',
+    summary: '包含预览帧的用户效果',
+  })
+  const previewEntry = withPreview.effect
+  check('有预览帧时 workbench=ready', previewEntry.status.workbench === 'ready'
+    && previewEntry.frames === 2
+    && previewEntry.shotDir === withPreview.effectDir)
+  check('预览帧进入用户库', fs.existsSync(path.join(userRoot, withPreview.effectDir, 'preview', 'p01.jpg'))
+    && fs.existsSync(path.join(userRoot, withPreview.effectDir, 'preview', 'p02.jpg')))
+  const workspacePreviewDir = path.join(workspaceRoot, 'free', 'previews', withPreview.effectDir)
+  check('预览帧进入工作台预览包', fs.existsSync(path.join(workspacePreviewDir, 'p01.jpg'))
+    && fs.existsSync(path.join(workspacePreviewDir, 'p02.jpg')))
+  check('发布结果返回预览信息', Boolean(withPreview.preview)
+    && withPreview.preview.frames === 2
+    && withPreview.preview.previewTarget === workspacePreviewDir)
 
   const duplicateUserRoot = path.join(tmp, 'duplicate-user')
   const duplicateEffective = path.join(tmp, 'duplicate-effective')
@@ -131,6 +161,7 @@ try {
       baseRoot,
       userRoot: duplicateUserRoot,
       effectiveRoot: duplicateEffective,
+      workspaceRoot,
       sourceDir,
       name: '应回滚',
       summary: '应回滚',

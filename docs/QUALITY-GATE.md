@@ -75,6 +75,7 @@ node tools\quality_gate.mjs
 - [ ] suite 安装：解压 `dsh-ppt-suite-*.zip` 后 `install.ps1` 能自动发现四个组成 zip；`ppt-master` 缺失时解压到 `.dsh\skills\ppt-master`，已有默认不覆盖（`-UpdateSkill` 才备份后替换）；配置含 `skillDir`。
 - [ ] 三层库安装（`-UseLayers`）：基础库解压为只读，用户库创建，有效库带 `effective-library.json`，配置写入 `libraryRoot` / `baseLibraryRoot` / `userLibraryRoot`；无 `-UseLayers` 时仍按单一库安装。
 - [ ] 用户效果发布（启用三层库后）：工作区内含 `spec.json` / `recipe.md` 的目录经 `/ppt-workbench/user-effect/publish` 发布，得到 `效果U-*`，用户库有记录、有效库和 skill 可见；基础库不被改。
+- [ ] 作者学习入库：新会话技能列表出现 `ppt-effects-author`，工具 `publish_user_effect` 可见；作者流程必须先展示预览并取得用户确认，才可调用发布工具。
 - [ ] 路径弹窗里成品区 / 工作区 / 效果库有「选择文件夹」按钮，选完保存后配置生效并自动重跑环境检查；顶部自动检查摘要能区分通过 / 待处理项，并给出处理提示。
 - [ ] 疑难与文档默认只显示「遇到问题」；自检命令、文档、插件配置和 Host 诊断默认收在「高级诊断」，可展开/收起。
 - [ ] 「检查并修复」按钮打开后自动检查，只列出必需缺项；路径类可选文件夹、Python / PowerPoint 可选文件，保存后自动重新检查；不能自动安装的软件有明确提示。

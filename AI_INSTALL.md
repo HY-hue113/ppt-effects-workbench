@@ -84,7 +84,7 @@ OK  配置: ...\.dsh\ppt-effects-workbench.json
 
 完成后重启 DSH / 刷新页面，打开「PPT 工作台」。
 
-插件 Host 会在启动时向 DSH 注册 `ppt-effects` 运行时 skill，资源根指向当前效果库；不需要把效果库复制到 `~/.dsh/skills/ppt-effects` 或建立 Junction。重启后可在新会话里直接调用 `ppt-effects`。
+插件 Host 会在启动时向 DSH 注册 `ppt-effects` 和 `ppt-effects-author` 运行时 skill，前者资源根指向当前效果库，后者用于作者学习入库；不需要把效果库复制到 `~/.dsh/skills/ppt-effects` 或建立 Junction。重启后可在新会话里直接调用。
 
 ## 4. 验收（必须做）
 
