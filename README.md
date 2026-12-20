@@ -26,6 +26,7 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 - 自动排版、接缝检查、前后对照、预览、交付检查等
 - 13 个 `pm_*` 工具（依赖 ppt-master 技能）+ 本插件补充的脚本
 - 作者学习入库：`ppt-effects-author` 运行时 skill + `publish_user_effect` / `delete_user_effect` 工具；顶部「学习模板」按钮可在完全权限确认后发起作者会话；先在工作区生成 spec/recipe/预览并让用户确认，再新增/更新/删除用户效果库条目（不改基础库）
+- 基础库内容更新：`update_effect_library` 工具 / `/ppt-workbench/library/update` 路由从本地套件 zip 或解压目录更新基础库与预览，保留用户层；默认只检查，用户确认后 `confirm=true` 才写入。界面一键按钮、联网下载、插件本体更新尚未接入
 - 会话 skill：Host 启动时通过 DSH `skills` 服务直接注册 `ppt-effects`（读取当前 `libraryRoot/SKILL.md`，库目录即资源根），不需要把效果库复制到 `~/.dsh/skills` 或建 Junction
 - 自建版式编辑器：基于已有版式或空白画布，保存草稿 / 导出为可添加版式
 - 搭建文本素材：docx / txt / md 按页数自动拆分正文

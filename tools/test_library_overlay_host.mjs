@@ -181,6 +181,8 @@ try {
   check('注册作者学习 skill provider', providers.some((item) => item.name === 'ppt-effects-workbench-author'))
   check('注册用户效果发布工具', tools.some((definition) => definition.name === 'publish_user_effect'))
   check('注册用户效果删除工具', tools.some((definition) => definition.name === 'delete_user_effect'))
+  check('注册基础库更新工具', tools.some((definition) => definition.name === 'update_effect_library'))
+  check('注册基础库更新路由', routes.some((item) => item.path === '/ppt-workbench/library/update'))
   const listed = provider ? await provider.list() : []
   const skill = provider ? await provider.get({ name: 'ppt-effects' }) : null
   check('启动后的 skill provider 读取有效库',
