@@ -968,7 +968,10 @@ const sampleCatalog = {
   effects: [
     { id: '效果1', name: '新名', group: 'motion', kind: 'page', summary: '新说明', frames: 2, shotDir: 'effects/001_新', status: { library: 'ready', skill: 'ready', workbench: 'ready' } },
     { id: '效果23', libraryId: '023', name: '形状', group: 'motion', kind: 'page', summary: '新', frames: 19, shotDir: 'effects/023_新', status: { library: 'ready', skill: 'ready', workbench: 'ready' } },
-    { id: '效果19', name: '双版本', group: 'motion', kind: 'page', summary: '', frames: 13, shotDir: 'effects/019_新', status: { library: 'ready', skill: 'ready', workbench: 'ready' } },
+    { id: '效果19', name: '双版本', group: 'motion', kind: 'page', summary: '', frames: 13, shotDir: 'effects/019_新', versions: [
+      { label: '免抠图版', dir: 'effects/019_新/免抠图版', frames: 13 },
+      { label: '抠图版', dir: 'effects/019_新/抠图版', frames: 13 },
+    ], status: { library: 'ready', skill: 'ready', workbench: 'ready' } },
     { id: '学术导航0', name: '学术', group: 'academic', kind: 'page', layout: '学术导航0', palette: '学术蓝', summary: '', status: { library: 'ready', skill: 'ready', workbench: 'pending' } },
     { id: '效果24', name: '新增', group: 'motion', kind: 'page', summary: '新效果', frames: 2, shotDir: 'effects/024_新', status: { library: 'ready', skill: 'ready', workbench: 'ready' } },
   ],
@@ -984,7 +987,10 @@ check(Boolean(mergedCatalog)
   && byId('效果1').versions.length === 1
   && byId('023').id === '023' && byId('023').catalogId === '效果23'
   && byId('023').shotDir === 'previews/effects/023_新' && byId('023').thumb === 'THUMB23'
-  && byId('效果19').versions.length === 1
+  && byId('效果19').versions.length === 2
+  && byId('效果19').versions[0].label === '免抠图版'
+  && byId('效果19').versions[0].dir === 'previews/effects/019_新/免抠图版'
+  && byId('效果19').versions[1].dir === 'previews/effects/019_新/抠图版'
   && byId('学术导航0').thumb === 'THUMBA' && byId('学术导航0').catalogId === undefined
   && byId('效果24').thumb === undefined && byId('效果24').shotDir === 'previews/effects/024_新'
   && JSON.stringify(staticSample) === staticBefore,
@@ -1004,16 +1010,31 @@ check(Boolean(fallbackCatalog)
   && (fallbackCatalog.effects.find((item) => item.id === '效果1') || {}).shotDir === 'previews/effects/001_旧'
   && !fallbackCatalog.effects.some((item) => item.id === '效果25'),
   '目录预览根不支持时：已有条目保留旧预览路径，新条目跳过，不产生坏路径')
+const invalidVersionCatalog = mergeCatalog ? mergeCatalog(staticSample, {
+  catalogVersion: 1,
+  previewRoot: 'free/previews',
+  effects: [
+    { id: '效果1', name: '坏版本', group: 'motion', kind: 'page', summary: '', frames: 2, shotDir: 'effects/001_新',
+      versions: [{ label: '', dir: '', frames: 0 }],
+      status: { library: 'ready', skill: 'ready', workbench: 'ready' } },
+  ],
+}) : null
+check(Boolean(invalidVersionCatalog)
+  && (invalidVersionCatalog.effects.find((item) => item.id === '效果1') || {}).versions[0].label === '旧',
+  '目录 versions 不完整时保留静态版本兜底')
 const freeRootCatalog = mergeCatalog ? mergeCatalog(staticSample, {
   catalogVersion: 1,
   previewRoot: 'free',
   effects: [
-    { id: '效果25', name: 'free 根', group: 'motion', kind: 'page', summary: '', frames: 2, shotDir: 'effects/025_free', status: { library: 'ready', skill: 'ready', workbench: 'ready' } },
+    { id: '效果25', name: 'free 根', group: 'motion', kind: 'page', summary: '', frames: 2, shotDir: 'effects/025_free',
+      versions: [{ label: '免抠图版', dir: 'effects/025_free/免抠图版', frames: 2 }],
+      status: { library: 'ready', skill: 'ready', workbench: 'ready' } },
   ],
 }) : null
 check(Boolean(freeRootCatalog)
-  && (freeRootCatalog.effects.find((item) => item.id === '效果25') || {}).shotDir === 'effects/025_free',
-  'previewRoot=free 时 shotDir 直接按 free-shot 相对路径接入')
+  && (freeRootCatalog.effects.find((item) => item.id === '效果25') || {}).shotDir === 'effects/025_free'
+  && (freeRootCatalog.effects.find((item) => item.id === '效果25') || {}).versions[0].dir === 'effects/025_free/免抠图版',
+  'previewRoot=free 时 shotDir 与 versions.dir 都直接按 free-shot 相对路径接入')
 check(source.includes('catalogUi: true')
   && source.includes('if (settings.catalogUi !== true)')
   && source.includes("fetch('/ppt-workbench/effect-catalog', { cache: 'no-store' })")

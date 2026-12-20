@@ -34,6 +34,32 @@ const readyWithPreview = mod.validateEffectCatalog(catalog([effect({
 })]))
 check('workbench=ready 带 frames/shotDir 通过', readyWithPreview.ok, readyWithPreview.errors.join('; '))
 
+const readyWithVersions = mod.validateEffectCatalog(catalog([effect({
+  frames: 13, shotDir: 'effects/019_双版本',
+  versions: [
+    { label: '免抠图版', dir: 'effects/019_双版本/免抠图版', frames: 13 },
+    { label: '抠图版', dir: 'effects/019_双版本/抠图版', frames: 13 },
+  ],
+  status: { library: 'ready', skill: 'ready', workbench: 'ready' },
+})]))
+check('workbench=ready + versions 合法通过', readyWithVersions.ok, readyWithVersions.errors.join('; '))
+
+const badVersions = mod.validateEffectCatalog(catalog([effect({
+  frames: 2, shotDir: 'effects/024_示例',
+  versions: [
+    { label: '', dir: '', frames: 0 },
+    { label: '缺少 dir', frames: 2 },
+  ],
+  status: { library: 'ready', skill: 'ready', workbench: 'ready' },
+})]))
+check('versions 缺字段/非法 frames 应拒绝',
+  !badVersions.ok
+  && badVersions.errors.some((line) => line.includes('versions[0].label'))
+  && badVersions.errors.some((line) => line.includes('versions[0].dir'))
+  && badVersions.errors.some((line) => line.includes('versions[0].frames'))
+  && badVersions.errors.some((line) => line.includes('versions[1].dir')),
+  badVersions.errors.join('; '))
+
 const duplicate = mod.validateEffectCatalog(catalog([effect(), effect({ name: '重复' })]))
 check('重复 id 应拒绝', !duplicate.ok && duplicate.errors.some((line) => line.includes('重复')), duplicate.errors.join('; '))
 

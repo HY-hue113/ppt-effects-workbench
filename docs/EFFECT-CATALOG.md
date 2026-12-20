@@ -70,7 +70,7 @@
 | `frames` | 工作台就绪时必填 | 预览帧数，≥ 1 |
 | `shotDir` | 工作台就绪时必填 | 预览目录；相对 `previewRoot`（如 `effects/024_新效果名`） |
 | `layout` / `palette` | 否 | 学术模式的版式/配色元数据 |
-| `versions` | 否 | 多版本（如 019）的 `{ label, dir, frames }` 子目录 |
+| `versions` | 否 | 多版本（如 019）子目录；每项 `{ label, dir, frames }`，`dir` 相对 `previewRoot`，`label` 非空、`frames` ≥ 1 |
 | `skill` | 否 | 给 skill 的路径提示，例如 `{ spec, recipe }` |
 
 ## 就绪状态
@@ -85,6 +85,7 @@
 
 - 所有被列出的效果都应有 `library = ready`；`skill` 可先于 `workbench`。
 - `workbench = ready` 时必须同时有 `frames`（≥ 1）和 `shotDir`。
+- `versions` 出现时必须是数组；每项 `label` / `dir` 非空、`frames` ≥ 1，`dir` 与 `shotDir` 一样相对 `previewRoot`。
 - 工作台只消费 `workbench = ready` 的条目；skill 消费 `skill = ready` 的条目。
 
 ## 当前实现范围
@@ -93,6 +94,7 @@
 - 已实现（2026-12-19）：工作台客户端在「设置 → 高级」增加「动态读取效果库目录（实验）」开关（**默认开启，可关闭**）；开启后只叠加 `status.workbench = ready` 的目录条目，现有静态效果列表作为 fallback 保留。目录读取失败、`previewRoot` 不在 `free/` 下、条目缺少可用预览路径时，不生成坏路径，回退静态列表。
 - 接入决定：
   - `previewRoot` 相对 default-workspace；工作台去掉开头 `free/` 后拼 `shotDir`，走现有 `/ppt-workbench/free-shot`（当前 `free/previews` + `effects/...` → `previews/effects/...`）。
-  - 已有 23 条动效保留工作台旧 id / 缩略图；`效果23` 通过 `libraryId: 023` 匹配并保留旧 id `023`；新增 ready 条目使用目录 id。`versions` 暂不消费，`效果19` 沿用静态双版本入口。
+  - 已有 23 条动效保留工作台旧 id / 缩略图；`效果23` 通过 `libraryId: 023` 匹配并保留旧 id `023`；新增 ready 条目使用目录 id。`versions` 已消费：工作台按 `previewRoot` 解析 `versions[].dir`，合法时替换静态版本；缺省或不完整时保留静态 `versions`（如效果19 的双版本入口）。
   - 学术 8 条当前 `workbench = pending`，继续保留静态学术列表；等库侧把学术预览并入预览包并改为 ready 后，无需再改工作台代码即可叠加。
+  - 库侧尚未输出真实 `versions` 数据；工作台侧已支持契约，待库侧按 `{ label, dir, frames }` 补齐后直接生效。
 - 默认开启后仍保留开关与 fallback；改库或换机后建议刷新页面检查真实预览/详情。

@@ -635,6 +635,16 @@ async function readJsonResponse(response, label) {
           skipped += 1
           continue
         }
+        const catalogVersions = previewSupported && Array.isArray(entry.versions)
+          ? entry.versions.map((version) => {
+            if (!version || typeof version !== 'object') return null
+            const label = String(version.label || '').trim()
+            const rel = clean(version.dir)
+            const versionFrames = Number(version.frames)
+            if (!label || !rel || !Number.isFinite(versionFrames) || versionFrames < 1) return null
+            return { label, dir: clean(previewBase + '/' + rel), frames: versionFrames }
+          }).filter(Boolean)
+          : []
         const next = {
           ...(legacy || {}),
           id: legacy && legacy.id ? legacy.id : entry.id,
@@ -647,6 +657,7 @@ async function readJsonResponse(response, label) {
           summary: entry.summary || (legacy && legacy.summary) || '',
           frames,
           shotDir,
+          ...(catalogVersions.length ? { versions: catalogVersions } : {}),
         }
         if (baseIndex >= 0) {
           effects[baseIndex] = next
