@@ -8288,6 +8288,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                       value: authorDraftBaseTarget,
                       style: S.fieldInput,
                       disabled: authorDraftsBusy,
+                      'aria-label': '覆盖基础效果',
                       onChange: (event) => setAuthorDraftBaseTarget(event.target.value),
                     },
                     h('option', { value: '' }, '不覆盖：作为新用户效果入库'),
@@ -8681,6 +8682,10 @@ transition: background-color .16s ease, border-color .16s ease, transform .16s e
 .w-template-option:hover, .w-guide-feature:hover {
 background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.08)) !important;
 transform: translateY(-1px);
+}
+.w-template-option:focus-visible, .w-guide-feature:focus-visible {
+outline: 2px solid var(--dsw-alias-brand-primary, #4f7cff);
+outline-offset: 2px;
 }
 .w-template-option:active, .w-guide-feature:active { transform: translateY(0); }
 @media (prefers-reduced-motion: reduce) {
