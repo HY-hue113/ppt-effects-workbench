@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ppt-effects 工作台 · 客户端半
  * 侧边栏入口 + 主页面 + 设置区块。
  * 页面：三模式启动器（含自由创作：修改/创制）、效果预览（可放大）、工具搜索、文档。
@@ -114,6 +114,22 @@ async function readJsonResponse(response, label) {
       ['settings', '位置与设置'],
       ['support', '疑难与文档'],
     ]
+    const REPAIR_FOLDER_FIELDS = {
+      '桌面成品目录': ['desktopDir', '选择成品区'],
+      '工作区': ['workspaceRoot', '选择工作区'],
+      '效果库': ['libraryRoot', '选择效果库'],
+      'fill_template.py': ['libraryRoot', '选择效果库'],
+    }
+    const REPAIR_FILE_FIELDS = {
+      'Python': ['pythonPath', '选择 Python'],
+      'PowerPoint': ['powerPointExe', '选择 PowerPoint'],
+    }
+    const REPAIR_ADVICE = {
+      'free_kit.py': '工作台插件文件缺失，请重新安装工作台插件。',
+      '插件文件': '工作台插件文件缺失，请重新安装工作台插件。',
+      '微软雅黑': '请安装微软雅黑字体后重新检查。',
+      'Windows': '工作台仅支持 Windows。',
+    }
 
     const MODES = [
       ['motion', '动效模式'],
@@ -4191,6 +4207,7 @@ async function readJsonResponse(response, label) {
       const [setupOpen, setSetupOpen] = React.useState(() => {
         try { return !localStorage.getItem('ppt-workbench-setup-v1') } catch (_error) { return false }
       })
+      const [repairOpen, setRepairOpen] = React.useState(false)
       const [tourOpen, setTourOpen] = React.useState(() => {
         try {
           // 第一次打开：先走「首次使用工作台」检查，检查完再自动开始引导，两个遮罩别叠在一起
@@ -5482,12 +5499,44 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             return
           }
           setSetupConfig((previous) => (previous ? { ...previous, [field]: String(selected) } : previous))
-          setConfigNote('已选择文件夹；点「保存配置」生效。')
+          setConfigNote('已选择文件夹；保存后生效。')
         } catch (error) {
           setConfigNote('选择文件夹失败：' + (error && error.message ? error.message : String(error)))
         } finally {
           setFolderBusy(false)
         }
+      }
+
+      const chooseFile = (field) => {
+        const bridge = typeof window === 'undefined' ? undefined : window.__DSH_HOST_PATHS__
+        if (!bridge || typeof bridge.pathFor !== 'function') {
+          setConfigNote('当前环境不能读取本地文件路径；请打开完整路径设置手动填写。')
+          return
+        }
+        const input = document.createElement('input')
+        input.type = 'file'
+        input.accept = '.exe'
+        input.style.display = 'none'
+        const cleanup = () => {
+          if (input.parentNode) input.parentNode.removeChild(input)
+        }
+        input.addEventListener('change', () => {
+          try {
+            const file = input.files && input.files[0]
+            const selected = file ? bridge.pathFor(file) : ''
+            if (selected) {
+              setSetupConfig((previous) => (previous ? { ...previous, [field]: String(selected) } : previous))
+              setConfigNote('已选择文件；保存后生效。')
+            }
+          } catch (error) {
+            setConfigNote('选择文件失败：' + (error && error.message ? error.message : String(error)))
+          } finally {
+            cleanup()
+          }
+        })
+        input.addEventListener('cancel', cleanup)
+        document.body.appendChild(input)
+        input.click()
       }
 
       const folderInputRow = (field, value, placeholder) => h('div', {
@@ -5526,6 +5575,14 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         } finally {
           setEnvBusy(false)
         }
+      }
+
+      const openRepair = () => {
+        setRepairOpen(true)
+        setConfigNote('')
+        setEnvCheck(null)
+        loadSetupConfig()
+        checkEnvironment()
       }
 
       React.useEffect(() => {
@@ -7333,6 +7390,75 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             ),
           ),
         )) : null,
+        repairOpen ? h('div', {
+          style: S.overlay, role: 'dialog', 'aria-modal': 'true', 'aria-label': '检查并修复',
+          onClick: (event) => event.stopPropagation(),
+        },
+        h('div', { style: { ...S.modal, maxWidth: 600 }, onClick: (event) => event.stopPropagation() },
+          h('div', { style: S.modalHead },
+            h('span', { style: S.modalTitle }, '检查并修复'),
+            h('button', { type: 'button', style: S.button, onClick: () => setRepairOpen(false) }, '关闭'),
+          ),
+          h('div', { style: { ...S.modalBody, padding: 16 } },
+            h('p', { style: S.hint }, '① 自动检查 → ② 按提示选择路径 / 程序 → ③ 保存并重新检查。只自动检查，不会自动安装软件。'),
+            envBusy && !envCheck ? h('p', { style: S.hint }, '正在自动检查…') : null,
+            envCheck && envCheck.error ? h('p', { style: S.hint }, '检查失败：' + envCheck.error) : null,
+            envCheck && !envCheck.error ? h('div', null,
+              h('p', {
+                style: {
+                  ...S.hint, fontWeight: 600,
+                  color: missingCapabilities.length ? 'var(--dsw-alias-label-danger, #c0392b)' : undefined,
+                },
+              }, missingCapabilities.length === 0
+                ? '自动检查通过，不需要修复。' + (optionalMissing.length ? '（另有 ' + optionalMissing.length + ' 项可选未就绪）' : '')
+                : '自动检查有 ' + missingCapabilities.length + ' 项需要处理：' + missingCapabilities.join('、')),
+              missingCapabilities.length > 0 ? h('div', { style: { marginTop: 6, display: 'flex', flexDirection: 'column', gap: 8 } },
+                missingCapabilities.map((name) => {
+                  const item = envCheck.items.find((entry) => entry.name === name) || { name }
+                  const folder = REPAIR_FOLDER_FIELDS[name]
+                  const file = REPAIR_FILE_FIELDS[name]
+                  const advice = folder ? '选完点「保存并重新检查」。'
+                    : file ? '选可执行文件后保存；未安装请先安装，再点重新检查。'
+                    : (REPAIR_ADVICE[name] || '请按提示处理后重新检查。')
+                  return h('div', {
+                    key: name,
+                    style: { padding: '8px 10px', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-3)' },
+                  },
+                    h('div', { style: { fontSize: 12.5, fontWeight: 600 } }, '× ' + name),
+                    item.detail ? h('div', { style: { ...S.hint, wordBreak: 'break-all' } }, item.detail) : null,
+                    h('div', { style: { ...S.actionsRow, marginTop: 6 } },
+                      folder ? h('button', {
+                        type: 'button', style: S.button, disabled: folderBusy || configBusy,
+                        onClick: () => chooseFolder(folder[0]),
+                      }, folder[1]) : null,
+                      file ? h('button', {
+                        type: 'button', style: S.button, disabled: configBusy,
+                        onClick: () => chooseFile(file[0]),
+                      }, file[1]) : null,
+                      h('span', { style: S.hint }, advice),
+                    ),
+                  )
+                }),
+              ) : null,
+              optionalMissing.length > 0 ? h('p', { style: { ...S.hint, marginTop: 8 } },
+                '可选未就绪：' + optionalMissing.join('、')) : null,
+            ) : null,
+            configNote ? h('p', { style: S.hint }, configNote) : null,
+            h('div', { style: S.actionsRow },
+              h('button', {
+                type: 'button', style: S.primary, disabled: configBusy || !setupConfig, onClick: saveSetupConfig,
+              }, configBusy ? '保存中…' : '保存并重新检查'),
+              h('button', {
+                type: 'button', style: S.button, disabled: envBusy, onClick: checkEnvironment,
+              }, envBusy ? '检查中…' : '重新检查'),
+              h('button', {
+                type: 'button', style: S.button,
+                onClick: () => { setRepairOpen(false); setSetupOpen(true) },
+              }, '打开完整路径设置'),
+            ),
+            h('p', { style: S.hint }, '仍无法解决时，关闭后到「疑难与文档」展开「高级诊断」，把自检结果发给维护者。'),
+          ),
+        )) : null,
         jobConfirm ? h('div', {
           style: S.overlay, role: 'dialog', 'aria-modal': 'true', 'aria-label': '确认队列写文件',
           onClick: (event) => event.stopPropagation(),
@@ -8836,10 +8962,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         h('div', { style: S.card, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'support' },
           h('div', { style: S.cardHead },
             h('span', { style: S.cardTitle }, '遇到问题'),
-            h('span', { style: S.cardNote }, '先检查位置和环境，多数情况能定位')),
-          h('p', { style: S.hint }, '工具消失、打不开或路径不对时，先检查保存位置与环境；如果还不对，再展开高级诊断。'),
+            h('span', { style: S.cardNote }, '自动检查 → 按项修复 → 保存并重新检查')),
+          h('p', { style: S.hint }, '工具消失、打不开或路径不对时，点「检查并修复」；它会只列出需要处理的项目。不能自动安装软件，装好后再点重新检查。'),
           h('div', { style: S.actionsRow },
-            h('button', { type: 'button', style: S.button, onClick: () => setSetupOpen(true) }, '检查保存位置与环境'),
+            h('button', { type: 'button', style: S.primary, onClick: openRepair }, '检查并修复'),
             h('button', { type: 'button', style: S.button, onClick: openTourMenu }, '重看新手导引')),
           h('p', { style: S.hint }, '高级诊断包含自检命令、开发文档、插件配置和 Host 接口检查，平时不用开。'),
           h('div', { style: S.actionsRow },

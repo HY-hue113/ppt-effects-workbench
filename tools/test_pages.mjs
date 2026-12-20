@@ -226,9 +226,14 @@ check(source.includes("pickDirectory: ctx.uiWorkspace")
 check(source.includes("'自动检查通过'") && source.includes("'自动检查有 '")
   && source.includes('路径类可用「选择文件夹」改'),
   '配置弹窗给出自动检查摘要和缺项处理提示')
-check(source.includes('遇到问题') && source.includes('检查保存位置与环境')
+check(source.includes('遇到问题') && source.includes('检查并修复')
   && source.includes('展开高级诊断') && source.includes('收起高级诊断'),
   '疑难与文档先给可用操作，技术项收进高级诊断')
+check(source.includes("repairOpen ? h('div'")
+  && source.includes('REPAIR_FOLDER_FIELDS') && source.includes('REPAIR_FILE_FIELDS')
+  && source.includes("'选择 Python'") && source.includes("'选择 PowerPoint'")
+  && source.includes('保存并重新检查') && source.includes('只自动检查，不会自动安装软件'),
+  '疑难与文档提供「检查并修复」流程：自动检查、按项选择路径/程序、保存后复查')
 check(source.includes('const [helpDiagnosticsOpen, setHelpDiagnosticsOpen] = React.useState(false)')
   && (source.match(/display: helpDiagnosticsOpen \? 'block' : 'none'/g) || []).length >= 2,
   '自检文档与 Host 诊断默认隐藏，展开高级诊断后才显示')
