@@ -24,6 +24,7 @@ const steps = [
   { name: '用户效果发布', file: 'tools/test_user_publish.mjs' },
   { name: '基础库更新', file: 'tools/test_library_update.mjs' },
   { name: 'Release 检查/下载', file: 'tools/test_release_update.mjs' },
+  { name: '预览帧 PNG→JPG', file: 'tools/test_preview_jpg.mjs' },
   { name: '发布包一致性', file: 'tools/test_release.mjs' },
   { name: '工作台 healthcheck（offline）', file: 'tools/healthcheck.mjs', extra: ['--offline'] },
 ]

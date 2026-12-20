@@ -52,7 +52,15 @@
 ### 3. 预览帧
 
 - 至少生成 `p01.jpg`；多页效果按 `p01.jpg`、`p02.jpg`... 连续编号。
-- 可以用 `{{pluginRoot}}\tools\render_preview.py <pptx> <输出目录> <页码>` 渲染 PNG，再转成 JPG 并命名 `pNN.jpg`；不要自写 PowerShell 渲染脚本。
+- 用工作台已配置的 Python 执行包装脚本，一次完成渲染和转 JPG（它内部仍调用 `render_preview.py`；不要自写 PowerShell 渲染脚本）：
+
+```text
+python "{{pluginRoot}}\tools\render_preview_jpg.py" render "<pptx>" "<作者目录>\preview" "1-<总页数>"
+```
+
+  多页效果必须传连续页码（如 `1-19` 或 `1,2,3`），并先确认总页数；脚本默认拒绝不从 `p01` 连续的结果。若已有渲染 PNG，改用
+  `render_preview_jpg.py convert "<png目录>" "<作者目录>\preview"`。
+- 只做检查时可以加 `--partial`，但发布前必须补齐从 `p01` 开始的连续 JPG；发布工具会拒绝不连续帧。
 - 预览帧放在作者目录的 `preview/`。发布工具也会把同一批帧写进用户库效果目录的 `preview/` 和工作台预览包。
 - 如果需要改参考件里的实际文字，先按用户长期规则确认文本框四要素（数量、内容、字体、字号）；作者流程没有确认过的文字不要自行补写。
 

@@ -687,3 +687,9 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 - 显示当前/最新版本、发布日期、套件资产名/大小、套件内插件版本；不可用或私有仓库/网络失败有可见错误。
 - 仓库默认 `HY-hue113/ppt-effects-workbench`；配置键 `updateRepo` 或环境变量 `PPT_EFFECTS_UPDATE_REPO` 可覆盖。插件本体与 ppt-master 技能仍不在这里更新。
 - `tools/test_release_update.mjs` 使用伪造 fetch 覆盖元数据解析、版本比较、下载/摘要校验、已是最新拒绝；测试不访问真实网络。质量门通过（18 项）。
+
+## 2026-12-20 作者预览 PNG→JPG 包装脚本
+
+- 新增 `tools/render_preview_jpg.py`：`render` 模式调用既有 `render_preview.py` 后把 PNG 转成 `preview/pNN.jpg`；`convert` 模式转换已有 PNG。默认要求页码从 p01 连续，`--partial` 仅用于检查阶段。
+- 作者 skill 改为优先用该包装脚本，避免模型手写 PNG→JPG 步骤；不会新增 PowerPoint 自动化实现。
+- `tools/test_preview_jpg.mjs` 用临时 PNG 验证转换、连续编号校验、源 PNG 保留和 `--partial`；测试不调用 PowerPoint。质量门通过（19 项）。
