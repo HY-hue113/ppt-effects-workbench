@@ -38,7 +38,7 @@ node lib\library-overlay.js --base <基础库> --user <用户库> --out <有效�
 - 用户效果使用 `效果U-<8 hex>` 稳定 ID；更新保留 ID，删除和更新都保留 `_backups/` 备份。
 - 发布时可从源效果的 `preview/pNN.jpg` 复制预览帧到用户库和工作台预览包；作者流程已提供 `tools\render_preview_jpg.py`（渲染并转 JPG，或转换已有 PNG）；工作台「我的草稿」页的「作者草稿」来源可审核并二次确认入库/更新。
 - Host 已接入启动、配置保存、用户效果发布/更新/删除路由和基础库内容更新工具/路由；工作台左侧「模板学习与更新」页里的「更新效果库」弹窗可从 GitHub Releases 在线检查/下载，也可使用本地套件；源目录变化需经发布、安装或基础库更新触发重建。
-- 安装器 `-UseLayers` 会把基础库快照设为只读；构建器本身不会擅自修改源库属性。基础库内容更新已实现，但需要本地套件包；插件本体和 `ppt-master` 技能更新尚未整合。
+- 安装器 `-UseLayers` 会把基础库快照设为只读；构建器本身不会擅自修改源库属性。基础库内容更新已实现，但需要本地套件包；插件本体不在本弹窗内更新（本地 link 随源码，分发版随安装器），`ppt-master` 技能按需从安装包更新。
 
 ## Host 接入（2026-12-20）
 
@@ -69,9 +69,9 @@ node lib\library-overlay.js --base <基础库> --user <用户库> --out <有效�
 - 写入时先把旧基础库改名为 `<base>.bak-<时间>`，复制新基础库并锁定只读；预览包覆盖基础文件，覆盖前把旧文件备份到工作区 `.backups/previews-<时间>`。用户效果目录和用户预览路径不允许被基础预览覆盖。
 - 重建有效库；任何一步失败都恢复旧基础库与旧预览文件，旧有效库保持不变（旧有效库的替换由构建器自身事务保护）。
 - 预览包只做覆盖，不删除新包里已移除的旧基础预览文件；这类旧文件可能残留但不会被目录引用。
-- **在线更新（2026-12-20）**：`GET /ppt-workbench/library/latest` 通过 GitHub Releases API 检查最新套件；`POST /ppt-workbench/library/update` 带 `{remote:true, confirm:true}` 时先下载套件资产、校验后调用同一个更新引擎。仓库默认 `HY-hue113/ppt-effects-workbench`，可用配置键 `updateRepo`（owner/repo）或环境变量 `PPT_EFFECTS_UPDATE_REPO` 覆盖；当前不支持私有仓库 token，仓库和 Release 需公开可访问。
+- **在线更新（2026-12-20）**：`GET /ppt-workbench/library/latest` 通过 GitHub Releases API 检查最新套件；`POST /ppt-workbench/library/update` 带 `{remote:true, confirm:true}` 时先下载套件资产、校验后调用同一个更新引擎。仓库默认 `HY-hue113/ppt-effects-workbench`，可用配置键 `updateRepo`（owner/repo）或环境变量 `PPT_EFFECTS_UPDATE_REPO` 覆盖。私有仓库支持 token：启动 DSH 前设置环境变量 `PPT_EFFECTS_GITHUB_TOKEN`（依次回退 `GITHUB_TOKEN`、`GH_TOKEN`）；只作为 GitHub 请求的 Authorization 头发送，不写入配置、不返回界面或结果；带 token 下载时优先使用 Release 资产 API 地址。
 - **不联网时不请求**：检查/下载只在用户点击工作台「联网检查最新版」/「下载并更新」后由 Host 发起；打开弹窗不会自动检查，也不会后台轮询。
-- **不更新**插件本体和 `ppt-master` 技能：这两类继续走 DSH 插件管理器/安装器。在线入口只更新基础库和预览。
+- **不更新**插件本体和 `ppt-master` 技能：在线入口只更新基础库和预览。插件本体按用户选择走源码/安装器（当前是本地 link，DSH 插件管理器不能更新该 link）；`ppt-master` 技能仅在版本需要时单独更新。
 
 ## 安装器接入（可选，2026-12-20）
 

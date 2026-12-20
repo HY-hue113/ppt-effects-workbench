@@ -709,3 +709,11 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 - 切换到「我的草稿」会自动读取作者草稿；草稿页的刷新只刷新作者草稿，不改变原 PPT 草稿列表逻辑。
 - 作者草稿的入库仍走发布服务与三层库校验，不因入口移动而绕过权限；未启用三层库时仍只读。
 - `tools/test_pages.mjs` 增加新导航、旧按钮移除、来源标签、详情入库入口断言；页面点击验收待用户手动完成。
+
+## 2026-12-20 私有 GitHub 仓库 token
+
+- 在线更新支持环境变量 token：`PPT_EFFECTS_GITHUB_TOKEN` 优先，依次回退 `GITHUB_TOKEN`、`GH_TOKEN`；启动 DSH 前设置，Host 每次请求时读取。
+- token 仅作为 `Authorization: Bearer …` 用于 GitHub API 请求；带 token 时套件下载优先使用 Release 资产 API 地址，不写入工作台配置，不出现在返回结果、界面或日志里。
+- 无 token 时私有仓库仍按 404/不可访问报错；有 token 但 401/403 会提示 token 权限或失效；token 含空白/换行会在发请求前拒绝。
+- 插件本体更新方式已确认：当前本地 link 随源码，分发版随安装器；DSH 插件管理器不更新该 link，工作台不自替换。
+- `tools/test_release_update.mjs` 增加 Authorization 头、token 不回显、非法 token、带 token 下载 API 地址断言；`test_library_overlay_host` 增加 Host 只从环境变量读取 token 的断言。

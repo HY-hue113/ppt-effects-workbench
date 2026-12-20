@@ -7755,6 +7755,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             h('h3', { style: { margin: '0 0 8px', fontSize: 18 } }, '更新效果库'),
             h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
               '可从 GitHub Releases 检查最新套件，也可使用本地 suite zip 或已解压目录。只更新基础库和工作台预览；用户库和用户预览保留。插件本体与 ppt-master 技能不在这里更新。'),
+            h('p', { style: { ...S.hint, whiteSpace: 'normal' } },
+              '私有仓库：启动 DSH 前设置环境变量 PPT_EFFECTS_GITHUB_TOKEN（依次回退 GITHUB_TOKEN、GH_TOKEN）；token 只用于 GitHub 请求，不写入配置、不在界面回显。'),
             setupConfig && !(setupConfig.baseLibraryRoot && setupConfig.userLibraryRoot)
               ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', whiteSpace: 'normal' } },
                 '当前未启用基础库/用户库三层模式；请先配置或安装三层库，更新工具只能在三层库模式下使用。')
@@ -7786,7 +7788,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                   '套件资产：' + remoteRelease.suiteAsset.name
                     + (remoteRelease.suiteAsset.size ? '（' + (remoteRelease.suiteAsset.size / 1024 / 1024).toFixed(1) + ' MB）' : '')
                     + (remoteRelease.workbenchVersion
-                      ? '；套件内插件版本 ' + remoteRelease.workbenchVersion + '，插件本体需用 DSH 插件管理器更新。'
+                      ? '；套件内插件版本 ' + remoteRelease.workbenchVersion + '，插件本体不随本弹窗更新（本地 link 走源码，分发版走安装器）。'
                       : '')) : null,
                 remoteRelease.repo ? h('p', { style: { ...S.hint, margin: '6px 0', whiteSpace: 'normal' } }, '仓库：' + remoteRelease.repo) : null,
               ) : null,

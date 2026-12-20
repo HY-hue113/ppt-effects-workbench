@@ -183,8 +183,14 @@ try {
   check('注册用户效果发布工具', tools.some((definition) => definition.name === 'publish_user_effect'))
   check('注册用户效果删除工具', tools.some((definition) => definition.name === 'delete_user_effect'))
   check('注册基础库更新工具', tools.some((definition) => definition.name === 'update_effect_library'))
-  check('注册基础库更新路由', routes.some((item) => item.path === '/ppt-workbench/library/update'))
-  check('注册 Release 在线检查路由', routes.some((item) => item.path === '/ppt-workbench/library/latest'))
+check('注册基础库更新路由', routes.some((item) => item.path === '/ppt-workbench/library/update'))
+check('注册 Release 在线检查路由', routes.some((item) => item.path === '/ppt-workbench/library/latest'))
+{
+  const indexSource = fs.readFileSync(path.join(ROOT, 'lib', 'index.js'), 'utf8')
+  check('Release 路由只从环境变量读取 GitHub token',
+    indexSource.includes("for (const key of ['PPT_EFFECTS_GITHUB_TOKEN', 'GITHUB_TOKEN', 'GH_TOKEN'])")
+      && indexSource.includes('githubToken: githubTokenFromEnv()'))
+}
   check('注册作者草稿审核路由', routes.some((item) => item.path === '/ppt-workbench/authoring/drafts'))
   const listed = provider ? await provider.list() : []
   const skill = provider ? await provider.get({ name: 'ppt-effects' }) : null

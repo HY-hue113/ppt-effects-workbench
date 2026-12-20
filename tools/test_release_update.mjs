@@ -26,6 +26,7 @@ try {
   const digest = 'sha256:' + crypto.createHash('sha256').update(bytes).digest('hex')
   const apiReleaseUrl = 'https://api.test/repos/test/repo/releases/latest'
   const downloadUrl = 'https://downloads.test/suite.zip'
+  const apiAssetUrl = 'https://api.test/repos/test/repo/releases/assets/101'
   const releasePayload = {
     tag_name: 'v1.1.0',
     name: 'v1.1.0',
@@ -37,6 +38,7 @@ try {
         size: bytes.length,
         digest,
         browser_download_url: downloadUrl,
+        url: apiAssetUrl,
       },
       {
         name: 'ppt-effects-workbench-1.1.0.zip',
@@ -46,8 +48,10 @@ try {
     ],
   }
   const calls = []
-  const fetchImpl = async (url) => {
+  const authorizations = []
+  const fetchImpl = async (url, init) => {
     calls.push(String(url))
+    authorizations.push(String((init && init.headers && (init.headers.authorization || init.headers.Authorization)) || ''))
     if (String(url) === apiReleaseUrl) {
       return new Response(JSON.stringify(releasePayload), {
         status: 200,
@@ -55,6 +59,7 @@ try {
       })
     }
     if (String(url) === downloadUrl) return new Response(bytes, { status: 200 })
+    if (String(url) === apiAssetUrl) return new Response(bytes, { status: 200 })
     throw new Error('unexpected URL: ' + url)
   }
   const info = await checkLatestReleaseUpdate({
@@ -71,6 +76,33 @@ try {
     && calls.length === 1)
   check('检查阶段不下载套件', !calls.includes(downloadUrl))
 
+  const token = 'ghp_test_token'
+  const tokenInfo = await checkLatestReleaseUpdate({
+    baseRoot,
+    repo: 'test/repo',
+    apiBaseUrl: 'https://api.test',
+    fetchImpl,
+    githubToken: token,
+  })
+  check('私有仓库 token 通过 Authorization 头发送且不回显',
+    authorizations[authorizations.length - 1] === 'Bearer ' + token
+      && tokenInfo.latestVersion === '1.1.0'
+      && !JSON.stringify(tokenInfo).includes(token))
+
+  let badTokenError = ''
+  try {
+    await checkLatestReleaseUpdate({
+      baseRoot,
+      repo: 'test/repo',
+      apiBaseUrl: 'https://api.test',
+      fetchImpl,
+      githubToken: 'ghp_bad\nvalue',
+    })
+  } catch (error) {
+    badTokenError = String(error.message || error)
+  }
+  check('token 含换行在发请求前拒绝', badTokenError.includes('格式无效'))
+
   const upToDate = await checkLatestReleaseUpdate({
     baseRoot,
     currentVersion: '1.1.0',
@@ -86,6 +118,14 @@ try {
     && fs.readFileSync(destination).equals(bytes)
     && downloaded.sha256 === digest.replace(/^sha256:/, '')
     && calls.filter((url) => url === downloadUrl).length === 1)
+
+  const tokenDestination = path.join(tmp, 'downloaded', 'suite-token.zip')
+  const tokenBefore = calls.length
+  await downloadReleaseAsset(tokenInfo.suiteAsset, tokenDestination, { fetchImpl, githubToken: token })
+  check('带 token 下载优先走 API 资产地址并携带 Authorization',
+    calls.slice(tokenBefore).includes(apiAssetUrl)
+      && authorizations.slice(tokenBefore).includes('Bearer ' + token)
+      && fs.existsSync(tokenDestination))
 
   const beforeRefusal = calls.length
   let refusal = ''
