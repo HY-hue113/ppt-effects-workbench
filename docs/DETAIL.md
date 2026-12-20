@@ -528,6 +528,8 @@ bundle 带客户端半 `client.js`：
   读取；Python 工具也读 `PPT_EFFECTS_LIB`。`package.json` 已包含 `tools/`、`preview/`、`data/`。
   **普通用户路径是自动的**：成品区默认 `%USERPROFILE%\Desktop\Deepseek的ppt`，工作区默认 DSH 工作区，效果库默认自动识别；
   最终「可存」只复制到成品区；「最近成品」只是展示成品区 + 工作区 `out/`，不是可配置位置。
+  路径配置弹窗的成品区 / 工作区 / 效果库字段提供「选择文件夹」（`ctx.uiWorkspace.pickDirectory()`），同时保留手输 fallback；
+  弹窗顶部显示自动检查摘要（全部通过 / 有 N 项需要处理）并提示路径类和运行环境类分别怎么处理，保存后自动重跑检查。
 - **首次使用**：第一次打开弹首次检查，调 `/portability` 检查环境；完成后记 localStorage。
   缺项时顶部显示「环境未就绪」横幅，可直接重新检查。
 - **首次配置**：向导先显示成品区（保存成品的位置），工作区 / 效果库 / Python / PowerPoint 收在「高级路径与环境」里，

@@ -216,6 +216,16 @@ check(!source.includes('outputDir') && !source.includes('默认输出目录'),
 check(source.includes("if (payload.config && payload.config.workspaceRoot) WORKSPACE_DIR")
   && source.includes("if (payload.config && payload.config.libraryRoot) LIB_PATH"),
   '保存路径后立即刷新客户端工作区/效果库路径')
+check(source.includes("pickDirectory: ctx.uiWorkspace")
+  && source.includes("typeof ctx.uiWorkspace.pickDirectory === 'function'")
+  && source.includes("folderInputRow('desktopDir'")
+  && source.includes("folderInputRow('workspaceRoot'")
+  && source.includes("folderInputRow('libraryRoot'")
+  && source.includes("'选择文件夹'"),
+  '路径配置弹窗使用 DSH 目录选择器，成品区/工作区/效果库均可选')
+check(source.includes("'自动检查通过'") && source.includes("'自动检查有 '")
+  && source.includes('路径类可用「选择文件夹」改'),
+  '配置弹窗给出自动检查摘要和缺项处理提示')
 check(source.includes('遇到问题') && source.includes('检查保存位置与环境')
   && source.includes('展开高级诊断') && source.includes('收起高级诊断'),
   '疑难与文档先给可用操作，技术项收进高级诊断')

@@ -3497,6 +3497,7 @@ async function readJsonResponse(response, label) {
 
     function WorkbenchSection(props) {
       const openPath = props.openPath
+      const pickDirectory = props.pickDirectory
       const page = props.page === true
       const [uiRestore] = React.useState(loadUiState)
       const initialView = uiRestore.view || 'new'
@@ -4255,6 +4256,7 @@ async function readJsonResponse(response, label) {
       }
       const [setupConfig, setSetupConfig] = React.useState(null)
       const [setupAdvancedOpen, setSetupAdvancedOpen] = React.useState(false)
+      const [folderBusy, setFolderBusy] = React.useState(false)
       const [configBusy, setConfigBusy] = React.useState(false)
       const [configNote, setConfigNote] = React.useState('')
 
@@ -5469,6 +5471,47 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setConfigBusy(false)
         }
       }
+
+      const chooseFolder = async (field) => {
+        if (typeof pickDirectory !== 'function' || folderBusy) return
+        setFolderBusy(true)
+        try {
+          const selected = await pickDirectory()
+          if (!selected) {
+            setConfigNote('已取消选择文件夹。')
+            return
+          }
+          setSetupConfig((previous) => (previous ? { ...previous, [field]: String(selected) } : previous))
+          setConfigNote('已选择文件夹；点「保存配置」生效。')
+        } catch (error) {
+          setConfigNote('选择文件夹失败：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setFolderBusy(false)
+        }
+      }
+
+      const folderInputRow = (field, value, placeholder) => h('div', {
+        style: { display: 'flex', alignItems: 'center', gap: 6 },
+      },
+        h('input', {
+          type: 'text',
+          value: value || '',
+          style: { ...S.fieldInput, flex: '1 1 auto', minWidth: 0, marginTop: 0 },
+          placeholder,
+          onChange: (event) => setSetupConfig((previous) => (
+            previous ? { ...previous, [field]: event.target.value } : previous
+          )),
+        }),
+        typeof pickDirectory === 'function'
+          ? h('button', {
+            type: 'button',
+            style: S.button,
+            title: '从本机选择一个文件夹',
+            disabled: folderBusy || configBusy,
+            onClick: () => chooseFolder(field),
+          }, folderBusy ? '选择中…' : '选择文件夹')
+          : h('span', { style: S.hint }, '当前环境不支持选择文件夹，请手动输入'),
+      )
 
       const checkEnvironment = async () => {
         if (envBusy) return
@@ -7230,7 +7273,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             h('p', { style: S.hint }, '成品位置通常自动识别；只有换电脑或想换文件夹时才需要改。工作区、效果库等放在高级里。'),
             setupConfig ? h('div', null,
               h('div', { style: S.fieldLabel }, '成品区（保存成品的位置）'),
-              h('input', { value: setupConfig.desktopDir || '', style: S.fieldInput, placeholder: 'C:\\Users\\你\\Desktop\\Deepseek的ppt', onChange: (event) => setSetupConfig({ ...setupConfig, desktopDir: event.target.value }) }),
+              folderInputRow('desktopDir', setupConfig.desktopDir, 'C:\\Users\\你\\Desktop\\Deepseek的ppt'),
               h('p', { style: S.hint }, '点「可存」后，成品会自动复制到这里；默认是桌面\\Deepseek的ppt。'),
               h('button', {
                 type: 'button',
@@ -7244,10 +7287,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               ),
               setupAdvancedOpen ? h('div', null,
                 h('div', { style: S.fieldLabel }, '工作区（草稿和中间文件）'),
-                h('input', { value: setupConfig.workspaceRoot || '', style: S.fieldInput, placeholder: 'C:\\Users\\你\\Documents\\deepseek-harness\\default-workspace', onChange: (event) => setSetupConfig({ ...setupConfig, workspaceRoot: event.target.value }) }),
+                folderInputRow('workspaceRoot', setupConfig.workspaceRoot, 'C:\\Users\\你\\Documents\\deepseek-harness\\default-workspace'),
                 h('p', { style: S.hint }, '普通使用会自动识别，不用手动配置；换工作区时才改。'),
                 h('div', { style: S.fieldLabel }, '效果库'),
-                h('input', { value: setupConfig.libraryRoot || '', style: S.fieldInput, placeholder: '如 D:\\DSH效果库\\ppt-effects', onChange: (event) => setSetupConfig({ ...setupConfig, libraryRoot: event.target.value }) }),
+                folderInputRow('libraryRoot', setupConfig.libraryRoot, '如 D:\\DSH效果库\\ppt-effects'),
                 h('p', { style: S.hint }, '系统会自动找到效果库；一般不用改。'),
                 h('div', { style: S.fieldLabel }, 'Python（可留空自动查找）'),
                 h('input', { value: setupConfig.pythonPath || '', style: S.fieldInput, placeholder: 'C:\\...\\python.exe', onChange: (event) => setSetupConfig({ ...setupConfig, pythonPath: event.target.value }) }),
@@ -7262,6 +7305,16 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 envBusy ? '检查中…' : '检查环境'),
             ),
             configNote ? h('p', { style: S.hint }, configNote) : null,
+            envCheck && !envCheck.error ? h('p', {
+              style: {
+                ...S.hint, fontWeight: 600,
+                color: missingCapabilities.length ? 'var(--dsw-alias-label-danger, #c0392b)' : undefined,
+              },
+            }, missingCapabilities.length === 0
+              ? '自动检查通过' + (optionalMissing.length ? '（另有 ' + optionalMissing.length + ' 项可选未就绪）' : '') + '。'
+              : '自动检查有 ' + missingCapabilities.length + ' 项需要处理：' + missingCapabilities.join('、') + '。') : null,
+            envCheck && !envCheck.error && missingCapabilities.length > 0 ? h('p', { style: S.hint },
+              '路径类可用「选择文件夹」改；Python / PowerPoint 可在「高级路径与环境」里指定，或安装后点「检查环境」。') : null,
             envCheck && envCheck.error ? h('p', { style: S.hint }, '检查失败：' + envCheck.error) : null,
             envCheck && !envCheck.error ? h('div', { style: { marginTop: 6, maxHeight: 220, overflowY: 'auto' } },
               envCheck.items.map((item) => h('p', {
@@ -10411,7 +10464,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main',
           key: PANEL_ID,
-        }, (slotProps) => h(PanelBoundary, null, h(WorkbenchSection, { openPath, openPpt, startSession, probeHost, runWorkflow, openSession, watchSession, cancelRun, answerSession, answerQuestion, hasLiveQuestion, setWorkbenchActive, setActiveSession, reportQuestionVisible: setQuestionVisibleOnPage, wasQuestionAnsweredRecently, markQuestionAnswered, getBridgeLog: () => bridgeLog.slice(-4), page: true, close: slotProps.close }))))
+        }, (slotProps) => h(PanelBoundary, null, h(WorkbenchSection, { openPath, openPpt, startSession, probeHost, runWorkflow, openSession, watchSession, cancelRun, answerSession, answerQuestion, hasLiveQuestion, setWorkbenchActive, setActiveSession, reportQuestionVisible: setQuestionVisibleOnPage, wasQuestionAnsweredRecently, markQuestionAnswered, getBridgeLog: () => bridgeLog.slice(-4), pickDirectory: ctx.uiWorkspace && typeof ctx.uiWorkspace.pickDirectory === 'function' ? () => ctx.uiWorkspace.pickDirectory() : undefined, page: true, close: slotProps.close }))))
       },
     }
   },
