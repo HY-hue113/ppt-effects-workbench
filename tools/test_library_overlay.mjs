@@ -89,7 +89,9 @@ try {
   const userRoot = path.join(tmp, 'user')
   const effectiveRoot = path.join(tmp, 'effective')
 
-  writeJson(path.join(baseRoot, 'effect-catalog.json'), baseCatalog())
+  const baseCatalogFile = path.join(baseRoot, 'effect-catalog.json')
+  writeJson(baseCatalogFile, baseCatalog())
+  fs.writeFileSync(baseCatalogFile, '\uFEFF' + fs.readFileSync(baseCatalogFile, 'utf8'), 'utf8')
   writeFile(path.join(baseRoot, 'SKILL.md'), '# 基础技能\n\n基础说明\n')
   writeFile(path.join(baseRoot, 'index.md'), '# 基础目录\n\n- 效果1\n')
   writeFile(path.join(baseRoot, 'tools', 'check.py'), 'BASE_TOOL = True\n')

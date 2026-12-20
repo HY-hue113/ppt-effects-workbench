@@ -72,6 +72,7 @@ node tools\quality_gate.mjs
 - [ ] 位置与设置展示当前成品区 / 工作区，并能打开「保存位置与环境」修改；「最近成品」不是独立配置项；已删除重复的「默认输出目录」设置。
 - [ ] 重启 DSH 后新会话可直接调用 `ppt-effects` skill（不依赖 `~/.dsh/skills/ppt-effects` 或 Junction）；保存新的 `libraryRoot` 后新会话仍从新库读取。
 - [ ] suite 安装：解压 `dsh-ppt-suite-*.zip` 后 `install.ps1` 能自动发现四个组成 zip；`ppt-master` 缺失时解压到 `.dsh\skills\ppt-master`，已有默认不覆盖（`-UpdateSkill` 才备份后替换）；配置含 `skillDir`。
+- [ ] 三层库安装（`-UseLayers`）：基础库解压为只读，用户库创建，有效库带 `effective-library.json`，配置写入 `libraryRoot` / `baseLibraryRoot` / `userLibraryRoot`；无 `-UseLayers` 时仍按单一库安装。
 - [ ] 路径弹窗里成品区 / 工作区 / 效果库有「选择文件夹」按钮，选完保存后配置生效并自动重跑环境检查；顶部自动检查摘要能区分通过 / 待处理项，并给出处理提示。
 - [ ] 疑难与文档默认只显示「遇到问题」；自检命令、文档、插件配置和 Host 诊断默认收在「高级诊断」，可展开/收起。
 - [ ] 「检查并修复」按钮打开后自动检查，只列出必需缺项；路径类可选文件夹、Python / PowerPoint 可选文件，保存后自动重新检查；不能自动安装的软件有明确提示。

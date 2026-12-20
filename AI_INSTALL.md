@@ -44,6 +44,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
 
 只做浏览、不出稿：加 `-AllowMissingSkill`；确实不要预览包：加 `-SkipPreviews`（不推荐）。已有 ppt-master 时不会覆盖；要升级到套件自带版本加 `-UpdateSkill`。
 
+新装推荐三层库（基础库 + 用户库 → 有效库）：在命令中加 `-UseLayers`。默认：
+
+- 基础库：`%USERPROFILE%\DSH效果库\ppt-effects-base`（只读快照）
+- 用户库：`%USERPROFILE%\DSH效果库\ppt-effects-user`
+- 有效库：`-Library`（默认 `%USERPROFILE%\DSH效果库\ppt-effects`）
+
+安装器会解压基础库、锁定只读、创建用户库并生成有效库，写入 `baseLibraryRoot` / `userLibraryRoot` / `libraryRoot`。已有有效基础库会沿用，不会用本次 zip 覆盖；已有有效库需带 `effective-library.json` 标记才会重建（旧库备份改名）。`-NodeExe` 可指定 node.exe。
+
 脚本会：
 
 1. 检查 DSH / PowerPoint / Python / ppt-master；

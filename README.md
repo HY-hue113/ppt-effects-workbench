@@ -133,7 +133,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\verify.ps1
 .\ppt-effects-workbench\tools\workbench_healthcheck.cmd --offline
 ```
 
-`install.ps1` 的更多参数：`-Python <python.exe>`、`-Workspace`、`-Library`、`-DshHome`、`-Profile`、`-SkillZip`、`-UpdateSkill`、`-SkipDeps`、`-SkipPreviews`、`-AllowMissingSkill`、`-SkipHealth`。AI 助手安装请看 [AI_INSTALL.md](AI_INSTALL.md)。
+`install.ps1` 的更多参数：`-Python <python.exe>`、`-Workspace`、`-Library`、`-BaseLibrary`、`-UserLibrary`、`-UseLayers`、`-NodeExe`、`-DshHome`、`-Profile`、`-SkillZip`、`-UpdateSkill`、`-SkipDeps`、`-SkipPreviews`、`-AllowMissingSkill`、`-SkipHealth`。AI 助手安装请看 [AI_INSTALL.md](AI_INSTALL.md)。
+
+### 可选：三层库（基础库 + 用户库 → 有效库）
+
+新安装推荐启用叠加模式：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -UseLayers
+```
+
+- `-BaseLibrary`（默认 `%USERPROFILE%\DSH效果库\ppt-effects-base`）：只读基础库快照
+- `-UserLibrary`（默认 `%USERPROFILE%\DSH效果库\ppt-effects-user`）：用户层
+- `-Library`（默认 `%USERPROFILE%\DSH效果库\ppt-effects`）：生成的只读有效库
+
+安装器会解压基础库、锁定只读、创建用户库并构建有效库，把 `baseLibraryRoot` / `userLibraryRoot` / `libraryRoot` 写入配置。已有有效基础库会沿用（不会用本次 zip 覆盖）；已有有效库必须带 `effective-library.json` 标记才会被重建（旧有效库先备份）。`-NodeExe` 可指定 node.exe。
 
 ## 从仓库运行 / 开发
 

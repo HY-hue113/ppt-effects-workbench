@@ -38,7 +38,7 @@ node lib\library-overlay.js --base <基础库> --user <用户库> --out <有效�
 - 用户效果 ID 命名规则（独立命名空间 + 稳定随机 ID）与发布服务尚未实现；目前仅由调用方保证不撞 ID。
 - 有效库预览帧仍走现有 preview 路径，用户效果的预览图生成尚未接入。
 - Host 已接入启动和配置保存，但还没有“重建叠加库”按钮或用户发布服务；源目录变化后需经安装/更新服务或后续发布服务触发重建。
-- 基础库快照必须由安装/更新服务负责设为只读；构建器不会擅自修改源库属性。
+- 安装器 `-UseLayers` 会把基础库快照设为只读；构建器本身不会擅自修改源库属性。基础库升级/合并尚未实现。
 
 ## Host 接入（2026-12-20）
 
@@ -59,8 +59,20 @@ node lib\library-overlay.js --base <基础库> --user <用户库> --out <有效�
 - 工作台效果目录：有效库 `effect-catalog.json`；
 - 各 Python/PM 脚本：有效库下对应工具/效果（通过叠加层只读访问）。
 
-尚未做：安装器自动创建基础库/用户库并写入这三个配置项；用户效果发布/删除；
-界面展示基础库/用户库；重建按钮；基础效果覆盖和用户 ID 命名空间。
+尚未做：用户效果发布/删除；界面展示基础库/用户库；重建按钮；基础效果覆盖和用户 ID 命名空间；基础库更新/合并。
+
+## 安装器接入（可选，2026-12-20）
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -UseLayers
+```
+
+- `-BaseLibrary` 默认 `%USERPROFILE%\DSH效果库\ppt-effects-base`，从 LibraryZip 解压只读快照；已有有效基础库（有 `effect-catalog.json` / `SKILL.md` / `index.md`）时沿用，不用本次 zip 覆盖。
+- `-UserLibrary` 默认 `%USERPROFILE%\DSH效果库\ppt-effects-user`，不存在则创建空目录。
+- `-Library` 默认 `%USERPROFILE%\DSH效果库\ppt-effects`，是生成的有效库；已有有效库必须带 `effective-library.json`，否则安装器拒绝覆盖；重建时旧库先备份。
+- 写入配置的 `libraryRoot` 是有效库，`baseLibraryRoot` / `userLibraryRoot` 是两个源。
+- 默认不加 `-UseLayers` 时保持原来的单一效果库安装，不改变旧用户路径。
+- 需要 Node 执行叠加构建；可用 `-NodeExe` 指定。
 
 ## 验证
 

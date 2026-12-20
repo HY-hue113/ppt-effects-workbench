@@ -23,6 +23,9 @@
 参数都可省略，默认用当前目录下的 zip 和用户目录；已有 ppt-master 时默认沿用，
 加 -UpdateSkill 才会用 SkillZip 替换（旧技能先备份）。
 
+可选 -UseLayers：基础库、用户库、有效库三层。此时 -BaseLibrary / -UserLibrary 为源，
+-Library 为生成的有效库；未加时保持原来的单一效果库安装。
+
 #>
 
 param(
@@ -40,6 +43,14 @@ param(
   [string]$Workspace = "$env:USERPROFILE\Documents\deepseek-harness\default-workspace",
 
   [string]$Library = "$env:USERPROFILE\DSH效果库\ppt-effects",
+
+  [string]$BaseLibrary = "$env:USERPROFILE\DSH效果库\ppt-effects-base",
+
+  [string]$UserLibrary = "$env:USERPROFILE\DSH效果库\ppt-effects-user",
+
+  [string]$NodeExe = "",
+
+  [switch]$UseLayers,
 
   [string]$Python = "python",
 
@@ -61,6 +72,36 @@ function Ok($text) { Write-Host "OK  $text" -ForegroundColor Green }
 
 function Warn($text) { Write-Host "WARN $text" -ForegroundColor Yellow }
 
+function Test-PathWithin($child, $parent) {
+
+  $c = [IO.Path]::GetFullPath([string]$child).TrimEnd('\')
+
+  $p = [IO.Path]::GetFullPath([string]$parent).TrimEnd('\')
+
+  if ($c -eq $p) { return $true }
+
+  return $c.StartsWith($p + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)
+
+}
+
+function Resolve-Node {
+
+  if ($NodeExe) {
+    if (Test-Path -LiteralPath $NodeExe) { return $NodeExe }
+    throw "Node 不存在：$NodeExe"
+  }
+
+  $cmd = Get-Command node -ErrorAction SilentlyContinue
+
+  if ($cmd) { return $cmd.Source }
+
+  $candidate = Join-Path $DshHome "dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe"
+
+  if (Test-Path -LiteralPath $candidate) { return $candidate }
+
+  return ""
+
+}
 
 
 if (-not $PluginZip) {
@@ -128,6 +169,66 @@ try { $pyVersion = & $Python -c "import sys;print(sys.version.split()[0])" } cat
 
 Ok "Python $pyVersion"
 
+$baseConfigRoot = ""
+
+$userConfigRoot = ""
+
+if ($UseLayers) {
+
+  $Library = [IO.Path]::GetFullPath($Library)
+
+  $BaseLibrary = [IO.Path]::GetFullPath($BaseLibrary)
+
+  $UserLibrary = [IO.Path]::GetFullPath($UserLibrary)
+
+  foreach ($pair in @(@($Library, $BaseLibrary), @($Library, $UserLibrary), @($BaseLibrary, $UserLibrary))) {
+
+    if ((Test-PathWithin $pair[0] $pair[1]) -or (Test-PathWithin $pair[1] $pair[0])) {
+
+      throw "基础库、用户库、有效库不能相同或互相包含：$($pair[0]) / $($pair[1])"
+
+    }
+
+  }
+
+  if (Test-Path -LiteralPath $BaseLibrary) {
+
+    if (-not (Test-Path -LiteralPath $BaseLibrary -PathType Container)) { throw "基础库路径不是目录：$BaseLibrary" }
+
+    $baseValid = (Test-Path (Join-Path $BaseLibrary "effect-catalog.json")) -and (Test-Path (Join-Path $BaseLibrary "SKILL.md")) -and (Test-Path (Join-Path $BaseLibrary "index.md"))
+
+    if (-not $baseValid) {
+
+      $baseItems = @(Get-ChildItem -LiteralPath $BaseLibrary -Force -ErrorAction SilentlyContinue)
+
+      if ($baseItems.Count -gt 0) { throw "基础库目录存在但不是有效基础库（需要 effect-catalog.json、SKILL.md、index.md），拒绝覆盖：$BaseLibrary" }
+
+    }
+
+  }
+
+  if (Test-Path -LiteralPath $UserLibrary -PathType Leaf) { throw "用户库路径是文件：$UserLibrary" }
+
+  if (Test-Path -LiteralPath $Library) {
+
+    if (-not (Test-Path -LiteralPath (Join-Path $Library "effective-library.json"))) {
+
+      throw "有效库路径已存在但不是叠加库（缺 effective-library.json），拒绝覆盖：$Library。请换 -Library 路径或先手动迁移。"
+
+    }
+
+  }
+
+  $nodeExe = Resolve-Node
+
+  if (-not $nodeExe) { throw "叠加模式需要 node.exe；请加 -NodeExe 指定，或确认 Node 已安装。" }
+
+  $baseConfigRoot = $BaseLibrary
+
+  $userConfigRoot = $UserLibrary
+
+}
+
 
 
 Step "解压插件到工作区"
@@ -184,17 +285,98 @@ if ($PreviewsZip) {
   Ok "预览资源: $Workspace\free\previews"
 }
 
-Step "解压效果库（core）"
+if ($UseLayers) {
 
-New-Item -ItemType Directory -Force -Path $Library | Out-Null
+  $baseReady = (Test-Path (Join-Path $BaseLibrary "effect-catalog.json")) -and (Test-Path (Join-Path $BaseLibrary "SKILL.md")) -and (Test-Path (Join-Path $BaseLibrary "index.md"))
 
-Expand-Archive -Path $LibraryZip -DestinationPath $Library -Force
+  if (-not $baseReady) {
 
-$libraryRoot = $Library
+    Step "解压基础库到只读快照"
 
-if (Test-Path (Join-Path $Library "ppt-effects\tools")) { $libraryRoot = Join-Path $Library "ppt-effects" }
+    if (Test-Path -LiteralPath $BaseLibrary) { Remove-Item -LiteralPath $BaseLibrary -Force }
 
-Ok "效果库: $libraryRoot"
+    $baseParent = Split-Path -Parent $BaseLibrary
+
+    New-Item -ItemType Directory -Force -Path $baseParent | Out-Null
+
+    $baseStage = Join-Path $baseParent ("ppt-effects-base-stage-" + [guid]::NewGuid().ToString("N"))
+
+    try {
+
+      New-Item -ItemType Directory -Force -Path $baseStage | Out-Null
+
+      Expand-Archive -Path $LibraryZip -DestinationPath $baseStage -Force
+
+      $extracted = Join-Path $baseStage "ppt-effects"
+
+      if (-not (Test-Path (Join-Path $extracted "effect-catalog.json"))) {
+        if (Test-Path (Join-Path $baseStage "effect-catalog.json")) { $extracted = $baseStage }
+        else { throw "基础库包结构不对：找不到 effect-catalog.json" }
+      }
+
+      Move-Item -LiteralPath $extracted -Destination $BaseLibrary
+
+    } finally {
+
+      if (Test-Path -LiteralPath $baseStage) { Remove-Item -LiteralPath $baseStage -Recurse -Force -ErrorAction SilentlyContinue }
+
+    }
+
+  } else {
+
+    Step "使用已有基础库"
+
+    Warn "基础库已存在，本次不会用 LibraryZip 覆盖：$BaseLibrary"
+
+  }
+
+  if (-not (Test-Path (Join-Path $BaseLibrary "effect-catalog.json"))) { throw "基础库安装失败：$BaseLibrary" }
+
+  Step "锁定基础库为只读"
+
+  Get-ChildItem -LiteralPath $BaseLibrary -Recurse -File -Force | ForEach-Object { $_.IsReadOnly = $true }
+
+  Ok "基础库: $BaseLibrary"
+
+  Step "准备用户库"
+
+  New-Item -ItemType Directory -Force -Path $UserLibrary | Out-Null
+
+  Ok "用户库: $UserLibrary"
+
+  Step "构建有效库（基础库 + 用户库）"
+
+  $overlayScript = Join-Path $pluginTarget "lib\library-overlay.js"
+
+  if (-not (Test-Path -LiteralPath $overlayScript)) { throw "插件缺少库叠加构建器：$overlayScript" }
+
+  $buildArgs = @($overlayScript, "--base", $BaseLibrary, "--user", $UserLibrary, "--out", $Library)
+
+  if (Test-Path (Join-Path $Library "effective-library.json")) { $buildArgs += "--replace" }
+
+  & $nodeExe @buildArgs
+
+  if ($LASTEXITCODE -ne 0) { throw "有效库构建失败，见上面输出。" }
+
+  $libraryRoot = $Library
+
+  Ok "有效库: $libraryRoot"
+
+} else {
+
+  Step "解压效果库（core）"
+
+  New-Item -ItemType Directory -Force -Path $Library | Out-Null
+
+  Expand-Archive -Path $LibraryZip -DestinationPath $Library -Force
+
+  $libraryRoot = $Library
+
+  if (Test-Path (Join-Path $Library "ppt-effects\tools")) { $libraryRoot = Join-Path $Library "ppt-effects" }
+
+  Ok "效果库: $libraryRoot"
+
+}
 
 
 
@@ -226,6 +408,10 @@ $config = [ordered]@{
 
   libraryRoot = $libraryRoot
 
+  baseLibraryRoot = $baseConfigRoot
+
+  userLibraryRoot = $userConfigRoot
+
   pythonPath = (Get-Command $Python).Source
 
   skillDir = $skillDir
@@ -243,11 +429,7 @@ Step "运行健康检查"
 if ($SkipHealth) {
   Warn "已跳过健康检查（-SkipHealth）"
 } else {
-  $node = (Get-Command node -ErrorAction SilentlyContinue).Source
-  if (-not $node) {
-    $candidate = Join-Path $DshHome "dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe"
-    if (Test-Path $candidate) { $node = $candidate }
-  }
+  $node = Resolve-Node
   $checker = Join-Path $pluginTarget "tools\healthcheck.mjs"
   if ($node -and (Test-Path $checker)) {
     & $node $checker --offline --preinstall

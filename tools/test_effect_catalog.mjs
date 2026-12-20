@@ -79,6 +79,10 @@ try {
   const read = await mod.readEffectCatalog(tmp)
   check('读取有效目录', read.ok === true && read.catalog.effects.length === 1, read.code || 'ok')
 
+  fs.writeFileSync(path.join(tmp, 'effect-catalog.json'), '\uFEFF' + JSON.stringify(catalog([effect()])), 'utf8')
+  const bomRead = await mod.readEffectCatalog(tmp)
+  check('读取带 UTF-8 BOM 的目录', bomRead.ok === true && bomRead.catalog.effects.length === 1, bomRead.code || 'ok')
+
   fs.writeFileSync(path.join(tmp, 'effect-catalog.json'), '{not-json', 'utf8')
   const invalidJson = await mod.readEffectCatalog(tmp)
   check('非法 JSON 返回 invalid-json', invalidJson.ok === false && invalidJson.code === 'invalid-json', invalidJson.code || 'ok')
