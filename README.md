@@ -164,6 +164,21 @@ node tools/test_release.mjs
 
 发布前 / 合并主分支前的完整验收和人工清单见 [docs/QUALITY-GATE.md](docs/QUALITY-GATE.md)。
 
+## 本地资产刷新（维护者）
+
+效果库换参考件或字体后，工作台侧可自动重建的资产用一条命令收口：
+
+```powershell
+python tools\refresh_workbench_assets.py --check   # 只读检查
+python tools\refresh_workbench_assets.py           # 重建缩略图 + 过期素材预览/视频
+python tools\refresh_workbench_assets.py --skip-render   # 跳过所有 PowerPoint 步骤
+python tools\refresh_workbench_assets.py --check --visual   # 额外跑全量视觉矩阵对比
+```
+
+- 默认会从效果库 `spec.preview` 重跑卡片缩略图、重渲染过期/缺失的素材预览、刷新过期/缺失的动效视频；检测到 `POWERPNT.EXE` 正在运行时会自动跳过所有 PowerPoint 步骤。
+- 脚本**不会**自动重出效果预览帧，也不会静默覆盖视觉基线：预览帧需按参考件页码重建；视觉矩阵只做对比，基线更新仍需改完并人工验收后单独执行。
+- 自动重建后仍需跑 `node tools\quality_gate.mjs`；若素材源比参考件旧，脚本会明确列出，需要效果库会话先同步源。
+
 ## 数据位置
 
 - 草稿：`<workspaceRoot>/drafts`（另有「我的草稿」列表在浏览器 localStorage）

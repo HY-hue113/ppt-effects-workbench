@@ -5,8 +5,8 @@
   <runtime>\\python.exe tools\\build_effect_previews.py
 
 覆盖：
-  - 动效：effects/001–017（spec.json 的 id/name/summary/preview）
-  - 学术：effects/academic/学术导航0（四色 p01）+ templates/学术模板1（导航栏 1–6）
+  - 动效：效果库 effects/ 下全部编号效果（spec.json 的 id/name/summary/preview）
+  - 学术：配色总览 / 学术导航0 / 学术模板1 六版式
 输出：
   preview/effect-*.jpg、preview/manifest.json
   client.js 中 BEGIN/END EFFECT PREVIEWS 之间的 EFFECT_PREVIEWS 常量
@@ -28,6 +28,36 @@ MAX_WIDTH = 900
 QUALITY = 68
 BEGIN = "    // BEGIN EFFECT PREVIEWS"
 END = "    // END EFFECT PREVIEWS"
+
+
+def catalog_version_specs():
+    """按库侧 effect-catalog.json 的 versions 顺序返回 {效果目录: [(目录名, 标签)]}。
+
+    目录文件缺失（如 core 包）时返回空字典，仍按预览子目录名排序兜底。
+    """
+    orders = {}
+    path = LIB / "effect-catalog.json"
+    try:
+        catalog = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return orders
+    for entry in catalog.get("effects") or []:
+        versions = entry.get("versions")
+        if not isinstance(versions, list) or not versions:
+            continue
+        shot = str(entry.get("shotDir") or "").replace("\\", "/").rstrip("/")
+        effect_name = shot.rsplit("/", 1)[-1] if shot else ""
+        specs = []
+        for version in versions:
+            if not isinstance(version, dict):
+                continue
+            rel = str(version.get("dir") or "").replace("\\", "/").rstrip("/")
+            sub = rel.rsplit("/", 1)[-1] if rel else ""
+            if sub:
+                specs.append((sub, str(version.get("label") or sub)))
+        if effect_name and specs:
+            orders[effect_name] = specs
+    return orders
 
 
 def pick_image(effect_dir: Path, spec: dict):
@@ -53,6 +83,7 @@ def pick_image(effect_dir: Path, spec: dict):
 
 def motion_entries():
     effects_dir = LIB / "effects"
+    catalog_versions = catalog_version_specs()
     for effect_dir in sorted(effects_dir.iterdir(), key=lambda p: p.name):
         if not effect_dir.is_dir() or not re.match(r"^\d{3}_", effect_dir.name):
             continue
@@ -71,11 +102,19 @@ def motion_entries():
         # 多版本效果（如 019 免抠/抠图）：每个版本一个子目录，lightbox 底部 bar 出切换按钮
         versions = []
         if preview_dir.is_dir():
-            for sub in sorted(p for p in preview_dir.iterdir() if p.is_dir()):
+            sub_dirs = [p for p in preview_dir.iterdir() if p.is_dir()]
+            tree = catalog_versions.get(effect_dir.name, [])
+            order_index = {sub: index for index, (sub, _label) in enumerate(tree)}
+            label_by_sub = {sub: label for sub, label in tree}
+            ordered_subs = sorted(
+                sub_dirs,
+                key=lambda p: (order_index.get(p.name, len(order_index)), p.name),
+            )
+            for sub in ordered_subs:
                 count = len(list(sub.glob("p*.jpg")))
                 if count:
                     versions.append({
-                        "label": sub.name,
+                        "label": label_by_sub.get(sub.name, sub.name),
                         "dir": "previews/effects/%s/%s" % (effect_dir.name, sub.name),
                         "frames": count,
                     })
