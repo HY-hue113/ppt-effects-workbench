@@ -717,3 +717,10 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 - 无 token 时私有仓库仍按 404/不可访问报错；有 token 但 401/403 会提示 token 权限或失效；token 含空白/换行会在发请求前拒绝。
 - 插件本体更新方式已确认：当前本地 link 随源码，分发版随安装器；DSH 插件管理器不更新该 link，工作台不自替换。
 - `tools/test_release_update.mjs` 增加 Authorization 头、token 不回显、非法 token、带 token 下载 API 地址断言；`test_library_overlay_host` 增加 Host 只从环境变量读取 token 的断言。
+
+## 2026-12-20 库状态详情与快照同步说明
+
+- 新增只读路由 `GET /ppt-workbench/library/status`：读取基础库/用户库 `effect-catalog.json` 与有效库 `effective-library.json`，返回版本、gitHead、catalogVersion、效果数和生成时间；不联网、不写文件。
+- 更新弹窗增加「当前库状态」卡：显示基础库/用户库/有效库摘要，并提供刷新按钮；打开弹窗时读取、更新成功后重读。卡片明确提示原效果库仓库的后续改动不会自动进入基础库。
+- 同步策略写入 `LIBRARY-LAYERS.md`：原仓库是维护源，基础库是发布快照；改动必须经套件更新或安装器写回，当前不做自动同步/后台轮询。
+- `test_library_overlay_host` 增加库状态路由断言；`test_pages` 增加状态卡和快照提示断言。

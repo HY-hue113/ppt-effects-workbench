@@ -185,6 +185,7 @@ try {
   check('注册基础库更新工具', tools.some((definition) => definition.name === 'update_effect_library'))
 check('注册基础库更新路由', routes.some((item) => item.path === '/ppt-workbench/library/update'))
 check('注册 Release 在线检查路由', routes.some((item) => item.path === '/ppt-workbench/library/latest'))
+check('注册库状态路由', routes.some((item) => item.path === '/ppt-workbench/library/status'))
 {
   const indexSource = fs.readFileSync(path.join(ROOT, 'lib', 'index.js'), 'utf8')
   check('Release 路由只从环境变量读取 GitHub token',
@@ -248,6 +249,21 @@ check('注册 Release 在线检查路由', routes.some((item) => item.path === '
   const saved = JSON.parse(fs.readFileSync(path.join(tempHome, '.dsh', 'ppt-effects-workbench.json'), 'utf8'))
   check('配置已持久化基础/用户库', saved.baseLibraryRoot === baseRoot && saved.userLibraryRoot === userRoot
     && saved.libraryRoot === effective2 && saved.updateRepo === 'test/repo')
+
+  const statusRoute = routes.find((item) => item.path === '/ppt-workbench/library/status')
+  const statusResponse = statusRoute
+    ? await statusRoute.resource({ url: 'http://127.0.0.1/ppt-workbench/library/status' })
+    : null
+  const statusBody = statusResponse ? await statusResponse.json() : null
+  const status = statusBody && statusBody.status
+  check('库状态路由返回基础/用户/有效库版本详情',
+    statusResponse && statusResponse.status === 200
+      && status && status.base.version === '1.0.0'
+      && status.base.gitHead === 'base-host-test'
+      && status.base.effectCount === 1
+      && status.user.effectCount === 2
+      && status.effective.baseEffects === 1
+      && status.effective.userEffects === 2)
 
   const stagedSource = path.join(workspace, 'staged-host-effect')
   writeJson(path.join(stagedSource, 'spec.json'), {

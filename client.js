@@ -4235,6 +4235,9 @@ async function readJsonResponse(response, label) {
       const [libraryUpdateResult, setLibraryUpdateResult] = React.useState(null)
       const [libraryUpdateBusy, setLibraryUpdateBusy] = React.useState(false)
       const [libraryUpdateNote, setLibraryUpdateNote] = React.useState('')
+      const [libraryStatus, setLibraryStatus] = React.useState(null)
+      const [libraryStatusBusy, setLibraryStatusBusy] = React.useState(false)
+      const [libraryStatusNote, setLibraryStatusNote] = React.useState('')
       const [remoteRelease, setRemoteRelease] = React.useState(null)
       const [remoteNote, setRemoteNote] = React.useState('')
       const [authorDraftsOpen, setAuthorDraftsOpen] = React.useState(false)
@@ -6146,12 +6149,31 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setAuthoringBusy(false)
         }
       }
+      const loadLibraryStatus = async () => {
+        if (libraryStatusBusy) return
+        setLibraryStatusBusy(true)
+        setLibraryStatusNote('')
+        try {
+          const response = await fetch('/ppt-workbench/library/status', { cache: 'no-store' })
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || !payload || payload.ok !== true || !payload.status) {
+            throw new Error((payload && payload.error) || ('HTTP ' + response.status))
+          }
+          setLibraryStatus(payload.status)
+        } catch (error) {
+          setLibraryStatus(null)
+          setLibraryStatusNote('库状态读取失败：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setLibraryStatusBusy(false)
+        }
+      }
       const openLibraryUpdate = () => {
         setLibraryUpdateNote('')
         setLibraryUpdateResult(null)
         setRemoteRelease(null)
         setRemoteNote('')
         setLibraryUpdateOpen(true)
+        void loadLibraryStatus()
       }
       const chooseLibraryUpdateFolder = async () => {
         if (libraryUpdateBusy) return
@@ -6202,6 +6224,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setLibraryUpdateResult(payload.result)
           if (payload.result.applied) {
             setFeedback('基础库已更新；请刷新页面读取新的效果目录和预览。')
+            void loadLibraryStatus()
           }
         } catch (error) {
           setLibraryUpdateNote('更新请求失败：' + (error && error.message ? error.message : String(error)))
@@ -6254,6 +6277,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setRemoteRelease(null)
           if (payload.result.applied) {
             setFeedback('基础库已从 GitHub Release 更新；请刷新页面读取新的效果目录和预览。')
+            void loadLibraryStatus()
           }
         } catch (error) {
           setRemoteNote('下载更新失败：' + (error && error.message ? error.message : String(error)))
@@ -7757,6 +7781,41 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               '可从 GitHub Releases 检查最新套件，也可使用本地 suite zip 或已解压目录。只更新基础库和工作台预览；用户库和用户预览保留。插件本体与 ppt-master 技能不在这里更新。'),
             h('p', { style: { ...S.hint, whiteSpace: 'normal' } },
               '私有仓库：启动 DSH 前设置环境变量 PPT_EFFECTS_GITHUB_TOKEN（依次回退 GITHUB_TOKEN、GH_TOKEN）；token 只用于 GitHub 请求，不写入配置、不在界面回显。'),
+            h('div', { style: { ...S.card, marginBottom: 12 } },
+              h('div', { style: S.cardHead },
+                h('span', { style: S.cardTitle }, '当前库状态'),
+                h('span', { style: S.cardNote }, libraryStatusBusy ? '读取中…' : '本地只读，不联网')),
+              h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
+                '工作台读取的是基础库快照；原效果库仓库的后续改动不会自动进入基础库，需先做成套件再通过「更新效果库」写回。'),
+              libraryStatusNote ? h('p', {
+                style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', whiteSpace: 'normal' },
+                role: 'alert',
+              }, libraryStatusNote) : null,
+              libraryStatusBusy && !libraryStatus ? h('p', { style: S.hint, role: 'status' }, '读取库状态…') : null,
+              libraryStatus ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+                h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal' } },
+                  '基础库：' + (libraryStatus.base.version || '?')
+                    + ' / gitHead ' + (libraryStatus.base.gitHead || '—')
+                    + ' / ' + libraryStatus.base.effectCount + ' 个'
+                    + ' / catalog v' + String(libraryStatus.base.catalogVersion)),
+                h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal' } },
+                  '用户库：' + libraryStatus.user.effectCount + ' 个 / catalog v'
+                    + String(libraryStatus.user.catalogVersion)
+                    + '；有效库：基础 ' + libraryStatus.effective.baseEffects
+                    + ' + 用户 ' + libraryStatus.effective.userEffects
+                    + '；生成于 ' + String(libraryStatus.effective.generatedAt || '').replace('T', ' ').slice(0, 19)),
+                h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal', wordBreak: 'break-all' } },
+                  '基础库路径：' + libraryStatus.base.root),
+                h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal', wordBreak: 'break-all' } },
+                  '用户库路径：' + libraryStatus.user.root),
+              ) : null,
+              h('div', { style: { ...S.actionsRow, marginTop: 6 } },
+                h('button', {
+                  type: 'button', style: S.button, disabled: libraryStatusBusy,
+                  onClick: () => { void loadLibraryStatus() },
+                }, libraryStatusBusy ? '读取中…' : '刷新库状态'),
+              ),
+            ),
             setupConfig && !(setupConfig.baseLibraryRoot && setupConfig.userLibraryRoot)
               ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', whiteSpace: 'normal' } },
                 '当前未启用基础库/用户库三层模式；请先配置或安装三层库，更新工具只能在三层库模式下使用。')

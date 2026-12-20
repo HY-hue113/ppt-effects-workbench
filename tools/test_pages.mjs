@@ -1132,5 +1132,9 @@ check(source.includes('function AuthorDraftsPanel')
   && source.includes('查看并更新')
   && source.includes('确认入库'),
   '作者草稿并入我的草稿页：来源切换、点击详情、二次确认入库/更新')
+check(source.includes("fetch('/ppt-workbench/library/status'")
+  && source.includes("'当前库状态'")
+  && source.includes('原效果库仓库的后续改动不会自动进入基础库'),
+  '更新弹窗显示基础/用户/有效库版本与快照同步提示')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
