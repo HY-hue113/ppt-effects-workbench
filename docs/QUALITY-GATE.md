@@ -40,8 +40,9 @@ node tools\quality_gate.mjs
 8. `tools\test_free_state.mjs`
 9. `tools\test_effect_catalog.mjs`
 10. `tools\test_library_overlay.mjs`（库叠加层）
-11. `tools\test_release.mjs`
-12. `tools\healthcheck.mjs`（含 profile 登记 / 工具注册 / 页面自检）
+11. `tools\test_library_overlay_host.mjs`（库叠加 Host 接线）
+12. `tools\test_release.mjs`
+13. `tools\healthcheck.mjs`（含 profile 登记 / 工具注册 / 页面自检）
 
 任何一项失败即停止合并/发布。**自动门禁通过 ≠ 出稿质量通过**，还要跑下面人工验收和对比。
 

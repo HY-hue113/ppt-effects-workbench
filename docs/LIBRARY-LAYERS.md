@@ -1,7 +1,7 @@
 # 库分层（基础库 + 用户库 → 有效库）
 
-> 2026-12-20 第 2 期底座。当前只完成“只读基础库 + 新增用户库”的叠加构建器；
-> 工作台运行路径仍指向单一 `libraryRoot`，尚未接入发布服务。
+> 2026-12-20 第 2 期底座。当前完成“只读基础库 + 新增用户库”的叠加构建器，
+> 以及 Host 的配置/启动接入；安装链路、发布服务和基础效果覆盖尚未接入。
 
 ## 目标
 
@@ -27,6 +27,7 @@ node lib\library-overlay.js --base <基础库> --user <用户库> --out <有效�
 - 用户库文件复制进有效库并设只读；基础库文件同样最终只读。
 - 排除 `.git`、`_backups`、`__pycache__`、`node_modules` 等目录。
 - 有效库已存在时默认拒绝；显式 `replace: true` / `--replace` 才把旧有效库改名为 `.bak-<时间>` 后替换，不删除备份。
+  只有带 `effective-library.json` 标记的本构建器产物才允许被替换。
 - 生成的 `effect-catalog.json` 合并基础/用户条目；用户条目带 `layer: "user"`。
 - 用户效果说明追加到有效库的 `SKILL.md` / `index.md`；用户库自己的 `SKILL.md` / `index.md` 不采用，构建结果会给出警告。
 - 拒绝：基础/用户 ID 重复、用户文件与基础库同名、路径互相包含、源不存在等。
@@ -36,12 +37,33 @@ node lib\library-overlay.js --base <基础库> --user <用户库> --out <有效�
 - 只支持**新增**用户效果/文件；基础效果修改与覆盖、版本替换、删除基础条目尚未开放。
 - 用户效果 ID 命名规则（独立命名空间 + 稳定随机 ID）与发布服务尚未实现；目前仅由调用方保证不撞 ID。
 - 有效库预览帧仍走现有 preview 路径，用户效果的预览图生成尚未接入。
-- 尚未有界面按钮/自动触发构建，也未接入工作台 `libraryRoot` 配置和运行时 skill provider；
-  当前 `ppt-effects` skill 仍读单一 `libraryRoot/SKILL.md`。
+- Host 已接入启动和配置保存，但还没有“重建叠加库”按钮或用户发布服务；源目录变化后需经安装/更新服务或后续发布服务触发重建。
 - 基础库快照必须由安装/更新服务负责设为只读；构建器不会擅自修改源库属性。
+
+## Host 接入（2026-12-20）
+
+配置键（`~/.dsh/ppt-effects-workbench.json`）：
+
+- `libraryRoot`：工作台/skill 读取的有效库路径（叠加模式下由构建器生成）；
+- `baseLibraryRoot`：基础库路径，建议只读；
+- `userLibraryRoot`：用户库路径。
+
+启用规则：`baseLibraryRoot` 和 `userLibraryRoot` 同时非空才启用叠加模式，否则保持原来的单一
+`libraryRoot` 行为。启动时若有效库不存在则自动构建；配置保存时若叠加路径变化或有效库缺失，
+先构建再保存并调用 skill provider 的 `invalidate`；已有有效库但未变化时不会重复重建。
+普通目录/已有单库目录不会在无标记时被替换。
+
+当前 Host 读取路径：
+
+- skill provider：有效库 `libraryRoot/SKILL.md` 和资源根；
+- 工作台效果目录：有效库 `effect-catalog.json`；
+- 各 Python/PM 脚本：有效库下对应工具/效果（通过叠加层只读访问）。
+
+尚未做：安装器自动创建基础库/用户库并写入这三个配置项；用户效果发布/删除；
+界面展示基础库/用户库；重建按钮；基础效果覆盖和用户 ID 命名空间。
 
 ## 验证
 
 `node tools/test_library_overlay.mjs` 覆盖合并、文件叠加、目录契约校验、skill provider 读取、
-只读属性、重复 ID、同名文件、replace 备份。
-
+只读属性、重复 ID、同名文件、replace 备份和标记保护；
+`node tools/test_library_overlay_host.mjs` 在临时 HOME 下验证启动构建、配置保存重建和 provider 换库。

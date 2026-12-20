@@ -1,0 +1,209 @@
+// Host 接线测试：临时 HOME 下用基础/用户库配置启动，验证启动构建和保存配置重建。
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { isEffectiveLibrary } from '../lib/library-overlay.js'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const results = []
+const check = (name, ok, detail = '') => {
+  results.push({ name, ok, detail })
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' — ' + detail : ''}`)
+}
+
+function writeFile(file, text) {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, text, 'utf8')
+}
+
+function writeJson(file, value) {
+  writeFile(file, JSON.stringify(value, null, 2) + '\n')
+}
+
+function markReadOnly(root) {
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    const absolute = path.join(root, entry.name)
+    if (entry.isDirectory()) markReadOnly(absolute)
+    else fs.chmodSync(absolute, 0o444)
+  }
+}
+
+function removeTree(root) {
+  if (!fs.existsSync(root)) return
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    const absolute = path.join(root, entry.name)
+    if (entry.isDirectory()) removeTree(absolute)
+    else {
+      try { fs.chmodSync(absolute, 0o666) } catch (_error) { /* ignore */ }
+    }
+  }
+  fs.rmSync(root, { recursive: true, force: true })
+}
+
+function baseCatalog() {
+  return {
+    catalogVersion: 1,
+    generatedAt: '2026-12-20T13:00:00+08:00',
+    previewRoot: 'free/previews',
+    library: { version: '1.0.0', gitHead: 'base-host-test' },
+    effects: [{
+      id: '效果1', name: '基础效果', group: 'motion', kind: 'page', summary: '基础说明',
+      frames: 1, shotDir: 'effects/001_base',
+      status: { library: 'ready', skill: 'ready', workbench: 'ready' },
+      skill: { spec: 'effects/001_base/spec.json', recipe: 'effects/001_base/recipe.md' },
+    }],
+  }
+}
+
+function userCatalog() {
+  return {
+    catalogVersion: 1,
+    generatedAt: '2026-12-20T13:00:00+08:00',
+    effects: [{
+      id: '效果U-HOST', name: 'Host 用户效果', group: 'motion', kind: 'page', summary: '启动构建用户层',
+      frames: 1, shotDir: 'effects/U_host',
+      status: { library: 'ready', skill: 'ready', workbench: 'pending' },
+      skill: { spec: 'effects/U_host/spec.json', recipe: 'effects/U_host/recipe.md' },
+    }],
+  }
+}
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ppt-effects-host-overlay-'))
+const tempHome = path.join(tmp, 'home')
+const baseRoot = path.join(tmp, 'base')
+const userRoot = path.join(tmp, 'user')
+const effectiveRoot = path.join(tmp, 'effective')
+const effective2 = path.join(tmp, 'effective-2')
+const workspace = path.join(tmp, 'workspace')
+const previousUserProfile = process.env.USERPROFILE
+const previousHome = process.env.HOME
+const disposers = []
+
+try {
+  writeFile(path.join(baseRoot, 'SKILL.md'), '# 基础技能\n\n基础说明\n')
+  writeFile(path.join(baseRoot, 'index.md'), '# 基础目录\n\n- 效果1\n')
+  writeJson(path.join(baseRoot, 'effect-catalog.json'), baseCatalog())
+  writeFile(path.join(baseRoot, 'tools', 'check.py'), 'BASE_TOOL = True\n')
+  writeFile(path.join(baseRoot, 'effects', '001_base', 'spec.json'), '{"name":"base"}\n')
+  writeFile(path.join(baseRoot, 'effects', '001_base', 'recipe.md'), '# base recipe\n')
+  writeFile(path.join(baseRoot, 'template-tools', 'tools', 'fill_template.py'), '# base template tool\n')
+  markReadOnly(baseRoot)
+
+  writeJson(path.join(userRoot, 'effect-catalog.json'), userCatalog())
+  writeFile(path.join(userRoot, 'effects', 'U_host', 'spec.json'), '{"name":"user"}\n')
+  writeFile(path.join(userRoot, 'effects', 'U_host', 'recipe.md'), '# host user recipe\n')
+  fs.mkdirSync(workspace, { recursive: true })
+  fs.mkdirSync(path.join(tempHome, '.dsh'), { recursive: true })
+  writeJson(path.join(tempHome, '.dsh', 'ppt-effects-workbench.json'), {
+    workspaceRoot: workspace,
+    desktopDir: path.join(tmp, 'desktop'),
+    libraryRoot: effectiveRoot,
+    baseLibraryRoot: baseRoot,
+    userLibraryRoot: userRoot,
+    pythonPath: 'python',
+    powerPointExe: '',
+    skillDir: path.join(tempHome, '.dsh', 'skills', 'ppt-master'),
+  })
+
+  process.env.USERPROFILE = tempHome
+  process.env.HOME = tempHome
+  const mod = await import(pathToFileURL(path.join(ROOT, 'lib', 'index.js')).href)
+  const routes = []
+  const providers = []
+  const invalidations = []
+  const ctx = {
+    tools: { register() {} },
+    commands: { register() {} },
+    webServer: { register(def) { routes.push(def); return () => {} } },
+    agents: { list: () => [] },
+    skills: {
+      registerProvider(factory) {
+        const control = { invalidate() { invalidations.push(Date.now()) } }
+        providers.push(factory(control))
+        return () => {}
+      },
+    },
+    effect(fn) {
+      if (typeof fn !== 'function') return
+      try {
+        const disposer = fn()
+        if (typeof disposer === 'function') disposers.push(disposer)
+      } catch (_error) { /* ignore */ }
+    },
+  }
+  mod.apply(ctx, {})
+
+  check('启动时构建有效库', isEffectiveLibrary(effectiveRoot)
+    && fs.existsSync(path.join(effectiveRoot, 'effect-catalog.json')))
+  const provider = providers[0]
+  const listed = provider ? await provider.list() : []
+  const skill = provider ? await provider.get({ name: 'ppt-effects' }) : null
+  check('启动后的 skill provider 读取有效库',
+    listed.length === 1
+    && listed[0].resourceBase.path === path.resolve(effectiveRoot)
+    && skill
+    && skill.content.includes('效果U-HOST'))
+
+  writeJson(path.join(userRoot, 'effect-catalog.json'), {
+    ...userCatalog(),
+    effects: [
+      ...userCatalog().effects,
+      {
+        ...userCatalog().effects[0],
+        id: '效果U-HOST-2',
+        name: 'Host 第二个用户效果',
+        shotDir: 'effects/U_host2',
+        skill: { spec: 'effects/U_host2/spec.json', recipe: 'effects/U_host2/recipe.md' },
+      },
+    ],
+  })
+  writeFile(path.join(userRoot, 'effects', 'U_host2', 'spec.json'), '{"name":"user2"}\n')
+  writeFile(path.join(userRoot, 'effects', 'U_host2', 'recipe.md'), '# host user recipe 2\n')
+
+  const route = routes.find((item) => item.path === '/ppt-workbench/config')
+  const payload = {
+    workspaceRoot: workspace,
+    desktopDir: path.join(tmp, 'desktop'),
+    libraryRoot: effective2,
+    baseLibraryRoot: baseRoot,
+    userLibraryRoot: userRoot,
+    pythonPath: 'python',
+    powerPointExe: '',
+    skillDir: path.join(tempHome, '.dsh', 'skills', 'ppt-master'),
+  }
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')
+  const response = await route.resource({ url: 'http://127.0.0.1/ppt-workbench/config?payload=' + encoded })
+  const body = await response.json()
+  check('保存配置时按需构建新有效库', response.status === 200 && body.ok === true
+    && isEffectiveLibrary(effective2), JSON.stringify(body.error || {
+    status: response.status,
+    effective: effective2,
+  }))
+  check('配置响应保留基础/用户库', body.config && body.config.baseLibraryRoot === baseRoot
+    && body.config.userLibraryRoot === userRoot)
+  const listed2 = provider ? await provider.list() : []
+  const skill2 = provider ? await provider.get({ name: 'ppt-effects' }) : null
+  check('保存后 skill provider 跟随新有效库',
+    listed2.length === 1
+    && listed2[0].resourceBase.path === path.resolve(effective2)
+    && skill2
+    && skill2.content.includes('效果U-HOST-2'))
+  check('配置保存触发 skill 缓存失效', invalidations.length > 0)
+  const saved = JSON.parse(fs.readFileSync(path.join(tempHome, '.dsh', 'ppt-effects-workbench.json'), 'utf8'))
+  check('配置已持久化基础/用户库', saved.baseLibraryRoot === baseRoot && saved.userLibraryRoot === userRoot
+    && saved.libraryRoot === effective2)
+} finally {
+  for (const disposer of disposers.reverse()) {
+    try { disposer() } catch (_error) { /* ignore */ }
+  }
+  if (previousUserProfile === undefined) delete process.env.USERPROFILE
+  else process.env.USERPROFILE = previousUserProfile
+  if (previousHome === undefined) delete process.env.HOME
+  else process.env.HOME = previousHome
+  removeTree(tmp)
+}
+
+const failed = results.filter((item) => !item.ok)
+console.log(failed.length ? `\n失败 ${failed.length} 项` : '\n全部通过')
+process.exitCode = failed.length ? 1 : 0

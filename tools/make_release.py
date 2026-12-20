@@ -30,7 +30,8 @@ def _read_config():
 
 
 CFG = _read_config()
-DEFAULT_LIB = (os.environ.get('PPT_EFFECTS_LIB') or CFG.get('libraryRoot')
+DEFAULT_LIB = (os.environ.get('PPT_EFFECTS_BASE_LIB') or CFG.get('baseLibraryRoot') or CFG.get('libraryRoot')
+               or os.environ.get('PPT_EFFECTS_LIB')
                or str(Path.home() / 'DSH效果库' / 'ppt-effects'))
 DEFAULT_WS = (os.environ.get('DSH_WORKSPACE') or CFG.get('workspaceRoot')
               or str(Path.home() / 'Documents' / 'deepseek-harness' / 'default-workspace'))

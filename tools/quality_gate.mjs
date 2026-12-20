@@ -20,6 +20,7 @@ const steps = [
   { name: '自由创作状态', file: 'tools/test_free_state.mjs' },
   { name: '效果目录', file: 'tools/test_effect_catalog.mjs' },
   { name: '库叠加层', file: 'tools/test_library_overlay.mjs' },
+  { name: '库叠加 Host 接线', file: 'tools/test_library_overlay_host.mjs' },
   { name: '发布包一致性', file: 'tools/test_release.mjs' },
   { name: '工作台 healthcheck（offline）', file: 'tools/healthcheck.mjs', extra: ['--offline'] },
 ]

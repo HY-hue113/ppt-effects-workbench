@@ -236,7 +236,7 @@ python tools/make_release.py --with-full --with-previews --with-skill --suite
 
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)：Windows / macOS / Linux / 非 DSH / AI 模型边界
 - [docs/PUBLISHING.md](docs/PUBLISHING.md)：发布流程与清单
-- [docs/LIBRARY-LAYERS.md](docs/LIBRARY-LAYERS.md)：基础库 + 用户库 → 有效库的叠加构建器（运行态待接入）
+- [docs/LIBRARY-LAYERS.md](docs/LIBRARY-LAYERS.md)：基础库 + 用户库 → 有效库；Host 已接入配置/启动，安装链路待接入
 - [docs/DETAIL.md](docs/DETAIL.md)：完整功能与界面说明
 - [docs/WORKFLOW.md](docs/WORKFLOW.md)：三模式流程与门禁
 - [docs/demo/PROMPT.md](docs/demo/PROMPT.md)：演示动画分镜 / 提示词
