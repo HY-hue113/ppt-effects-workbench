@@ -1,4 +1,4 @@
-﻿/**
+/**
  * ppt-effects 工作台 · 客户端半
  * 侧边栏入口 + 主页面 + 设置区块。
  * 页面：三模式启动器（含自由创作：修改/创制）、效果预览（可放大）、工具搜索、文档。
@@ -125,9 +125,9 @@ async function readJsonResponse(response, label) {
       'PowerPoint': ['powerPointExe', '选择 PowerPoint'],
     }
     const REPAIR_ADVICE = {
-      'free_kit.py': '工作台插件文件缺失，请重新安装工作台插件。',
-      '插件文件': '工作台插件文件缺失，请重新安装工作台插件。',
-      '微软雅黑': '请安装微软雅黑字体后重新检查。',
+      'free_kit.py': '工作台插件文件缺失：在 DSH 插件管理里重新安装/修复 PPT 工作台，重开工作台后再检查。',
+      '插件文件': '工作台插件文件缺失：在 DSH 插件管理里重新安装/修复 PPT 工作台，重开工作台后再检查。',
+      '微软雅黑': '在系统字体设置里安装微软雅黑（或请管理员安装），然后点「重新检查」。',
       'Windows': '工作台仅支持 Windows。',
     }
 
@@ -5490,7 +5490,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
       }
 
       const chooseFolder = async (field) => {
-        if (typeof pickDirectory !== 'function' || folderBusy) return
+        if (typeof pickDirectory !== 'function') {
+          setConfigNote('当前环境不能打开文件夹选择器；请点「打开完整路径设置」手动填写。')
+          return
+        }
+        if (folderBusy) return
         setFolderBusy(true)
         try {
           const selected = await pickDirectory()
@@ -5583,6 +5587,83 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         setEnvCheck(null)
         loadSetupConfig()
         checkEnvironment()
+      }
+
+      const legacyCopyText = (value) => {
+        try {
+          const area = document.createElement('textarea')
+          area.value = value
+          area.style.position = 'fixed'
+          area.style.opacity = '0'
+          document.body.appendChild(area)
+          area.select()
+          const ok = document.execCommand('copy')
+          document.body.removeChild(area)
+          return ok
+        } catch (_error) {
+          return false
+        }
+      }
+
+      const buildRepairReport = () => {
+        const cfg = setupConfig || {}
+        const lines = [
+          'PPT 工作台 · 检查报告',
+          '时间：' + new Date().toLocaleString('zh-CN'),
+          '',
+          '待处理：' + (!envCheck ? '（尚未检查）'
+            : (missingCapabilities.length ? missingCapabilities.join('、') : '无')),
+        ]
+        if (optionalMissing.length) lines.push('可选未就绪：' + optionalMissing.join('、'))
+        lines.push(
+          '',
+          '当前路径配置：',
+          '成品区：' + (cfg.desktopDir || '（未设置）'),
+          '工作区：' + (cfg.workspaceRoot || '（未设置）'),
+          '效果库：' + (cfg.libraryRoot || '（未设置）'),
+          'Python：' + (cfg.pythonPath || '（自动查找）'),
+          'PowerPoint：' + (cfg.powerPointExe || '（自动查找）'),
+          '',
+          '环境检查：',
+        )
+        if (envCheck && envCheck.error) {
+          lines.push('检查失败：' + envCheck.error)
+        } else if (envCheck && Array.isArray(envCheck.items)) {
+          for (const item of envCheck.items) {
+            const mark = item.ok ? '✓' : (capabilityOptional(item) ? '△' : '×')
+            lines.push(mark + ' ' + item.name
+              + (item.detail ? '：' + item.detail : '')
+              + (capabilityOptional(item) && !item.ok ? '（可选）' : ''))
+          }
+        } else {
+          lines.push('（尚未完成检查）')
+        }
+        lines.push('', '请把以上内容发给维护者。')
+        return lines.join('\n')
+      }
+
+      const copyRepairReport = () => {
+        const text = buildRepairReport()
+        const done = () => setConfigNote('诊断信息已复制；请把它发给维护者。')
+        const failed = () => setConfigNote('复制失败；请截图本窗口，或把环境检查列表发给维护者。')
+        const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
+        if (clipboard && typeof clipboard.writeText === 'function') {
+          clipboard.writeText(text)
+            .then(done)
+            .catch(() => { if (legacyCopyText(text)) done(); else failed() })
+          return
+        }
+        if (legacyCopyText(text)) done(); else failed()
+      }
+
+      const openDiagnostics = () => {
+        setRepairOpen(false)
+        setView('help')
+        setNavActive('help')
+        setHelpTab('support')
+        setHelpDiagnosticsOpen(true)
+        const scroller = document.querySelector('.ppt-workbench')
+        if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' })
       }
 
       React.useEffect(() => {
@@ -7456,7 +7537,12 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 onClick: () => { setRepairOpen(false); setSetupOpen(true) },
               }, '打开完整路径设置'),
             ),
-            h('p', { style: S.hint }, '仍无法解决时，关闭后到「疑难与文档」展开「高级诊断」，把自检结果发给维护者。'),
+            h('div', {
+              style: { ...S.actionsRow, marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--dsw-alias-border-l2)' },
+            },
+              h('button', { type: 'button', style: S.button, onClick: copyRepairReport }, '复制诊断信息'),
+              h('button', { type: 'button', style: S.button, onClick: openDiagnostics }, '查看高级诊断')),
+            h('p', { style: S.hint }, '还是解决不了？复制诊断信息发给维护者，或在高级诊断里运行自检。'),
           ),
         )) : null,
         jobConfirm ? h('div', {

@@ -234,6 +234,10 @@ check(source.includes("repairOpen ? h('div'")
   && source.includes("'选择 Python'") && source.includes("'选择 PowerPoint'")
   && source.includes('保存并重新检查') && source.includes('只自动检查，不会自动安装软件'),
   '疑难与文档提供「检查并修复」流程：自动检查、按项选择路径/程序、保存后复查')
+check(source.includes('复制诊断信息') && source.includes('查看高级诊断')
+  && source.includes('buildRepairReport') && source.includes('legacyCopyText')
+  && source.includes('工作台插件文件缺失：在 DSH 插件管理里'),
+  '检查并修复提供诊断复制/高级诊断跳转，字体和插件问题有具体步骤')
 check(source.includes('const [helpDiagnosticsOpen, setHelpDiagnosticsOpen] = React.useState(false)')
   && (source.match(/display: helpDiagnosticsOpen \? 'block' : 'none'/g) || []).length >= 2,
   '自检文档与 Host 诊断默认隐藏，展开高级诊断后才显示')
