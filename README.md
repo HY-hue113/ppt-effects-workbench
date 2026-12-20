@@ -59,6 +59,8 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 
 ## 配置
 
+普通使用不需要手改配置文件：路径默认自动识别。进入工作台的「帮助 → 位置与设置」可以确认当前成品区和工作区；只有换电脑、换桌面文件夹或环境检查失败时，才需要点「修改保存位置 / 路径配置」。
+
 不要把本机路径写死在代码里。参考根目录 `cordis.patch.example.yml`，复制为 `cordis.patch.yml` 后填本机路径（`cordis.patch.yml` 已在 `.gitignore`，不提交）。
 
 | 配置 | 环境变量 | 说明 |
@@ -70,7 +72,7 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 | `powerPointExe` | `POWERPNT_EXE` | PowerPoint 可执行文件（可留空自动找） |
 | `skillDir` | — | ppt-master 技能目录 |
 
-配置优先级：显式 config / `~/.dsh/ppt-effects-workbench.json` / 环境变量 / 默认值（`libraryRoot` 默认 `%USERPROFILE%\DSH效果库\ppt-effects`，`workspaceRoot` 默认 `%USERPROFILE%\Documents\deepseek-harness\default-workspace`）。
+配置优先级：显式 config / `~/.dsh/ppt-effects-workbench.json` / 环境变量 / 默认值（`libraryRoot` 默认 `%USERPROFILE%\DSH效果库\ppt-effects`，`workspaceRoot` 默认 `%USERPROFILE%\Documents\deepseek-harness\default-workspace`，`desktopDir` 默认 `%USERPROFILE%\Desktop\Deepseek的ppt`）。
 
 示例（`~/.dsh/ppt-effects-workbench.json` 或 profile 的 `cordis.patch.yml` config）：
 

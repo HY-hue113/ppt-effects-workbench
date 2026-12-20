@@ -111,9 +111,8 @@ async function readJsonResponse(response, label) {
     ]
     const HELP_TABS = [
       ['guide', '快速上手'],
-      ['settings', '工作台设置'],
-      ['tools', '底层工具'],
-      ['support', '自检与文档'],
+      ['settings', '位置与设置'],
+      ['support', '疑难与文档'],
     ]
 
     const MODES = [
@@ -351,13 +350,13 @@ async function readJsonResponse(response, label) {
         { target: '动效模式', title: '选模式', body: '动效模式：从效果库挑一个动效，按素材直接发起。', workbenchStep: 1 },
         { selector: '[data-tour="motion-preview"]', title: '挑效果', body: '点「效果库」按图挑：卡片可放大，动效卡片可播视频；选中后编号自动回到这里。', workbenchStep: 2 },
         { selector: '[data-tour="launch"]', title: '发起会话', body: '确认效果、图数后点「发起」。', workbenchStep: 4 },
-        { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '默认模式、预览页数、字号都在「工作台设置」里；帮助页还有固定顺序、自检与文档。' },
+        { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '成品区和默认设置都在帮助页「位置与设置」里；常用流程在「快速上手」，排错在「疑难与文档」。' },
       ],
       academic: [
         { target: '学术模式', title: '选模式', body: '学术模式：先定模板与配色，再填标题/正文/图片。', workbenchStep: 1 },
         { selector: '[data-tour="academic-preview"]', title: '看模板', body: '点「查看版式预览」看配色与版式缩略图。', workbenchStep: 3 },
         { selector: '[data-tour="launch"]', title: '发起会话', body: '确认模板、配色、校徽后点「发起」。', workbenchStep: 5 },
-        { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '默认配色、版式、页宽与字号在「工作台设置」里；帮助页还有固定顺序、自检与文档。' },
+        { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '成品区和默认设置都在帮助页「位置与设置」里；常用流程在「快速上手」，排错在「疑难与文档」。' },
       ],
       free: {
         修改: [
@@ -365,14 +364,14 @@ async function readJsonResponse(response, label) {
           { selector: '[data-tour="free-path"]', title: '选路径：修改 / 创制', body: '修改：在你的 PPT 上加减页、换素材；创制：用素材从零搭一册。先选路径。', workbenchStep: 2 },
         { selector: '[data-tour="editor-open"]', title: '打开编辑器', body: '点「打开编辑器」进页级编辑台：排页序、换图、换色；文案由后台会话处理。改完点「提交组合稿」回来。', workbenchStep: 3 },
           { selector: '[data-tour="launch"]', title: '发起会话', body: '编辑器提交后，回这里点「开始制作（工作台）」→ 确认后发起。', workbenchStep: 4 },
-          { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '预览每页数量、页面宽度、字号都在「工作台设置」里；帮助页还有固定顺序、自检与文档。' },
+          { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '成品区和默认设置都在帮助页「位置与设置」里；常用流程在「快速上手」，排错在「疑难与文档」。' },
         ],
         创制: [
           { target: '自由创作', title: '选模式', body: '自由创作：用素材从零搭，或改你已有的 PPT。', workbenchStep: 1 },
           { selector: '[data-tour="free-path"]', title: '选路径：修改 / 创制', body: '创制：预览区从空开始，用素材从零搭。', workbenchStep: 2 },
         { selector: '[data-tour="editor-open"]', title: '打开编辑器', body: '点「打开编辑器」进页级编辑台：排页序、换图、换色；文案由后台会话处理。改完点「提交组合稿」回来。', workbenchStep: 3 },
           { selector: '[data-tour="launch"]', title: '发起会话', body: '编辑器提交后，回这里点「开始制作（工作台）」→ 确认后发起。', workbenchStep: 4 },
-          { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '预览每页数量、页面宽度、字号都在「工作台设置」里；帮助页还有固定顺序、自检与文档。' },
+          { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '成品区和默认设置都在帮助页「位置与设置」里；常用流程在「快速上手」，排错在「疑难与文档」。' },
         ],
       },
     }
@@ -387,7 +386,7 @@ async function readJsonResponse(response, label) {
           { selector: '[data-tour="material-open"]', title: '打开素材弹窗', body: '点「选择素材」挑开场/目录/内容/结尾页；右键放大，动效卡片可播视频。', workbenchStep: 3 },
       { selector: '[data-tour="material-card-head"]', title: '素材与要求', body: '这里填要求：图片张数/路径、补充要求；不是选素材。文案资料在「确认发起」里。', workbenchStep: 4 },
           { selector: '[data-tour="launch"]', title: '发起会话', body: '确认页序与要求后点「开始制作」。', workbenchStep: 5 },
-          { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '预览每页数量、页面宽度、字号在「工作台设置」里；帮助页还有固定顺序、自检与文档。' },
+          { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '成品区和默认设置都在帮助页「位置与设置」里；常用流程在「快速上手」，排错在「疑难与文档」。' },
         ],
         创制: [
           { target: '自由创作', title: '选模式', body: '自由创作：用素材从零搭，或改你已有的 PPT。', workbenchStep: 1 },
@@ -396,7 +395,7 @@ async function readJsonResponse(response, label) {
           { selector: '[data-tour="material-open"]', title: '打开素材弹窗', body: '点「选择素材」挑开场/目录/内容/结尾页；右键放大，动效卡片可播视频。', workbenchStep: 3 },
       { selector: '[data-tour="material-card-head"]', title: '素材与要求', body: '这里填要求：图片张数/路径、补充要求。文案资料在「确认发起」里。', workbenchStep: 4 },
           { selector: '[data-tour="launch"]', title: '发起会话', body: '确认页序与要求后点「开始制作」。', workbenchStep: 5 },
-          { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '预览每页数量、页面宽度、字号在「工作台设置」里；帮助页还有固定顺序、自检与文档。' },
+          { selector: '[data-tour="settings-open"]', title: '设置 / 帮助', body: '成品区和默认设置都在帮助页「位置与设置」里；常用流程在「快速上手」，排错在「疑难与文档」。' },
         ],
       },
     }
@@ -665,7 +664,6 @@ async function readJsonResponse(response, label) {
       defaultMode: 'motion',
       defaultPalette: '学术蓝',
       defaultLayout: '学术导航0',
-      outputDir: '',
       pageWidth: '1200',
       previewPageSize: '12',
       fontSize: '14.5',
@@ -2963,7 +2961,7 @@ async function readJsonResponse(response, label) {
         props.blocking
           ? '规则：先跑 pm_delivery_check（0 errors）和 pm_opc_validate，再决定存不存。'
           : '已经补过一次还没读到；要我再查一次就点「再补一次」。')) : null,
-      h('p', { style: { ...S.hint, margin: '2px 0 6px' } }, '可存 = 复制到桌面成品目录（默认 桌面\\Deepseek的ppt）；保存到草稿 = 存进「我的草稿」，不动桌面。'),
+            h('p', { style: { ...S.hint, margin: '2px 0 6px' } }, '可存 = 复制到成品区（默认 桌面\\Deepseek的ppt）；保存到草稿 = 存进「我的草稿」，不动成品区。'),
       h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
         h('button', {
           type: 'button', style: S.button,
@@ -3131,7 +3129,7 @@ async function readJsonResponse(response, label) {
         : S.modalHead },
         h('span', { style: pageMode ? { fontSize: 20, fontWeight: 600 } : S.modalTitle }, '我的草稿'),
         h('span', { style: S.cardNote }, pageMode
-          ? '保留在工作区的未存盘 PPT：可以接着编辑、存到成品目录，或直接删掉文件'
+      ? '保留在工作区的未存盘 PPT：可以接着编辑、存到成品区，或直接删掉文件'
           : '保留在工作区的未存盘 PPT'),
         pageMode && typeof props.onOpenNew === 'function' ? h('button', {
           type: 'button', style: S.primary, onClick: props.onOpenNew,
@@ -3287,7 +3285,7 @@ async function readJsonResponse(response, label) {
             }, '返回'),
           ),
         ) : gate.step === 'save' ? h('div', null,
-          h('p', { style: S.hint }, '这份草稿要存到成品目录吗？'),
+        h('p', { style: S.hint }, '这份草稿要存到成品区吗？'),
           h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 } },
             h('button', {
               type: 'button', style: S.primary, disabled: busy,
@@ -3408,7 +3406,7 @@ async function readJsonResponse(response, label) {
           type: 'button', style: S.button, onClick: props.onOpenNew,
         }, '＋ 新建一册') : null,
       ),
-      props.desktop ? h('p', { style: S.hint }, '成品目录：' + props.desktop) : null,
+      props.desktop ? h('p', { style: S.hint }, '成品区：' + props.desktop + ' · 列表也包含工作区 out/ 的成品') : null,
       note || props.note ? h('p', { style: S.hint }, note || props.note) : null,
       editorUrl ? h('p', { style: S.hint },
         h('a', {
@@ -3449,6 +3447,7 @@ async function readJsonResponse(response, label) {
       const [effectList, setEffectList] = React.useState(() => EFFECT_PREVIEWS)
       const [catalogNote, setCatalogNote] = React.useState('')
       const [helpTab, setHelpTab] = React.useState('guide')
+      const [helpToolsOpen, setHelpToolsOpen] = React.useState(false)
       const [navActive, setNavActive] = React.useState(() => uiRestore.navActive || viewToNav[initialView] || 'new')
       const [view, setView] = React.useState(initialView)
       const [step, setStep] = React.useState(() => uiRestore.step || 1)
@@ -4039,7 +4038,7 @@ async function readJsonResponse(response, label) {
           return { title: '文件不存在', hint: '点「用当前成品」或「自动修复」补齐文件。', message }
         }
         if (/not allowed|不在允许目录|不允许/i.test(message)) {
-          return { title: '路径不在允许目录', hint: '文件需放在工作区、桌面成品目录或 drafts。', message }
+        return { title: '路径不在允许目录', hint: '文件需放在工作区、成品区或 drafts。', message }
         }
         if (/接缝页|pages required|invalid page/i.test(message)) {
           return { title: '接缝页格式不对', hint: '按 4,9,14 的格式填写接缝页。', message }
@@ -4195,6 +4194,7 @@ async function readJsonResponse(response, label) {
         setTimeout(() => target.classList.remove('tour-pulse'), 1800)
       }
       const [setupConfig, setSetupConfig] = React.useState(null)
+      const [setupAdvancedOpen, setSetupAdvancedOpen] = React.useState(false)
       const [configBusy, setConfigBusy] = React.useState(false)
       const [configNote, setConfigNote] = React.useState('')
 
@@ -4684,7 +4684,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         }
         if (mode === 'free') {
           lines.push('补充要求：' + (extra.trim() || '（无）'))
-          if (settings.outputDir.trim()) lines.push('输出目录：' + settings.outputDir.trim())
         }
         lines.push('')
         lines.push('请按 effect library SKILL.md + ppt-effects-workbench/docs/WORKFLOW.md 执行：')
@@ -5400,6 +5399,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             throw new Error((payload && payload.error) || ('HTTP ' + response.status))
           }
           setSetupConfig(payload.config)
+          if (payload.config && payload.config.workspaceRoot) WORKSPACE_DIR = String(payload.config.workspaceRoot)
+          if (payload.config && payload.config.libraryRoot) LIB_PATH = String(payload.config.libraryRoot)
           setConfigNote('配置已保存，正在检查环境…')
           await checkEnvironment()
         } catch (error) {
@@ -7157,27 +7158,42 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           onWorkbenchStep: (next) => setStep(next),
         }) : null,
         setupOpen ? h('div', {
-          style: S.overlay, role: 'dialog', 'aria-modal': 'true', 'aria-label': '首次使用检查',
+          style: S.overlay, role: 'dialog', 'aria-modal': 'true', 'aria-label': '保存位置与环境',
           onClick: (event) => event.stopPropagation(),
         },
         h('div', { style: { ...S.modal, maxWidth: 560 }, onClick: (event) => event.stopPropagation() },
           h('div', { style: S.modalHead },
-            h('span', { style: S.modalTitle }, '首次使用工作台'),
+            h('span', { style: S.modalTitle }, '保存位置与环境'),
             h('button', { type: 'button', style: S.button, onClick: () => setSetupOpen(false) }, '稍后'),
           ),
           h('div', { style: { ...S.modalBody, padding: 16 } },
-            h('p', { style: S.hint }, '这个工作台依赖本机 PowerPoint、Python 和效果库。先填路径并检查一次，缺什么会列出来。'),
+            h('p', { style: S.hint }, '成品位置通常自动识别；只有换电脑或想换文件夹时才需要改。工作区、效果库等放在高级里。'),
             setupConfig ? h('div', null,
-              h('div', { style: S.fieldLabel }, '工作区'),
-              h('input', { value: setupConfig.workspaceRoot || '', style: S.fieldInput, placeholder: 'C:\\Users\\你\\Documents\\deepseek-harness\\default-workspace', onChange: (event) => setSetupConfig({ ...setupConfig, workspaceRoot: event.target.value }) }),
-              h('div', { style: S.fieldLabel }, '效果库'),
-              h('input', { value: setupConfig.libraryRoot || '', style: S.fieldInput, placeholder: '如 D:\\DSH效果库\\ppt-effects', onChange: (event) => setSetupConfig({ ...setupConfig, libraryRoot: event.target.value }) }),
-              h('div', { style: S.fieldLabel }, '桌面成品目录'),
+              h('div', { style: S.fieldLabel }, '成品区（保存成品的位置）'),
               h('input', { value: setupConfig.desktopDir || '', style: S.fieldInput, placeholder: 'C:\\Users\\你\\Desktop\\Deepseek的ppt', onChange: (event) => setSetupConfig({ ...setupConfig, desktopDir: event.target.value }) }),
-              h('div', { style: S.fieldLabel }, 'Python（可留空用 PATH）'),
-              h('input', { value: setupConfig.pythonPath || '', style: S.fieldInput, placeholder: 'C:\\...\\python.exe', onChange: (event) => setSetupConfig({ ...setupConfig, pythonPath: event.target.value }) }),
-              h('div', { style: S.fieldLabel }, 'PowerPoint（可留空自动找）'),
-              h('input', { value: setupConfig.powerPointExe || '', style: S.fieldInput, placeholder: 'C:\\...\\POWERPNT.EXE', onChange: (event) => setSetupConfig({ ...setupConfig, powerPointExe: event.target.value }) }),
+              h('p', { style: S.hint }, '点「可存」后，成品会自动复制到这里；默认是桌面\\Deepseek的ppt。'),
+              h('button', {
+                type: 'button',
+                style: { ...S.groupButton, marginTop: 10 },
+                'aria-expanded': setupAdvancedOpen,
+                onClick: () => setSetupAdvancedOpen((value) => !value),
+              },
+                h('span', { style: S.groupTitle }, '高级路径与环境'),
+                h('span', { style: S.groupNote }, '一般不用改'),
+                h('span', { style: S.chevron }, setupAdvancedOpen ? '▾' : '▸'),
+              ),
+              setupAdvancedOpen ? h('div', null,
+                h('div', { style: S.fieldLabel }, '工作区（草稿和中间文件）'),
+                h('input', { value: setupConfig.workspaceRoot || '', style: S.fieldInput, placeholder: 'C:\\Users\\你\\Documents\\deepseek-harness\\default-workspace', onChange: (event) => setSetupConfig({ ...setupConfig, workspaceRoot: event.target.value }) }),
+                h('p', { style: S.hint }, '普通使用会自动识别，不用手动配置；换工作区时才改。'),
+                h('div', { style: S.fieldLabel }, '效果库'),
+                h('input', { value: setupConfig.libraryRoot || '', style: S.fieldInput, placeholder: '如 D:\\DSH效果库\\ppt-effects', onChange: (event) => setSetupConfig({ ...setupConfig, libraryRoot: event.target.value }) }),
+                h('p', { style: S.hint }, '系统会自动找到效果库；一般不用改。'),
+                h('div', { style: S.fieldLabel }, 'Python（可留空自动查找）'),
+                h('input', { value: setupConfig.pythonPath || '', style: S.fieldInput, placeholder: 'C:\\...\\python.exe', onChange: (event) => setSetupConfig({ ...setupConfig, pythonPath: event.target.value }) }),
+                h('div', { style: S.fieldLabel }, 'PowerPoint（可留空自动查找）'),
+                h('input', { value: setupConfig.powerPointExe || '', style: S.fieldInput, placeholder: 'C:\\...\\POWERPNT.EXE', onChange: (event) => setSetupConfig({ ...setupConfig, powerPointExe: event.target.value }) }),
+              ) : null,
             ) : h('p', { style: S.hint }, '读取配置中…'),
             h('div', { style: S.actionsRow },
               h('button', { type: 'button', style: S.primary, disabled: configBusy, onClick: saveSetupConfig },
@@ -7201,7 +7217,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             ) : null,
             h('div', { style: { ...S.actionsRow, marginTop: 10 } },
               h('button', { type: 'button', style: S.primary, onClick: finishSetup }, '我已完成'),
-              h('button', { type: 'button', style: S.button, onClick: () => setSetupOpen(false) }, '稍后'),
             ),
           ),
         )) : null,
@@ -7275,7 +7290,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           .ppt-workbench[data-view="help"] .w-content > *:not(.w-page-help) { display: none !important; }
           .ppt-workbench[data-view="help"][data-help-tab="guide"] .w-content > .w-help-pane:not([data-help-pane="guide"]),
           .ppt-workbench[data-view="help"][data-help-tab="settings"] .w-content > .w-help-pane:not([data-help-pane="settings"]),
-          .ppt-workbench[data-view="help"][data-help-tab="tools"] .w-content > .w-help-pane:not([data-help-pane="tools"]),
           .ppt-workbench[data-view="help"][data-help-tab="support"] .w-content > .w-help-pane:not([data-help-pane="support"]) {
             display: none !important;
           }
@@ -8703,11 +8717,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           }),
           h('p', { style: { ...S.hint, marginTop: 8 } },
             helpTab === 'guide' ? '按流程顺序完成；第一次用建议先看一遍新手导引。'
-              : helpTab === 'settings' ? '默认模式、配色、版式与字号；高级里还有效果库路径和目录开关。'
-              : helpTab === 'tools' ? '底层脚本清单；日常流程一般不需要展开。'
-              : '工具找不到或报错时先自检；这里也放了文档、插件配置和 Host 诊断。'),
+              : helpTab === 'settings' ? '成品区、工作区和默认样式；通常会自动识别，换电脑或换位置才需要改。'
+              : '工具找不到、报错或换电脑时先看这里；高级工具默认收起，一般不用。'),
         ),
-        h('div', { style: S.card, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'support' },
+        h('div', { style: { ...S.card, order: 3 }, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'support' },
           h('div', { style: S.cardHead },
             h('span', { style: S.cardTitle }, 'Host 接口诊断（实验）'),
             h('span', { style: S.cardNote }, '只检查 Host 接口；不会生成或改文件'),
@@ -9289,6 +9302,26 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         ) : null,
         h('div', { style: S.card, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'settings' },
           h('div', { style: S.cardHead },
+            h('span', { style: S.cardTitle }, '保存位置'),
+            h('span', { style: S.cardNote }, '通常自动识别；换电脑或换位置时才需要改')),
+          h('div', { style: { marginTop: 2 } },
+            h('div', { style: S.fieldLabel }, '成品区（保存成品）'),
+            h('div', { style: { ...S.code, display: 'block', whiteSpace: 'normal', wordBreak: 'break-all' } },
+              setupConfig && setupConfig.desktopDir ? setupConfig.desktopDir : '读取中…'),
+            h('p', { style: S.hint }, '点保存弹窗的「可存」后，成品会自动复制到这里；默认是桌面\\Deepseek的ppt。'),
+            h('div', { style: S.fieldLabel }, '工作区（草稿和中间文件）'),
+            h('div', { style: { ...S.code, display: 'block', whiteSpace: 'normal', wordBreak: 'break-all' } },
+              setupConfig && setupConfig.workspaceRoot ? setupConfig.workspaceRoot : '读取中…'),
+            h('p', { style: S.hint }, '草稿、图片和中间文件自动放这里；普通使用不用手动配置。'),
+            h('p', { style: { ...S.hint, marginTop: 6 } }, '「最近成品」只是列出成品区和工作区 out/ 的成品，不是另一个保存位置。'),
+            h('p', { style: { ...S.hint, marginTop: 2 } }, '效果库、Python、PowerPoint 一般由系统自动识别，需要时才在路径配置的高级里改。'),
+            h('div', { style: S.actionsRow },
+              h('button', { type: 'button', style: S.button, onClick: () => setSetupOpen(true) },
+                '修改保存位置 / 路径配置')),
+          ),
+        ),
+        h('div', { style: S.card, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'settings' },
+          h('div', { style: S.cardHead },
             h('span', { style: S.cardTitle }, '工作台设置'),
             h('span', { style: S.cardNote }, '默认参数与外观；保存在本机')),
           h('div', null,
@@ -9298,7 +9331,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               h('button', { type: 'button', style: settingsAdvanced ? { ...S.button, ...S.segActive } : S.button, onClick: () => setSettingsAdvanced(true) }, '高级')),
             h('div', { style: { margin: '14px 0 6px', padding: '7px 10px', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-3)' } },
               h('div', { style: { fontSize: 12, fontWeight: 600 } }, '① 工作流默认'),
-              h('div', { style: { fontSize: 10.5, opacity: 0.65, marginTop: 2 } }, '选模式、配色、版式和默认输出位置')),
+              h('div', { style: { fontSize: 10.5, opacity: 0.65, marginTop: 2 } }, '选模式、配色、版式和默认样式')),
             h('div', { style: S.fieldLabel }, '默认模式'),
             h(Segmented, {
               label: '默认模式', options: MODES, value: settings.defaultMode,
@@ -9313,12 +9346,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             h(Segmented, {
               label: '默认版式', options: LAYOUTS, value: settings.defaultLayout,
               onChange: (value) => { updateSetting('defaultLayout', value); setLayout(value) },
-            }),
-            h('div', { style: S.fieldLabel }, '默认输出目录（可选）'),
-            h('input', {
-              type: 'text', value: settings.outputDir, style: S.fieldInput,
-              placeholder: '如 桌面\\Deepseek的ppt',
-              onChange: (event) => updateSetting('outputDir', event.target.value),
             }),
             h('label', {
               style: { display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 14, cursor: 'pointer' },
@@ -9401,14 +9428,18 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             h('span', { style: S.stepText }, text),
           )),
         ),
-        h('div', { className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'tools', style: { display: 'flex', flexDirection: 'column', gap: 16 } },
+        h('div', { className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'support', style: { display: 'flex', flexDirection: 'column', gap: 16, order: 2 } },
           h('div', { style: S.card },
-            h('div', { style: S.cardHead },
-              h('span', { style: S.cardTitle }, '底层工具'),
-              h('span', { style: S.cardNote }, '共 ' + toolCount + ' 个；可按名称/用途搜索，点分组展开'),
+            h('button', {
+              type: 'button', style: S.groupButton, 'aria-expanded': helpToolsOpen,
+              onClick: () => setHelpToolsOpen((value) => !value),
+            },
+              h('span', { style: S.groupTitle }, '高级工具与手动兜底'),
+              h('span', { style: S.groupNote }, '一般不用看；搜索底层工具或打开手动兜底时再展开'),
+              h('span', { style: S.chevron }, helpToolsOpen ? '▾' : '▸'),
             ),
           ),
-          h('div', { style: S.searchRow },
+          helpToolsOpen ? h('div', { style: S.searchRow },
             h('input', {
               type: 'search', value: query, style: S.input,
               placeholder: '搜索工具：名称或用途（如 检查 / 模板）',
@@ -9418,8 +9449,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             query !== '' ? h('button', {
               type: 'button', style: S.button, onClick: () => setQuery(''),
             }, '清除') : null,
-          ),
-          groups.length === 0
+          ) : null,
+          helpToolsOpen ? (groups.length === 0
             ? h('div', { style: S.empty }, '没有匹配的工具。')
             : groups.map((group) => h(ToolGroup, {
               key: group.title,
@@ -9427,8 +9458,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               forceOpen: q !== '',
               expanded: collapsed[group.title] !== true,
               onToggle: () => setCollapsed((previous) => ({ ...previous, [group.title]: previous[group.title] !== true })),
-            })),
-          h('div', { style: S.card },
+            }))) : null,
+          helpToolsOpen ? h('div', { style: S.card },
             h('div', { style: S.cardHead },
               h('span', { style: S.cardTitle }, '助手记录 / 手动兜底'),
               h('span', { style: S.cardNote }, '高级操作，不常用；需要时再打开')),
@@ -9447,9 +9478,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 },
               }, '打开手动兜底面板'),
             ),
-          ),
+          ) : null,
         ),
-        h('div', { style: S.card, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'support' },
+        h('div', { style: { ...S.card, order: 1 }, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'support' },
           h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-help-mark' }, '自检与文档')),
           h('p', { style: S.sub }, '工具消失 / schema 报错 / 脚本找不到时，先跑自检，不要直接停用插件。'),
           h(CodeLine, { value: (WORKSPACE_DIR ? WORKSPACE_DIR + '\\tools\\workbench_healthcheck.cmd' : 'tools\\workbench_healthcheck.cmd') }),

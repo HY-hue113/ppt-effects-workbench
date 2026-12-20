@@ -190,9 +190,9 @@ check(source.includes("className: 'w-page-help w-help-card w-help-tabs'")
   && source.includes('[data-view="new"] .w-help-card'),
   '帮助页分类容器/卡片已标类，新建视图隐藏')
 check(source.includes('const HELP_TABS = [') && source.includes("['guide', '快速上手']")
-  && source.includes("['settings', '工作台设置']") && source.includes("['tools', '底层工具']")
-  && source.includes("['support', '自检与文档']"),
-  '帮助页四个分类：快速上手 / 工作台设置 / 底层工具 / 自检与文档')
+  && source.includes("['settings', '位置与设置']") && source.includes("['support', '疑难与文档']")
+  && !source.includes("['tools', '底层工具']"),
+  '帮助页三个用户分类：快速上手 / 位置与设置 / 疑难与文档')
 check(source.includes("'data-help-tab': helpTab")
   && source.includes('[data-help-tab="guide"] .w-content > .w-help-pane'),
   '帮助页分类切换由 data-help-tab 驱动')
@@ -203,6 +203,19 @@ check(source.includes('打开手动兜底面板') && source.includes("id: 'advan
 check(source.includes('Object.fromEntries(') && source.includes('TOOL_GROUPS.map((group) => [group.title, true])'),
   '帮助页底层工具默认折叠，搜索时展开')
 check(source.includes("'返回工作台'"), '帮助页保留返回工作台入口（窄屏隐藏侧栏时可用）')
+check(source.includes('保存位置') && source.includes('成品区（保存成品）')
+  && source.includes('工作区（草稿和中间文件）')
+  && source.includes('setupConfig && setupConfig.desktopDir')
+  && source.includes('修改保存位置 / 路径配置'),
+  '位置与设置里展示成品区/工作区并给出修改入口')
+check(source.includes("'保存位置与环境'") && source.includes('高级路径与环境')
+  && source.includes('setupAdvancedOpen'),
+  '路径弹窗先给成品区，工作区/效果库/环境收进高级')
+check(!source.includes('outputDir') && !source.includes('默认输出目录'),
+  '删除与成品区重复的默认输出目录设置')
+check(source.includes("if (payload.config && payload.config.workspaceRoot) WORKSPACE_DIR")
+  && source.includes("if (payload.config && payload.config.libraryRoot) LIB_PATH"),
+  '保存路径后立即刷新客户端工作区/效果库路径')
 
 // 分步模型：每个模式自己的步骤 + 按 data-mode/data-step 收口卡片
 check(source.includes('const MODE_STEPS = {') && source.includes("key: 'effect'") && source.includes("key: 'material'"),
@@ -725,7 +738,7 @@ const missingTourAnchors = tourAnchors.filter((name) => !source.includes("'" + n
 check(missingTourAnchors.length === 0, '引导用到的 data-tour 目标都有锚点', missingTourAnchors.join(','))
 check(source.includes("if (!localStorage.getItem('ppt-workbench-setup-v1')) return false")
   && source.includes('if (!localStorage.getItem(TOUR_KEY)) { setTourStep(0); setTourOpen(true) }'),
-  '首次先完成「首次使用工作台」检查，检查完才自动开始引导（不再两个遮罩叠着）')
+  '首次先完成「保存位置与环境」检查，检查完才自动开始引导（不再两个遮罩叠着）')
 check(source.includes("event.key === 'ArrowRight'") && source.includes("event.key === 'ArrowLeft'") && source.includes('targetMissing'),
   '引导支持 ←/→ 翻步、Esc 退出，目标不在屏幕上会提示')
 check(source.includes('TOUR_BY_MODE_LEGACY') && source.includes('[data-tour="editor-open"]'),
