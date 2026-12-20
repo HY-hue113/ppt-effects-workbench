@@ -665,3 +665,11 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 - **浮层主题 token**：`label-tertiary` / `interactive-bg-hover` 不在宿主主题目录，补了二级文字/浮层背景 fallback。
 - **单活动会话约束**：当前会话运行/等待/审批时，开始制作、继续上次、草稿开始和清除记录都会被拦截并给出可见提示；并行工作台会话/会话切换暂不支持。
 - 方案与分轮记录见 [SELF-AUDIT.md](SELF-AUDIT.md)。
+
+## 2026-12-20 作者学习工作台入口
+
+- 工作台顶部新增「学习模板」按钮；不直接发会话，先弹完全权限确认。取消不会创建会话；确认后才调用 `runWorkflow(..., { fullAccess: true })` 并切到新会话。
+- 按钮会使用 `ppt-effects-author` 流程；提示词要求先收集参考文件、效果名/说明/分组/预览页，先展示预览，只有用户再次明确确认后才允许 `publish_user_effect` / `delete_user_effect`，不得改基础库。
+- 未配置 `baseLibraryRoot` / `userLibraryRoot` 时，确认弹窗会提示当前三层库未启用；仍可整理草稿与预览。
+- 不新增独立作者页面或审核队列；本轮只补工作台发起入口，页面点击验收需用户手动完成。
+- `tools/test_pages.mjs` 增加按钮、确认文案和作者提示词的源码断言；质量门通过。待做：作者页面/审核队列、基础库更新合并、一键更新与迁移。

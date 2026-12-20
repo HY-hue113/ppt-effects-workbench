@@ -1071,5 +1071,13 @@ check(source.includes('catalogUi: true')
   && !source.includes('totalCount: EFFECT_PREVIEWS.length')
   && !source.includes('const list = EFFECT_PREVIEWS'),
   '效果目录消费默认开启、仍可关闭回退、/effect-catalog 读取与静态列表 fallback')
+check(source.includes("'学习模板'")
+  && source.includes('AUTHORING_START_PROMPT')
+  && source.includes("使用 ppt-effects-author 技能")
+  && source.includes('未经我确认不要发布')
+  && source.includes("props.runWorkflow(AUTHORING_START_PROMPT, { fullAccess: true })")
+  && source.includes('以完全权限开始')
+  && source.includes("authoringAsk ? h('div'"),
+  '工作台顶部提供作者学习入口：先完全权限确认，再创建 ppt-effects-author 会话')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

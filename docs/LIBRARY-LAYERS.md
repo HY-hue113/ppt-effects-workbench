@@ -107,7 +107,8 @@ Host 路由 `POST /ppt-workbench/user-effect/publish`，核心在 `lib/user-publ
 4. 调用 `publish_user_effect` 写入用户库并重建有效库。
 
 未确认前不得发布。`publish_user_effect` 与 Host 发布路由使用同一发布服务；`ppt-effects` / `ppt-effects-author`
-均是运行时 skill，不依赖 `~/.dsh/skills` 安装。当前没有作者页面，只有 skill + 工具链路。
+均是运行时 skill，不依赖 `~/.dsh/skills` 安装。工作台顶部已有「学习模板」入口：先确认完全权限，再创建
+`ppt-effects-author` 会话；当前还没有独立的作者页面/审核队列。
 
 ## 验证
 

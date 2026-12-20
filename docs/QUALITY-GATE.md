@@ -76,6 +76,7 @@ node tools\quality_gate.mjs
 - [ ] 三层库安装（`-UseLayers`）：基础库解压为只读，用户库创建，有效库带 `effective-library.json`，配置写入 `libraryRoot` / `baseLibraryRoot` / `userLibraryRoot`；无 `-UseLayers` 时仍按单一库安装。
 - [ ] 用户效果发布（启用三层库后）：工作区内含 `spec.json` / `recipe.md` 的目录经 `/ppt-workbench/user-effect/publish` 发布，得到 `效果U-*`，用户库有记录、有效库和 skill 可见；基础库不被改。
 - [ ] 作者学习入库：新会话技能列表出现 `ppt-effects-author`，工具 `publish_user_effect` 可见；作者流程必须先展示预览并取得用户确认，才可调用发布工具。
+- [ ] 工作台顶部有「学习模板」按钮；点击先出现完全权限确认，取消不创建会话，确认后创建作者会话并切换到它；未启用三层库时有明确提示。
 - [ ] 用户效果更新/删除：`publish_user_effect` 带 `effectId` 更新保持 ID、`delete_user_effect` 删除，旧内容在用户库 `_backups/`，有效库和 skill 同步变化。
 - [ ] 路径弹窗里成品区 / 工作区 / 效果库有「选择文件夹」按钮，选完保存后配置生效并自动重跑环境检查；顶部自动检查摘要能区分通过 / 待处理项，并给出处理提示。
 - [ ] 疑难与文档默认只显示「遇到问题」；自检命令、文档、插件配置和 Host 诊断默认收在「高级诊断」，可展开/收起。

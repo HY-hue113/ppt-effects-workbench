@@ -141,6 +141,13 @@ async function readJsonResponse(response, label) {
       academic: '按模板填充：先定配色和版式，再问校徽 / 校名 / 图片。',
       free: '修改 / 创制；草稿只放 default-workspace\\free\\<日期-主题>\\，库内不存草稿。',
     }
+    const AUTHORING_START_PROMPT = [
+      '使用 ppt-effects-author 技能，帮我把一个模板/效果学习并加入用户效果库。',
+      '先向我收集：参考文件（.pptx / 图片 / 模板目录）、效果名、一句话说明、分组 group、类型 kind、预览页。',
+      '在工作区准备 spec.json / recipe.md / reference / preview/pNN.jpg，先展示预览；',
+      '只有我明确确认后，才调用 publish_user_effect（修改已有用户效果时必须用原 effectId；删除用 delete_user_effect）。',
+      '不要修改基础库；未经我确认不要发布。',
+    ].join('\n')
 
     // 每个模式自己的步骤（第 1 步永远是「选模式」）；key 对应卡片上的 w-k-<key> 收口。
     // 目前只有动效拆到 4 步（选效果 / 填素材分开），学术与自由创作仍是「参数 + 确认」两步，后续再拆。
@@ -4056,6 +4063,9 @@ async function readJsonResponse(response, label) {
       const [showResultMore, setShowResultMore] = React.useState(false)
       const [galleryView, setGalleryView] = React.useState(null)
       const [feedback, setFeedback] = React.useState('')
+      const [authoringAsk, setAuthoringAsk] = React.useState(false)
+      const [authoringBusy, setAuthoringBusy] = React.useState(false)
+      const [authoringNote, setAuthoringNote] = React.useState('')
       const [demoNote, setDemoNote] = React.useState('')
       const [tasks, setTasks] = React.useState([])
       const [jobQueue, setJobQueue] = React.useState([])
@@ -5931,6 +5941,34 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
       const activeSessionBusy = Boolean(
         run && run.sessionId && (generating || waitingForUser || approvalAsk)
       )
+      const openAuthoring = () => {
+        if (activeSessionBusy) {
+          setFeedback('当前会话还在运行或等你确认；同一时间只支持一个进行中的工作台会话。请先处理完，或停止并清除记录后再发起。')
+          return
+        }
+        setAuthoringNote('')
+        setAuthoringAsk(true)
+      }
+      const beginAuthoring = async () => {
+        if (authoringBusy) return
+        if (activeSessionBusy) {
+          setAuthoringNote('当前会话还在进行，先处理完再创建作者会话。')
+          return
+        }
+        setAuthoringBusy(true)
+        setAuthoringNote('')
+        try {
+          const result = await props.runWorkflow(AUTHORING_START_PROMPT, { fullAccess: true })
+          setAuthoringAsk(false)
+          if (result && result.sessionId && typeof props.openSession === 'function') {
+            props.openSession(result.sessionId)
+          }
+        } catch (error) {
+          setAuthoringNote('创建作者会话失败：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setAuthoringBusy(false)
+        }
+      }
       React.useEffect(() => {
         if (!generating) return undefined
         const timer = setInterval(() => setClockTick((value) => value + 1), 1000)
@@ -7295,6 +7333,45 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         .filter((group) => group.tools.length > 0)
 
       return h('div', { style: pageStyle, className: 'ppt-workbench', 'data-view': view, 'data-step': stepIndex, 'data-mode': mode, 'data-help-tab': helpTab },
+        authoringAsk ? h('div', {
+          style: {
+            position: 'fixed', inset: 0, zIndex: 5000, padding: 20,
+            background: 'rgba(12,20,32,.58)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center',
+          },
+          role: 'dialog', 'aria-modal': 'true', 'aria-label': '学习模板/效果',
+        },
+          h('div', {
+            style: {
+              width: 'min(680px, calc(100vw - 40px))', maxHeight: 'calc(100vh - 40px)',
+              overflowY: 'auto', borderRadius: 14, padding: 20,
+              background: 'var(--dsw-alias-bg-primary, #fff)',
+              color: 'var(--dsw-alias-label-primary, #111)',
+              boxShadow: '0 24px 80px rgba(0,0,0,.45)',
+            },
+          },
+            h('h3', { style: { margin: '0 0 8px', fontSize: 18 } }, '学习模板/效果'),
+            h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
+              '会创建一个新的后台会话，使用 ppt-effects-author 技能：先向我收集参考文件、效果名和说明，在工作区整理 spec/recipe/预览，再给我看。'),
+            h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
+              '只有我明确确认后才会写入用户效果库；不会修改基础库。这一步需要完全权限（工作区、素材和临时目录读写）。'),
+            setupConfig && !(setupConfig.baseLibraryRoot && setupConfig.userLibraryRoot)
+              ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', whiteSpace: 'normal' } },
+                '当前未启用基础库/用户库三层模式；可以先整理草稿与预览，但正式发布用户效果前需要先启用三层库。')
+              : null,
+            authoringNote ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)' }, role: 'alert' }, authoringNote) : null,
+            h('div', { style: { ...S.actionsRow, marginTop: 14 } },
+              h('button', {
+                type: 'button', style: S.primary, disabled: authoringBusy,
+                onClick: beginAuthoring,
+              }, authoringBusy ? '启动中…' : '以完全权限开始'),
+              h('button', {
+                type: 'button', style: S.button, disabled: authoringBusy,
+                onClick: () => setAuthoringAsk(false),
+              }, '取消'),
+            ),
+          )
+        ) : null,
         showDrafts ? h(DraftsModal, {
           drafts,
           onClose: () => setShowDrafts(false),
@@ -7768,6 +7845,12 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               if (scroller) scroller.scrollTo({ top: 0 })
             },
           }, '工作台设置'),
+          h('button', {
+            type: 'button', style: S.button,
+            title: '学习模板/效果并加入用户效果库（先预览确认，再以完全权限创建作者会话）',
+            onClick: openAuthoring,
+            disabled: authoringBusy,
+          }, '学习模板'),
           h('span', { style: S.cardNote }, settings.preflightAsk !== false
             ? '第一次用先看「? 引导」；开工前集中确认，生成中不再逐项停（保存前仍问）'
             : '第一次用先看「? 引导」；写正文前仍会先问四要素'),
