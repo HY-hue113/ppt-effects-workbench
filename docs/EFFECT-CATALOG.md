@@ -72,6 +72,7 @@
 | `layout` / `palette` | 否 | 学术模式的版式/配色元数据 |
 | `versions` | 否 | 多版本（如 019）子目录；每项 `{ label, dir, frames }`，`dir` 相对 `previewRoot`，`label` 非空、`frames` ≥ 1 |
 | `skill` | 否 | 给 skill 的路径提示，例如 `{ spec, recipe }` |
+| `sourceDraft` | 否 | 用户效果发布源草稿相对工作区的路径（如 `free/authoring/<slug>`），供工作台「作者草稿」标记已入库；基础库条目不使用 |
 
 ## 就绪状态
 

@@ -185,6 +185,7 @@ try {
   check('注册基础库更新工具', tools.some((definition) => definition.name === 'update_effect_library'))
   check('注册基础库更新路由', routes.some((item) => item.path === '/ppt-workbench/library/update'))
   check('注册 Release 在线检查路由', routes.some((item) => item.path === '/ppt-workbench/library/latest'))
+  check('注册作者草稿审核路由', routes.some((item) => item.path === '/ppt-workbench/authoring/drafts'))
   const listed = provider ? await provider.list() : []
   const skill = provider ? await provider.get({ name: 'ppt-effects' }) : null
   check('启动后的 skill provider 读取有效库',
@@ -311,6 +312,27 @@ try {
   const skillAfterDelete = provider ? await provider.get({ name: 'ppt-effects' }) : null
   check('删除后 skill 不再列出该效果',
     Boolean(skillAfterDelete && toolResult && !skillAfterDelete.content.includes(toolResult.effectId)))
+  const draftDir = path.join(workspace, 'free', 'authoring', 'host-draft')
+  writeJson(path.join(draftDir, 'spec.json'), {
+    name: 'Host 草稿',
+    summary: 'Host 草稿列表',
+    group: 'motion',
+    kind: 'page',
+  })
+  writeFile(path.join(draftDir, 'recipe.md'), '# host draft\n')
+  writeFile(path.join(draftDir, 'preview', 'p01.jpg'), 'host draft preview\n')
+  const draftsRoute = routes.find((item) => item.path === '/ppt-workbench/authoring/drafts')
+  const draftsResponse = draftsRoute
+    ? await draftsRoute.resource({ url: 'http://127.0.0.1/ppt-workbench/authoring/drafts' })
+    : null
+  const draftsBody = draftsResponse ? await draftsResponse.json() : null
+  const hostDraft = draftsBody && Array.isArray(draftsBody.drafts)
+    ? draftsBody.drafts.find((draft) => draft.folder === 'host-draft')
+    : null
+  check('Host 草稿路由可列出工作区作者草稿',
+    Boolean(hostDraft && hostDraft.name === 'Host 草稿'
+      && hostDraft.previewCount === 1
+      && hostDraft.publishable === true))
 } finally {
   for (const disposer of disposers.reverse()) {
     try { disposer() } catch (_error) { /* ignore */ }

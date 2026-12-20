@@ -4073,6 +4073,11 @@ async function readJsonResponse(response, label) {
       const [libraryUpdateNote, setLibraryUpdateNote] = React.useState('')
       const [remoteRelease, setRemoteRelease] = React.useState(null)
       const [remoteNote, setRemoteNote] = React.useState('')
+      const [authorDraftsOpen, setAuthorDraftsOpen] = React.useState(false)
+      const [authorDrafts, setAuthorDrafts] = React.useState([])
+      const [authorDraftsBusy, setAuthorDraftsBusy] = React.useState(false)
+      const [authorDraftsNote, setAuthorDraftsNote] = React.useState('')
+      const [authorDraftConfirm, setAuthorDraftConfirm] = React.useState('')
       const [demoNote, setDemoNote] = React.useState('')
       const [tasks, setTasks] = React.useState([])
       const [jobQueue, setJobQueue] = React.useState([])
@@ -6091,6 +6096,72 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setLibraryUpdateBusy(false)
         }
       }
+      const authorDraftLayersReady = Boolean(setupConfig
+        && setupConfig.baseLibraryRoot && setupConfig.userLibraryRoot)
+      const loadAuthorDrafts = async (keepNote = false) => {
+        setAuthorDraftsBusy(true)
+        if (!keepNote) setAuthorDraftsNote('')
+        try {
+          const response = await fetch('/ppt-workbench/authoring/drafts', { cache: 'no-store' })
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || !payload || payload.ok !== true) {
+            throw new Error((payload && payload.error) || ('HTTP ' + response.status))
+          }
+          setAuthorDrafts(Array.isArray(payload.drafts) ? payload.drafts : [])
+        } catch (error) {
+          setAuthorDraftsNote('读取草稿失败：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setAuthorDraftsBusy(false)
+        }
+      }
+      const openAuthorDrafts = () => {
+        setAuthorDraftsNote('')
+        setAuthorDraftConfirm('')
+        setAuthorDraftsOpen(true)
+        setAuthorDrafts([])
+        void loadAuthorDrafts()
+      }
+      const publishAuthorDraft = async (draft) => {
+        if (authorDraftsBusy || !draft) return
+        if (activeSessionBusy) {
+          setAuthorDraftsNote('当前会话还在运行；请先等它结束再从审核队列入库。')
+          return
+        }
+        if (!draft.publishable) {
+          setAuthorDraftsNote('这份草稿缺少 spec、recipe 或连续预览帧，不能入库。')
+          return
+        }
+        setAuthorDraftsBusy(true)
+        setAuthorDraftsNote('')
+        try {
+          const body = {
+            sourceDir: draft.sourceDir,
+            name: draft.name,
+            summary: draft.summary,
+            group: draft.group,
+            kind: draft.kind,
+          }
+          if (draft.publishedEffectId) body.effectId = draft.publishedEffectId
+          const response = await fetch('/ppt-workbench/user-effect/publish', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+          })
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || !payload || payload.ok !== true) {
+            throw new Error((payload && payload.error) || ('HTTP ' + response.status))
+          }
+          if (!payload.result || !payload.result.effectId) throw new Error('Host 未返回用户效果 ID')
+          const verb = draft.publishedEffectId ? '更新' : '入库'
+          setAuthorDraftConfirm('')
+          setAuthorDraftsNote(`已${verb}：${payload.result.effectId}（${payload.result.effect.name}）。刷新工作台后查看。`)
+          await loadAuthorDrafts(true)
+        } catch (error) {
+          setAuthorDraftsNote('草稿入库失败：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setAuthorDraftsBusy(false)
+        }
+      }
       React.useEffect(() => {
         if (!generating) return undefined
         const timer = setInterval(() => setClockTick((value) => value + 1), 1000)
@@ -7608,6 +7679,113 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               : h('p', { style: { ...S.hint, whiteSpace: 'normal' } }, '先填本地套件路径并点「检查更新」；检查不会写入。'),
           )
         ) : null,
+        authorDraftsOpen ? h('div', {
+          style: {
+            position: 'fixed', inset: 0, zIndex: 5000, padding: 20,
+            background: 'rgba(12,20,32,.58)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center',
+          },
+          role: 'dialog', 'aria-modal': 'true', 'aria-label': '作者草稿',
+        },
+          h('div', {
+            style: {
+              width: 'min(900px, calc(100vw - 40px))', maxHeight: 'calc(100vh - 40px)',
+              overflowY: 'auto', borderRadius: 14, padding: 20,
+              background: 'var(--dsw-alias-bg-primary, #fff)',
+              color: 'var(--dsw-alias-label-primary, #111)',
+              boxShadow: '0 24px 80px rgba(0,0,0,.45)',
+            },
+          },
+            h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' } },
+              h('h3', { style: { margin: '0 0 8px', fontSize: 18 } }, '作者草稿'),
+              h('span', { style: { ...S.cardNote, marginLeft: 'auto' } }, 'free/authoring'),
+            ),
+            h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
+              '查看工作区里的作者草稿；每份先看预览，再点「入库」或「更新」并二次确认。入库只写用户效果库，不改基础库；更新会保留原 ID 并备份旧内容。'),
+            !authorDraftLayersReady
+              ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', whiteSpace: 'normal' } },
+                '当前未启用基础库/用户库三层模式；可以先看草稿，但入库/更新需要先启用三层库。')
+              : null,
+            h('div', { style: S.actionsRow },
+              h('button', {
+                type: 'button', style: S.button, disabled: authorDraftsBusy,
+                onClick: () => { setAuthorDraftsNote(''); void loadAuthorDrafts() },
+              }, '刷新'),
+              h('button', {
+                type: 'button', style: S.button, disabled: authorDraftsBusy,
+                onClick: () => { setAuthorDraftsOpen(false); setAuthorDraftConfirm('') },
+              }, '关闭'),
+            ),
+            authorDraftsNote ? h('p', {
+              style: {
+                ...S.hint,
+                color: authorDraftsNote.startsWith('已')
+                  ? 'var(--dsw-alias-label-success, #1a7f37)'
+                  : 'var(--dsw-alias-label-danger, #c0392b)',
+                whiteSpace: 'normal',
+              },
+              role: 'alert',
+            }, authorDraftsNote) : null,
+            authorDraftsBusy ? h('p', { style: S.hint, role: 'status' }, '读取/处理中…') : null,
+            authorDrafts.length === 0
+              ? h('p', { style: { ...S.hint, whiteSpace: 'normal' } }, '没有找到草稿。用顶部「学习模板」创建后，草稿会出现在这里。')
+              : h('div', null, authorDrafts.map((draft) => {
+                const confirmOpen = authorDraftConfirm === draft.sourceDir
+                const canPublish = authorDraftLayersReady && draft.publishable
+                const verb = draft.publishedEffectId ? '更新' : '入库'
+                return h('div', { key: draft.sourceDir, style: { ...S.card, marginTop: 10 } },
+                  h('div', { style: { display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' } },
+                    h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
+                      draft.previewRels.slice(0, 4).map((rel, index) => h('img', {
+                        key: rel,
+                        src: '/ppt-workbench/free-shot?rel=' + encodeURIComponent(rel),
+                        alt: draft.displayName + ' 预览 ' + (index + 1),
+                        loading: 'lazy',
+                        style: {
+                          width: 112, height: 63, objectFit: 'cover',
+                          borderRadius: 6, border: '1px solid var(--dsw-alias-border-l2)',
+                        },
+                      })),
+                      draft.previewRels.length === 0 ? h('span', { style: S.hint }, draft.previewError || '没有预览帧') : null,
+                    ),
+                    h('div', { style: { flex: '1 1 280px', minWidth: 220 } },
+                      h('div', { style: { fontWeight: 600 } }, draft.displayName),
+                      h('p', { style: { ...S.hint, margin: '4px 0', whiteSpace: 'normal' } }, draft.summary || '（缺少说明）'),
+                      h('p', { style: { ...S.hint, margin: '4px 0' } },
+                        '分组 ' + draft.group + ' / 类型 ' + draft.kind + ' / ' + draft.previewCount + ' 帧'),
+                      h('p', { style: { ...S.hint, margin: '4px 0', wordBreak: 'break-all' } }, '草稿：' + draft.sourceDir),
+                      draft.publishedEffectId ? h('p', { style: { ...S.hint, margin: '4px 0' } }, '已入库：' + draft.publishedEffectId) : null,
+                      !draft.specOk ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', margin: '4px 0' } }, draft.error || 'spec.json 无效') : null,
+                      draft.specOk && !draft.recipeOk ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', margin: '4px 0' } }, '缺少 recipe.md') : null,
+                      draft.previewError ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', margin: '4px 0', whiteSpace: 'normal' } }, '预览不可用：' + draft.previewError) : null,
+                    ),
+                  ),
+                  h('div', { style: { ...S.actionsRow, marginTop: 8 } },
+                    h('button', {
+                      type: 'button', style: S.button, disabled: !canPublish || authorDraftsBusy,
+                      onClick: () => setAuthorDraftConfirm(draft.sourceDir),
+                    }, verb),
+                  ),
+                  confirmOpen ? h('div', { style: { ...S.card, marginTop: 8 } },
+                    h('p', { style: { ...S.hint, whiteSpace: 'normal' } },
+                      draft.publishedEffectId
+                        ? '将更新用户效果 ' + draft.publishedEffectId + '，旧效果和预览会先备份；不会改基础库。确认写入？'
+                        : '将把这份草稿写入用户效果库，不会改基础库。确认写入？'),
+                    h('div', { style: S.actionsRow },
+                      h('button', {
+                        type: 'button', style: S.primary, disabled: authorDraftsBusy,
+                        onClick: () => publishAuthorDraft(draft),
+                      }, draft.publishedEffectId ? '确认更新' : '确认入库'),
+                      h('button', {
+                        type: 'button', style: S.button, disabled: authorDraftsBusy,
+                        onClick: () => setAuthorDraftConfirm(''),
+                      }, '取消'),
+                    ),
+                  ) : null,
+                )
+              })),
+          )
+        ) : null,
         showDrafts ? h(DraftsModal, {
           drafts,
           onClose: () => setShowDrafts(false),
@@ -8087,6 +8265,12 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             onClick: openAuthoring,
             disabled: authoringBusy,
           }, '学习模板'),
+          h('button', {
+            type: 'button', style: S.button,
+            title: '查看工作区作者草稿；预览后逐份确认入库或更新',
+            onClick: openAuthorDrafts,
+            disabled: authorDraftsBusy,
+          }, '作者草稿'),
           h('button', {
             type: 'button', style: S.button,
             title: '从 GitHub 或本地套件检查更新基础效果库（先检查，再确认写入）',

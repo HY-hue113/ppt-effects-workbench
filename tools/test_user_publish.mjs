@@ -96,7 +96,8 @@ try {
   const userCatalog = JSON.parse(fs.readFileSync(path.join(userRoot, 'effect-catalog.json'), 'utf8'))
   const userEntry = userCatalog.effects.find((effect) => effect.id === first.effectId)
   check('用户目录记录新效果', Boolean(userEntry) && userEntry.skill.spec === effectDir + '/spec.json'
-    && userEntry.status.workbench === 'pending' && userEntry.effectDir === effectDir)
+    && userEntry.status.workbench === 'pending' && userEntry.effectDir === effectDir
+    && userEntry.sourceDraft === 'staged-new-effect')
   check('基础库未被修改', first.backupCatalog === null
     && fs.readFileSync(path.join(baseRoot, 'effects', '001_base', 'spec.json'), 'utf8') === baseCore)
   check('有效库包含基础 + 用户效果', isEffectiveLibrary(effectiveRoot)
@@ -163,6 +164,7 @@ try {
   })
   check('更新保留用户效果 ID', updated.effectId === withPreview.effectId
     && updated.effect.name === '更新后的带预览效果'
+    && updated.effect.sourceDraft === 'staged-preview-update'
     && JSON.parse(fs.readFileSync(path.join(userRoot, updated.effectDir, 'spec.json'), 'utf8')).name === '更新后的带预览效果')
   check('更新替换预览帧并备份旧内容', updated.effect.frames === 1
     && fs.existsSync(path.join(workspacePreviewDir, 'p01.jpg'))

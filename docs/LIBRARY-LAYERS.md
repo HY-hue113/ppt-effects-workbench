@@ -36,7 +36,7 @@ node lib\library-overlay.js --base <基础库> --user <用户库> --out <有效�
 
 - 用户库支持新增、更新、删除用户效果；基础效果修改与覆盖、版本替换、删除基础条目尚未开放。
 - 用户效果使用 `效果U-<8 hex>` 稳定 ID；更新保留 ID，删除和更新都保留 `_backups/` 备份。
-- 发布时可从源效果的 `preview/pNN.jpg` 复制预览帧到用户库和工作台预览包；作者流程已提供 `tools\render_preview_jpg.py`（渲染并转 JPG，或转换已有 PNG），审核界面未接入。
+- 发布时可从源效果的 `preview/pNN.jpg` 复制预览帧到用户库和工作台预览包；作者流程已提供 `tools\render_preview_jpg.py`（渲染并转 JPG，或转换已有 PNG）；工作台「作者草稿」弹窗可审核并二次确认入库/更新。
 - Host 已接入启动、配置保存、用户效果发布/更新/删除路由和基础库内容更新工具/路由；工作台顶部「更新效果库」弹窗可从 GitHub Releases 在线检查/下载，也可使用本地套件；源目录变化需经发布、安装或基础库更新触发重建。
 - 安装器 `-UseLayers` 会把基础库快照设为只读；构建器本身不会擅自修改源库属性。基础库内容更新已实现，但需要本地套件包；插件本体和 `ppt-master` 技能更新尚未整合。
 
@@ -106,6 +106,7 @@ Host 路由 `POST /ppt-workbench/user-effect/publish`，核心在 `lib/user-publ
 - 如果源效果目录有 `preview/p01.jpg` 起的连续 JPG 帧，发布时同步到用户库和工作台预览包，目录条目为 `workbench=ready`；否则为 `pending`。`library` / `skill` 均为 `ready`。
 - 用户目录更新前备份到用户库 `_backups/`；有效库重建失败时恢复旧用户目录并移除新效果目录。
 - 成功后调用 skill provider 的 `invalidate`。
+- 用户目录条目会记录 `sourceDraft`（发布源相对工作区路径，如 `free/authoring/<slug>`），工作台据此把草稿标为已入库；外部已有条目没有该字段时不强行推断。
 - `publish_user_effect` 新增效果；带 `effectId` 时更新同一用户效果（保持 ID）；`delete_user_effect` 删除；都不修改基础效果，基础效果覆盖/版本在后续阶段。
 
 ## 作者学习入库（2026-12-20）
@@ -120,7 +121,8 @@ Host 路由 `POST /ppt-workbench/user-effect/publish`，核心在 `lib/user-publ
 
 未确认前不得发布。`publish_user_effect` 与 Host 发布路由使用同一发布服务；`ppt-effects` / `ppt-effects-author`
 均是运行时 skill，不依赖 `~/.dsh/skills` 安装。工作台顶部已有「学习模板」入口：先确认完全权限，再创建
-`ppt-effects-author` 会话；当前还没有独立的作者页面/审核队列。
+`ppt-effects-author` 会话；「作者草稿」弹窗扫描 `free/authoring`，展示预览并在二次确认后入库或更新（更新用原 ID）；
+当前仍不是独立整页，也没有自动审核模型。
 
 ## 验证
 
@@ -128,3 +130,4 @@ Host 路由 `POST /ppt-workbench/user-effect/publish`，核心在 `lib/user-publ
 只读属性、重复 ID、同名文件、replace 备份和标记保护；
 `node tools/test_library_overlay_host.mjs` 在临时 HOME 下验证启动构建、配置保存重建、provider 换库和发布路由；
 `node tools/test_user_publish.mjs` 验证稳定 ID、用户库写入、有效库重建、备份和失败回滚。
+`node tools/test_authoring_drafts.mjs` 验证草稿扫描、预览帧校验、sourceDraft 已入库映射和错误草稿提示。

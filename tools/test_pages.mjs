@@ -1097,5 +1097,13 @@ check(source.includes("'联网检查最新版'")
   && source.includes('onClick: applyRemoteLibraryUpdate')
   && source.includes('remoteRelease ? h('),
   '工作台提供 GitHub Release 在线检查/下载入口：只点击后联网，先检查再下载更新')
+check(source.includes("'作者草稿'")
+  && source.includes("fetch('/ppt-workbench/authoring/drafts'")
+  && source.includes("fetch('/ppt-workbench/user-effect/publish'")
+  && source.includes("'确认入库'")
+  && source.includes("'确认更新'")
+  && source.includes("authorDraftsOpen ? h('div'")
+  && source.includes('free/authoring'),
+  '工作台提供作者草稿审核入口：展示预览，二次确认后入库或更新用户效果')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

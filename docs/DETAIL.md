@@ -693,3 +693,11 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 - 新增 `tools/render_preview_jpg.py`：`render` 模式调用既有 `render_preview.py` 后把 PNG 转成 `preview/pNN.jpg`；`convert` 模式转换已有 PNG。默认要求页码从 p01 连续，`--partial` 仅用于检查阶段。
 - 作者 skill 改为优先用该包装脚本，避免模型手写 PNG→JPG 步骤；不会新增 PowerPoint 自动化实现。
 - `tools/test_preview_jpg.mjs` 用临时 PNG 验证转换、连续编号校验、源 PNG 保留和 `--partial`；测试不调用 PowerPoint。质量门通过（19 项）。
+
+## 2026-12-20 作者草稿审核弹窗
+
+- 顶部新增「作者草稿」按钮：扫描工作区 `free/authoring`，显示预览帧（走 `free-shot`）与名称/说明/分组/类型/路径；缺 spec、recipe 或连续预览的草稿禁用入库。
+- 用户点「入库」或「更新」后还需在卡片内二次确认，发布路由才会写入；更新时带原 `effectId`。发布成功会记录 `sourceDraft`，重新加载后草稿显示已入库。
+- 只写用户效果库与有效库，不改基础库；未启用三层库时只可看草稿。当前是弹窗队列，不是独立整页或自动审核模型。
+- Host 新增 `/ppt-workbench/authoring/drafts`；发布服务增加 `sourceDraft` 元数据（目录校验允许透传）。
+- `tools/test_authoring_drafts.mjs` 覆盖列表、预览、错误与已入库映射；质量门通过（20 项）。页面点击验收待用户手动完成。
