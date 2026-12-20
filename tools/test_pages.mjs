@@ -216,6 +216,14 @@ check(!source.includes('outputDir') && !source.includes('默认输出目录'),
 check(source.includes("if (payload.config && payload.config.workspaceRoot) WORKSPACE_DIR")
   && source.includes("if (payload.config && payload.config.libraryRoot) LIB_PATH"),
   '保存路径后立即刷新客户端工作区/效果库路径')
+check(source.includes('遇到问题') && source.includes('检查保存位置与环境')
+  && source.includes('展开高级诊断') && source.includes('收起高级诊断'),
+  '疑难与文档先给可用操作，技术项收进高级诊断')
+check(source.includes('const [helpDiagnosticsOpen, setHelpDiagnosticsOpen] = React.useState(false)')
+  && (source.match(/display: helpDiagnosticsOpen \? 'block' : 'none'/g) || []).length >= 2,
+  '自检文档与 Host 诊断默认隐藏，展开高级诊断后才显示')
+check(source.includes("onClick: () => setAdvancedOpen(false) }, '收起')"),
+  '手动兜底面板提供明确的收起按钮')
 
 // 分步模型：每个模式自己的步骤 + 按 data-mode/data-step 收口卡片
 check(source.includes('const MODE_STEPS = {') && source.includes("key: 'effect'") && source.includes("key: 'material'"),
@@ -760,8 +768,8 @@ check(source.includes('动效模式') && source.includes('学术模式') && sour
   '浮窗列出 4 个入口：动效 / 学术 / 自由创作修改 / 自由创作创制')
 check(source.includes('setMode(choice.mode)') && source.includes('if (choice.freePath) setFreePath(choice.freePath)')
   && source.includes('openTour()'), '选完会切到对应模式/路径再开始引导')
-check((source.match(/onClick: openTourMenu/g) || []).length === 2,
-  '顶栏「? 引导」和帮助页「重看新手导引」都先出选择浮窗')
+check((source.match(/onClick: openTourMenu/g) || []).length >= 3,
+  '顶栏「? 引导」和帮助页两处「重看新手导引」都先出选择浮窗')
 // 开工前一次问完 + 全局提问浮层（2026-12-18）
 check(source.includes('preflightAsk: false') && source.includes('开工前一次问完（自动模式）')
   && source.includes('PREFLIGHT_DEFAULT_MIGRATION_KEY') && source.includes('merged.preflightAsk = false')

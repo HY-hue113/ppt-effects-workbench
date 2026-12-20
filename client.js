@@ -3448,6 +3448,7 @@ async function readJsonResponse(response, label) {
       const [catalogNote, setCatalogNote] = React.useState('')
       const [helpTab, setHelpTab] = React.useState('guide')
       const [helpToolsOpen, setHelpToolsOpen] = React.useState(false)
+      const [helpDiagnosticsOpen, setHelpDiagnosticsOpen] = React.useState(false)
       const [navActive, setNavActive] = React.useState(() => uiRestore.navActive || viewToNav[initialView] || 'new')
       const [view, setView] = React.useState(initialView)
       const [step, setStep] = React.useState(() => uiRestore.step || 1)
@@ -8718,9 +8719,24 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           h('p', { style: { ...S.hint, marginTop: 8 } },
             helpTab === 'guide' ? '按流程顺序完成；第一次用建议先看一遍新手导引。'
               : helpTab === 'settings' ? '成品区、工作区和默认样式；通常会自动识别，换电脑或换位置才需要改。'
-              : '工具找不到、报错或换电脑时先看这里；高级工具默认收起，一般不用。'),
+              : '常用排查在「遇到问题」；自检、文档和高级工具默认收起，一般不用。'),
         ),
-        h('div', { style: { ...S.card, order: 3 }, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'support' },
+        h('div', { style: S.card, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'support' },
+          h('div', { style: S.cardHead },
+            h('span', { style: S.cardTitle }, '遇到问题'),
+            h('span', { style: S.cardNote }, '先检查位置和环境，多数情况能定位')),
+          h('p', { style: S.hint }, '工具消失、打不开或路径不对时，先检查保存位置与环境；如果还不对，再展开高级诊断。'),
+          h('div', { style: S.actionsRow },
+            h('button', { type: 'button', style: S.button, onClick: () => setSetupOpen(true) }, '检查保存位置与环境'),
+            h('button', { type: 'button', style: S.button, onClick: openTourMenu }, '重看新手导引')),
+          h('p', { style: S.hint }, '高级诊断包含自检命令、开发文档、插件配置和 Host 接口检查，平时不用开。'),
+          h('div', { style: S.actionsRow },
+            h('button', {
+              type: 'button', style: S.button, 'aria-expanded': helpDiagnosticsOpen,
+              onClick: () => setHelpDiagnosticsOpen((value) => !value),
+            }, helpDiagnosticsOpen ? '收起高级诊断' : '展开高级诊断')),
+        ),
+        h('div', { style: { ...S.card, order: 3, display: helpDiagnosticsOpen ? 'block' : 'none' }, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'support' },
           h('div', { style: S.cardHead },
             h('span', { style: S.cardTitle }, 'Host 接口诊断（实验）'),
             h('span', { style: S.cardNote }, '只检查 Host 接口；不会生成或改文件'),
@@ -8737,12 +8753,17 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 + (probe.result.models === null ? '' : ` · 模型 ${probe.result.models} 个`)
               : `检测失败：${probe.text}`,
           ) : null,
+          h('div', { style: S.actionsRow },
+            h('button', {
+              type: 'button', style: S.button, onClick: () => setHelpDiagnosticsOpen(false),
+            }, '收起高级诊断')),
         ),
         advancedOpen ? h('div', { id: 'advanced-tools' },
         h('div', { style: S.card },
           h('div', { style: S.cardHead },
             h('span', { style: S.cardTitle }, '助手操作记录 / 手动兜底'),
             h('span', { style: S.cardNote }, '这些工具由我调用；这里保留状态、参数和手动兜底'),
+            h('button', { type: 'button', style: S.button, onClick: () => setAdvancedOpen(false) }, '收起'),
           ),
           h('div', { className: 'w-tools-tabs', style: S.actionsRow },
             [
@@ -9435,7 +9456,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               onClick: () => setHelpToolsOpen((value) => !value),
             },
               h('span', { style: S.groupTitle }, '高级工具与手动兜底'),
-              h('span', { style: S.groupNote }, '一般不用看；搜索底层工具或打开手动兜底时再展开'),
+              h('span', { style: S.groupNote }, helpToolsOpen ? '已展开；点击标题收起' : '一般不用看；搜索底层工具或打开手动兜底时再展开'),
               h('span', { style: S.chevron }, helpToolsOpen ? '▾' : '▸'),
             ),
           ),
@@ -9479,8 +9500,12 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               }, '打开手动兜底面板'),
             ),
           ) : null,
+          helpToolsOpen ? h('div', { style: S.actionsRow },
+            h('button', {
+              type: 'button', style: S.button, onClick: () => setHelpToolsOpen(false),
+            }, '收起高级工具')) : null,
         ),
-        h('div', { style: { ...S.card, order: 1 }, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'support' },
+        h('div', { style: { ...S.card, order: 1, display: helpDiagnosticsOpen ? 'block' : 'none' }, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'support' },
           h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-help-mark' }, '自检与文档')),
           h('p', { style: S.sub }, '工具消失 / schema 报错 / 脚本找不到时，先跑自检，不要直接停用插件。'),
           h(CodeLine, { value: (WORKSPACE_DIR ? WORKSPACE_DIR + '\\tools\\workbench_healthcheck.cmd' : 'tools\\workbench_healthcheck.cmd') }),
@@ -9490,6 +9515,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           })),
           h('p', { style: { ...S.sub, marginTop: 12 } }, '插件配置（profile 层，页面不能直接打开，用编辑器改）：'),
           h(CodeLine, { value: PROFILE_PATCH }),
+          h('div', { style: S.actionsRow },
+            h('button', {
+              type: 'button', style: S.button, onClick: () => setHelpDiagnosticsOpen(false),
+            }, '收起高级诊断')),
         ),
         page && view === 'new' && stepIndex > 1 ? h('div', {
           style: {
