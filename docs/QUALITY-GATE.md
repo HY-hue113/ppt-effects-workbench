@@ -41,8 +41,9 @@ node tools\quality_gate.mjs
 9. `tools\test_effect_catalog.mjs`
 10. `tools\test_library_overlay.mjs`（库叠加层）
 11. `tools\test_library_overlay_host.mjs`（库叠加 Host 接线）
-12. `tools\test_release.mjs`
-13. `tools\healthcheck.mjs`（含 profile 登记 / 工具注册 / 页面自检）
+12. `tools\test_user_publish.mjs`（用户效果发布/回滚）
+13. `tools\test_release.mjs`
+14. `tools\healthcheck.mjs`（含 profile 登记 / 工具注册 / 页面自检）
 
 任何一项失败即停止合并/发布。**自动门禁通过 ≠ 出稿质量通过**，还要跑下面人工验收和对比。
 
@@ -73,6 +74,7 @@ node tools\quality_gate.mjs
 - [ ] 重启 DSH 后新会话可直接调用 `ppt-effects` skill（不依赖 `~/.dsh/skills/ppt-effects` 或 Junction）；保存新的 `libraryRoot` 后新会话仍从新库读取。
 - [ ] suite 安装：解压 `dsh-ppt-suite-*.zip` 后 `install.ps1` 能自动发现四个组成 zip；`ppt-master` 缺失时解压到 `.dsh\skills\ppt-master`，已有默认不覆盖（`-UpdateSkill` 才备份后替换）；配置含 `skillDir`。
 - [ ] 三层库安装（`-UseLayers`）：基础库解压为只读，用户库创建，有效库带 `effective-library.json`，配置写入 `libraryRoot` / `baseLibraryRoot` / `userLibraryRoot`；无 `-UseLayers` 时仍按单一库安装。
+- [ ] 用户效果发布（启用三层库后）：工作区内含 `spec.json` / `recipe.md` 的目录经 `/ppt-workbench/user-effect/publish` 发布，得到 `效果U-*`，用户库有记录、有效库和 skill 可见；基础库不被改。
 - [ ] 路径弹窗里成品区 / 工作区 / 效果库有「选择文件夹」按钮，选完保存后配置生效并自动重跑环境检查；顶部自动检查摘要能区分通过 / 待处理项，并给出处理提示。
 - [ ] 疑难与文档默认只显示「遇到问题」；自检命令、文档、插件配置和 Host 诊断默认收在「高级诊断」，可展开/收起。
 - [ ] 「检查并修复」按钮打开后自动检查，只列出必需缺项；路径类可选文件夹、Python / PowerPoint 可选文件，保存后自动重新检查；不能自动安装的软件有明确提示。

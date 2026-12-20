@@ -35,9 +35,9 @@ node lib\library-overlay.js --base <基础库> --user <用户库> --out <有效�
 ## 当前限制（先记清楚）
 
 - 只支持**新增**用户效果/文件；基础效果修改与覆盖、版本替换、删除基础条目尚未开放。
-- 用户效果 ID 命名规则（独立命名空间 + 稳定随机 ID）与发布服务尚未实现；目前仅由调用方保证不撞 ID。
+- 用户效果发布已实现新增（`效果U-<8 hex>` 稳定 ID）；用户效果更新、删除尚未实现。
 - 有效库预览帧仍走现有 preview 路径，用户效果的预览图生成尚未接入。
-- Host 已接入启动和配置保存，但还没有“重建叠加库”按钮或用户发布服务；源目录变化后需经安装/更新服务或后续发布服务触发重建。
+- Host 已接入启动、配置保存和用户效果发布路由；还没有“重建叠加库”的界面按钮；源目录变化需经发布/安装更新触发重建。
 - 安装器 `-UseLayers` 会把基础库快照设为只读；构建器本身不会擅自修改源库属性。基础库升级/合并尚未实现。
 
 ## Host 接入（2026-12-20）
@@ -59,7 +59,7 @@ node lib\library-overlay.js --base <基础库> --user <用户库> --out <有效�
 - 工作台效果目录：有效库 `effect-catalog.json`；
 - 各 Python/PM 脚本：有效库下对应工具/效果（通过叠加层只读访问）。
 
-尚未做：用户效果发布/删除；界面展示基础库/用户库；重建按钮；基础效果覆盖和用户 ID 命名空间；基础库更新/合并。
+尚未做：用户效果更新/删除；界面展示基础库/用户库；重建按钮；基础效果覆盖；基础库更新/合并；用户效果预览帧和 workbench 就绪状态。
 
 ## 安装器接入（可选，2026-12-20）
 
@@ -74,8 +74,31 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -UseLayers
 - 默认不加 `-UseLayers` 时保持原来的单一效果库安装，不改变旧用户路径。
 - 需要 Node 执行叠加构建；可用 `-NodeExe` 指定。
 
+## 用户效果发布（2026-12-20）
+
+Host 路由 `POST /ppt-workbench/user-effect/publish`，核心在 `lib/user-publish.js`：
+
+```json
+{
+  "sourceDir": "工作区内准备好的效果目录",
+  "name": "效果名",
+  "summary": "一句话说明",
+  "group": "motion",
+  "kind": "page"
+}
+```
+
+- `sourceDir` 必须在工作区或 `drafts` 内；必须含 `spec.json` 和 `recipe.md`。
+- 发布生成稳定用户 ID `效果U-<8 位大写十六进制>`，目录为 `effects/U-<hex>`。
+- 只写用户库；`spec.json` 的 `id` / `slug` / `name` 在用户库副本里回写，源目录不改。
+- 用户目录条目 `status.workbench` 为 `pending`，`library` / `skill` 为 `ready`；不带预览帧。
+- 用户目录更新前备份到用户库 `_backups/`；有效库重建失败时恢复旧用户目录并移除新效果目录。
+- 成功后调用 skill provider 的 `invalidate`。
+- 当前只新增，不支持覆盖已有用户效果或修改基础效果；基础效果覆盖/版本在后续阶段。
+
 ## 验证
 
 `node tools/test_library_overlay.mjs` 覆盖合并、文件叠加、目录契约校验、skill provider 读取、
 只读属性、重复 ID、同名文件、replace 备份和标记保护；
-`node tools/test_library_overlay_host.mjs` 在临时 HOME 下验证启动构建、配置保存重建和 provider 换库。
+`node tools/test_library_overlay_host.mjs` 在临时 HOME 下验证启动构建、配置保存重建、provider 换库和发布路由；
+`node tools/test_user_publish.mjs` 验证稳定 ID、用户库写入、有效库重建、备份和失败回滚。

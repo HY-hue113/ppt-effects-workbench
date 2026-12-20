@@ -41,6 +41,46 @@ function removeTree(root) {
   fs.rmSync(root, { recursive: true, force: true })
 }
 
+function callHandler(route, body) {
+  return new Promise((resolve, reject) => {
+    const payload = JSON.stringify(body)
+    const request = {
+      method: 'POST',
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from(payload, 'utf8')
+      },
+    }
+    let settled = false
+    const response = {
+      status: 0,
+      text: '',
+      writeHead(status) { this.status = status },
+      end(value) {
+        this.text = String(value || '')
+        if (settled) return
+        settled = true
+        resolve({ status: this.status, text: this.text })
+      },
+    }
+    try {
+      const result = route.handler(request, response)
+      if (result && typeof result.then === 'function') {
+        result.catch((error) => {
+          if (!settled) {
+            settled = true
+            reject(error)
+          }
+        })
+      }
+    } catch (error) {
+      if (!settled) {
+        settled = true
+        reject(error)
+      }
+    }
+  })
+}
+
 function baseCatalog() {
   return {
     catalogVersion: 1,
@@ -193,6 +233,37 @@ try {
   const saved = JSON.parse(fs.readFileSync(path.join(tempHome, '.dsh', 'ppt-effects-workbench.json'), 'utf8'))
   check('配置已持久化基础/用户库', saved.baseLibraryRoot === baseRoot && saved.userLibraryRoot === userRoot
     && saved.libraryRoot === effective2)
+
+  const stagedSource = path.join(workspace, 'staged-host-effect')
+  writeJson(path.join(stagedSource, 'spec.json'), {
+    id: 'staged-host-old',
+    slug: 'staged-host-old',
+    name: '旧名称',
+    pages: 1,
+  })
+  writeFile(path.join(stagedSource, 'recipe.md'), '# staged host recipe\n')
+  const publishRoute = routes.find((item) => item.path === '/ppt-workbench/user-effect/publish')
+  check('存在用户效果发布路由', Boolean(publishRoute))
+  const invalidationsBeforePublish = invalidations.length
+  const publishResponse = await callHandler(publishRoute, {
+    sourceDir: stagedSource,
+    name: 'Host 发布效果',
+    summary: '通过 Host 发布路由加入',
+  })
+  const publishBody = JSON.parse(publishResponse.text || '{}')
+  check('Host 路由发布成功', publishResponse.status === 200 && publishBody.ok === true
+    && /^效果U-[0-9A-F]{8}$/.test(publishBody.result && publishBody.result.effectId),
+  String(publishBody.error || publishResponse.status))
+  const publishEffect = publishBody.result && publishBody.result.effect
+  const userCatalogAfterPublish = JSON.parse(fs.readFileSync(path.join(userRoot, 'effect-catalog.json'), 'utf8'))
+  check('用户库记录 Host 发布的效果',
+    Boolean(publishEffect)
+    && userCatalogAfterPublish.effects.some((effect) => effect.id === publishEffect.id)
+    && fs.existsSync(path.join(userRoot, publishBody.result.effectDir, 'spec.json')))
+  const currentProvider = providers[0]
+  const skill3 = currentProvider ? await currentProvider.get({ name: 'ppt-effects' }) : null
+  check('发布后 skill 可见新用户效果', Boolean(skill3 && publishEffect && skill3.content.includes(publishEffect.id)))
+  check('发布触发 skill 缓存失效', invalidations.length > invalidationsBeforePublish)
 } finally {
   for (const disposer of disposers.reverse()) {
     try { disposer() } catch (_error) { /* ignore */ }
