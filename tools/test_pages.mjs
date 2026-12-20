@@ -976,7 +976,7 @@ const freeRootCatalog = mergeCatalog ? mergeCatalog(staticSample, {
 check(Boolean(freeRootCatalog)
   && (freeRootCatalog.effects.find((item) => item.id === '效果25') || {}).shotDir === 'effects/025_free',
   'previewRoot=free 时 shotDir 直接按 free-shot 相对路径接入')
-check(source.includes('catalogUi: false')
+check(source.includes('catalogUi: true')
   && source.includes('if (settings.catalogUi !== true)')
   && source.includes("fetch('/ppt-workbench/effect-catalog', { cache: 'no-store' })")
   && source.includes('setEffectList(merged.effects)')
@@ -986,6 +986,6 @@ check(source.includes('catalogUi: false')
   && !source.includes('return EFFECT_PREVIEWS.filter')
   && !source.includes('totalCount: EFFECT_PREVIEWS.length')
   && !source.includes('const list = EFFECT_PREVIEWS'),
-  '效果目录消费带默认关闭开关、/effect-catalog 读取和静态列表 fallback')
+  '效果目录消费默认开启、仍可关闭回退、/effect-catalog 读取与静态列表 fallback')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

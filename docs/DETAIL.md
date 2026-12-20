@@ -340,7 +340,7 @@ bundle 带客户端半 `client.js`：
    `/ppt-workbench/file`（save/delete/draft）、`/ppt-workbench/claim`（登记工作台会话）、
    `/ppt-workbench/question`（领取 Host 暂存的待答问题）、`/ppt-workbench/answer`（回答）。
   只接受工作区、桌面成品目录和 drafts 下的绝对路径。
-- **效果目录契约**：`/ppt-workbench/effect-catalog` 只读效果库的 `libraryRoot/effect-catalog.json` 并校验；工作台在「设置 → 高级」提供「动态读取效果库目录（实验）」开关（默认关闭），开启后只叠加 `workbench=ready` 条目，保留静态列表 fallback；学术 pending 与 `versions` 暂不消费。字段与接入决定见 [EFFECT-CATALOG.md](EFFECT-CATALOG.md)。
+- **效果目录契约**：`/ppt-workbench/effect-catalog` 只读效果库的 `libraryRoot/effect-catalog.json` 并校验；工作台在「设置 → 高级」提供「动态读取效果库目录（实验）」开关（默认开启，可关闭回退），开启后只叠加 `workbench=ready` 条目，保留静态列表 fallback；学术 pending 与 `versions` 暂不消费。字段与接入决定见 [EFFECT-CATALOG.md](EFFECT-CATALOG.md)。
 - **素材工具（free_kit）**：工作台内折叠面板，操作白名单为
   `list / shape / render / recolor / text / place / merge`；Host `/ppt-workbench/freekit`
   用参数数组调 `free-mode/free_kit.py`，不经过 shell。路径限制在工作区/桌面成品/drafts；

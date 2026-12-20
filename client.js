@@ -664,7 +664,7 @@ async function readJsonResponse(response, label) {
       previewPageSize: '12',
       fontSize: '14.5',
       preflightAsk: false,
-      catalogUi: false,
+      catalogUi: true,
     }
     const loadSettings = () => {
       try {
@@ -9347,7 +9347,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 h('span', { style: { minWidth: 0 } },
                   h('span', { style: { display: 'block', fontSize: 12.5, fontWeight: 600 } }, '动态读取效果库目录（实验）'),
                   h('span', { style: { display: 'block', fontSize: 11.5, lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)', marginTop: 2 } },
-                    '从 effect-catalog.json 读取 workbench=ready 条目；读取失败、路径不支持或条目未就绪时保留现有静态效果列表。默认关闭，确认预览正常后再开启。'),
+                    '从 effect-catalog.json 读取 workbench=ready 条目；读取失败、路径不支持或条目未就绪时保留现有静态效果列表。默认开启，也可以在这里关闭回退静态列表。'),
                 ),
               ),
               catalogNote ? h('p', { style: S.hint }, catalogNote) : null,

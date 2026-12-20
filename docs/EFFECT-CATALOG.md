@@ -90,9 +90,9 @@
 ## 当前实现范围
 
 - 已实现：`lib/effect-catalog.js` 的校验/读取；Host 路由 `/ppt-workbench/effect-catalog`；`tools/test_effect_catalog.mjs` 校验测试。
-- 已实现（2026-12-19）：工作台客户端在「设置 → 高级」增加「动态读取效果库目录（实验）」开关（**默认关闭**）；开启后只叠加 `status.workbench = ready` 的目录条目，现有静态效果列表作为 fallback 保留。目录读取失败、`previewRoot` 不在 `free/` 下、条目缺少可用预览路径时，不生成坏路径，回退静态列表。
+- 已实现（2026-12-19）：工作台客户端在「设置 → 高级」增加「动态读取效果库目录（实验）」开关（**默认开启，可关闭**）；开启后只叠加 `status.workbench = ready` 的目录条目，现有静态效果列表作为 fallback 保留。目录读取失败、`previewRoot` 不在 `free/` 下、条目缺少可用预览路径时，不生成坏路径，回退静态列表。
 - 接入决定：
   - `previewRoot` 相对 default-workspace；工作台去掉开头 `free/` 后拼 `shotDir`，走现有 `/ppt-workbench/free-shot`（当前 `free/previews` + `effects/...` → `previews/effects/...`）。
   - 已有 23 条动效保留工作台旧 id / 缩略图；`效果23` 通过 `libraryId: 023` 匹配并保留旧 id `023`；新增 ready 条目使用目录 id。`versions` 暂不消费，`效果19` 沿用静态双版本入口。
   - 学术 8 条当前 `workbench = pending`，继续保留静态学术列表；等库侧把学术预览并入预览包并改为 ready 后，无需再改工作台代码即可叠加。
-- 尚待人工验收：开启开关后的真实预览/详情；在验收前保持默认关闭。
+- 默认开启后仍保留开关与 fallback；改库或换机后建议刷新页面检查真实预览/详情。
