@@ -175,6 +175,7 @@ check(source.includes('className: \'w-content\''), '内容列有 w-content 标�
 check(source.includes('[data-view="drafts"] .w-content > *:not(.w-page-drafts)'), 'CSS 收口：草稿整页')
 check(source.includes('[data-view="results"] .w-content > *:not(.w-page-results)'), 'CSS 收口：成品整页')
 check(source.includes('[data-view="gallery"] .w-content > *:not(.w-page-gallery)'), 'CSS 收口：效果库整页')
+check(source.includes('[data-view="help"] .w-content > *:not(.w-page-help)'), 'CSS 收口：帮助整页')
 check(source.includes("view === 'gallery' ? h(PreviewGallery, {"), '主区渲染效果库整页')
 check(source.includes("view === 'results' ? h(ResultsPage, {"), '主区渲染成品整页')
 check(source.includes("view === 'drafts' ? h(DraftsModal, {"), '主区渲染草稿整页')
@@ -184,8 +185,24 @@ check(source.includes("MODES.map(([value, label]) => h('button'"), '第 1 步用
 const modeCardAt = source.indexOf("className: 'w-new-mark w-k-mode' }, '1. 选择模式'")
 const modeCard = source.slice(modeCardAt, modeCardAt + 1400)
 check(modeCardAt > 0 && !modeCard.includes('我的草稿'), '模式卡不再有「我的草稿」按钮')
-check(source.includes("className: 'w-help-card'") && source.includes('[data-view="new"] .w-help-card'),
-  '工作台设置 / 固定顺序标成帮助卡并在新建视图隐藏')
+check(source.includes("className: 'w-page-help w-help-card w-help-tabs'")
+  && source.includes("className: 'w-page-help w-help-card w-help-pane'")
+  && source.includes('[data-view="new"] .w-help-card'),
+  '帮助页分类容器/卡片已标类，新建视图隐藏')
+check(source.includes('const HELP_TABS = [') && source.includes("['guide', '快速上手']")
+  && source.includes("['settings', '工作台设置']") && source.includes("['tools', '底层工具']")
+  && source.includes("['support', '自检与文档']"),
+  '帮助页四个分类：快速上手 / 工作台设置 / 底层工具 / 自检与文档')
+check(source.includes("'data-help-tab': helpTab")
+  && source.includes('[data-help-tab="guide"] .w-content > .w-help-pane'),
+  '帮助页分类切换由 data-help-tab 驱动')
+check(source.includes("setView('help'); setNavActive('help'); setHelpTab('settings')"),
+  '顶栏「工作台设置」直达帮助页设置分类')
+check(source.includes('打开手动兜底面板') && source.includes("id: 'advanced-tools'"),
+  '帮助页底层工具提供手动兜底面板入口')
+check(source.includes('Object.fromEntries(') && source.includes('TOOL_GROUPS.map((group) => [group.title, true])'),
+  '帮助页底层工具默认折叠，搜索时展开')
+check(source.includes("'返回工作台'"), '帮助页保留返回工作台入口（窄屏隐藏侧栏时可用）')
 
 // 分步模型：每个模式自己的步骤 + 按 data-mode/data-step 收口卡片
 check(source.includes('const MODE_STEPS = {') && source.includes("key: 'effect'") && source.includes("key: 'material'"),

@@ -109,6 +109,12 @@ async function readJsonResponse(response, label) {
       ['6', '预览', '贴图或渲染结果给用户看，等确认'],
       ['7', '入库', '落盘 / git commit（用户说可存后）'],
     ]
+    const HELP_TABS = [
+      ['guide', '快速上手'],
+      ['settings', '工作台设置'],
+      ['tools', '底层工具'],
+      ['support', '自检与文档'],
+    ]
 
     const MODES = [
       ['motion', '动效模式'],
@@ -3442,7 +3448,7 @@ async function readJsonResponse(response, label) {
       const [settings, setSettings] = React.useState(loadSettings)
       const [effectList, setEffectList] = React.useState(() => EFFECT_PREVIEWS)
       const [catalogNote, setCatalogNote] = React.useState('')
-      const [showSettings, setShowSettings] = React.useState(false)
+      const [helpTab, setHelpTab] = React.useState('guide')
       const [navActive, setNavActive] = React.useState(() => uiRestore.navActive || viewToNav[initialView] || 'new')
       const [view, setView] = React.useState(initialView)
       const [step, setStep] = React.useState(() => uiRestore.step || 1)
@@ -3591,7 +3597,9 @@ async function readJsonResponse(response, label) {
         }
       }, [settings])
       const [query, setQuery] = React.useState('')
-      const [collapsed, setCollapsed] = React.useState({})
+      const [collapsed, setCollapsed] = React.useState(() => Object.fromEntries(
+        TOOL_GROUPS.map((group) => [group.title, true])
+      ))
       const [mode, setMode] = React.useState(() => uiRestore.mode || loadSettings().defaultMode)
       const [drafts, setDrafts] = React.useState(loadDrafts)
       const [showDrafts, setShowDrafts] = React.useState(false)
@@ -3983,7 +3991,6 @@ async function readJsonResponse(response, label) {
       const [jobIssues, setJobIssues] = React.useState([])
       const [preflightBusy, setPreflightBusy] = React.useState(false)
       const [jobFailed, setJobFailed] = React.useState(false)
-      const [toolsOpen, setToolsOpen] = React.useState(false)
       const [jobElapsed, setJobElapsed] = React.useState(0)
       const [jobTotal, setJobTotal] = React.useState(0)
       React.useEffect(() => {
@@ -7045,7 +7052,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         }))
         .filter((group) => group.tools.length > 0)
 
-      return h('div', { style: pageStyle, className: 'ppt-workbench', 'data-view': view, 'data-step': stepIndex, 'data-mode': mode },
+      return h('div', { style: pageStyle, className: 'ppt-workbench', 'data-view': view, 'data-step': stepIndex, 'data-mode': mode, 'data-help-tab': helpTab },
         showDrafts ? h(DraftsModal, {
           drafts,
           onClose: () => setShowDrafts(false),
@@ -7264,7 +7271,14 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           ${stepGateCss}
           .ppt-workbench[data-view="drafts"] .w-content > *:not(.w-page-drafts),
           .ppt-workbench[data-view="results"] .w-content > *:not(.w-page-results),
-          .ppt-workbench[data-view="gallery"] .w-content > *:not(.w-page-gallery) { display: none !important; }
+          .ppt-workbench[data-view="gallery"] .w-content > *:not(.w-page-gallery),
+          .ppt-workbench[data-view="help"] .w-content > *:not(.w-page-help) { display: none !important; }
+          .ppt-workbench[data-view="help"][data-help-tab="guide"] .w-content > .w-help-pane:not([data-help-pane="guide"]),
+          .ppt-workbench[data-view="help"][data-help-tab="settings"] .w-content > .w-help-pane:not([data-help-pane="settings"]),
+          .ppt-workbench[data-view="help"][data-help-tab="tools"] .w-content > .w-help-pane:not([data-help-pane="tools"]),
+          .ppt-workbench[data-view="help"][data-help-tab="support"] .w-content > .w-help-pane:not([data-help-pane="support"]) {
+            display: none !important;
+          }
           @media (max-width: 900px) {
             .ppt-workbench .w-rail {
               display: none !important;
@@ -7301,7 +7315,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           ['gallery', '效果库', '▦', () => { setNavActive('gallery'); setView('gallery'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0 }) }],
           ['drafts', '我的草稿', '▤', () => { setNavActive('drafts'); setView('drafts'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0 }) }],
           ['result', '最近成品', '◷', () => { setNavActive('result'); setView('results'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0 }) }],
-          ['help', '帮助', '?', () => { setNavActive('help'); setView('help'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' }) }],
+        ['help', '帮助', '?', () => { setNavActive('help'); setView('help'); setHelpTab('guide'); const scroller = document.querySelector('.ppt-workbench'); if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' }) }],
         ].map(([key, label, icon, action]) => h('button', {
           key, type: 'button', onClick: action,
           style: {
@@ -7410,7 +7424,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             type: 'button', style: S.button, 'data-tour': 'settings-open',
             title: '默认模式、预览页数、字号等参数',
             onClick: () => {
-              setView('help'); setNavActive('help'); setShowSettings(true)
+        setView('help'); setNavActive('help'); setHelpTab('settings')
               const scroller = document.querySelector('.ppt-workbench')
               if (scroller) scroller.scrollTo({ top: 0 })
             },
@@ -8670,10 +8684,33 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           openNote ? h('p', { style: S.hint }, openNote) : null,
           ) : null,
         ),
-        h('div', { style: S.card },
+        h('div', { style: S.card, className: 'w-page-help w-help-card w-help-tabs' },
           h('div', { style: S.cardHead },
-            h('span', { style: S.cardTitle, className: 'w-help-mark' }, '运行（实验）'),
-            h('span', { style: S.cardNote }, '先检测 Host 接口；这一步不会生成或改文件'),
+            h('span', { style: S.cardTitle }, '帮助与设置'),
+            h('span', { style: S.cardNote }, '按需选择分类；不确定先从「快速上手」开始'),
+            h('button', {
+              type: 'button', style: S.button,
+              onClick: () => {
+                setNavActive('new')
+                setView('new')
+                setStep(1)
+                const scroller = document.querySelector('.ppt-workbench')
+                if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' })
+              },
+            }, '返回工作台')),
+          h(Segmented, {
+            label: '帮助分类', options: HELP_TABS, value: helpTab, onChange: setHelpTab,
+          }),
+          h('p', { style: { ...S.hint, marginTop: 8 } },
+            helpTab === 'guide' ? '按流程顺序完成；第一次用建议先看一遍新手导引。'
+              : helpTab === 'settings' ? '默认模式、配色、版式与字号；高级里还有效果库路径和目录开关。'
+              : helpTab === 'tools' ? '底层脚本清单；日常流程一般不需要展开。'
+              : '工具找不到或报错时先自检；这里也放了文档、插件配置和 Host 诊断。'),
+        ),
+        h('div', { style: S.card, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'support' },
+          h('div', { style: S.cardHead },
+            h('span', { style: S.cardTitle }, 'Host 接口诊断（实验）'),
+            h('span', { style: S.cardNote }, '只检查 Host 接口；不会生成或改文件'),
           ),
           h('div', { style: S.actionsRow },
             h('button', {
@@ -8688,7 +8725,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               : `检测失败：${probe.text}`,
           ) : null,
         ),
-        advancedOpen ? h('div', null,
+        advancedOpen ? h('div', { id: 'advanced-tools' },
         h('div', { style: S.card },
           h('div', { style: S.cardHead },
             h('span', { style: S.cardTitle }, '助手操作记录 / 手动兜底'),
@@ -9250,18 +9287,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           )),
         ),
         ) : null,
-        h('div', { style: S.card, className: 'w-help-card' },
-          h('button', {
-            type: 'button',
-            style: S.groupButton,
-            'aria-expanded': showSettings,
-            onClick: () => setShowSettings((value) => !value),
-          },
-          h('span', { style: S.groupTitle }, '工作台设置'),
-          h('span', { style: S.groupNote }, '默认参数与外观；保存在本机'),
-          h('span', { style: S.chevron }, showSettings ? '▾' : '▸'),
-          ),
-          showSettings ? h('div', null,
+        h('div', { style: S.card, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'settings' },
+          h('div', { style: S.cardHead },
+            h('span', { style: S.cardTitle }, '工作台设置'),
+            h('span', { style: S.cardNote }, '默认参数与外观；保存在本机')),
+          h('div', null,
             h('div', { style: { display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4 } },
               h('span', { style: { fontSize: 10.5, opacity: 0.6 } }, '设置范围：'),
               h('button', { type: 'button', style: settingsAdvanced ? S.button : { ...S.button, ...S.segActive }, onClick: () => setSettingsAdvanced(false) }, '基础'),
@@ -9358,9 +9388,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 onClick: () => setSettings({ ...DEFAULT_SETTINGS }),
               }, '恢复默认'),
             ),
-          ) : null,
+          ),
         ),
-        h('div', { style: S.card, className: 'w-help-card' },
+        h('div', { style: S.card, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'guide' },
           h('div', { style: S.cardHead },
             h('span', { style: S.cardTitle }, '固定顺序'),
             h('button', { type: 'button', style: S.button, onClick: openTourMenu }, '重看新手导引'),
@@ -9371,34 +9401,55 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             h('span', { style: S.stepText }, text),
           )),
         ),
-        h('div', { style: S.card },
-          h('div', { style: S.cardHead },
-            h('span', { style: S.cardTitle, className: 'w-help-mark' }, '高级：底层工具与自检'),
-            h('button', { type: 'button', style: S.button, onClick: () => setToolsOpen((value) => !value) },
-              toolsOpen ? '收起' : '展开'),
+        h('div', { className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'tools', style: { display: 'flex', flexDirection: 'column', gap: 16 } },
+          h('div', { style: S.card },
+            h('div', { style: S.cardHead },
+              h('span', { style: S.cardTitle }, '底层工具'),
+              h('span', { style: S.cardNote }, '共 ' + toolCount + ' 个；可按名称/用途搜索，点分组展开'),
+            ),
+          ),
+          h('div', { style: S.searchRow },
+            h('input', {
+              type: 'search', value: query, style: S.input,
+              placeholder: '搜索工具：名称或用途（如 检查 / 模板）',
+              'aria-label': '搜索工具',
+              onChange: (event) => setQuery(event.target.value),
+            }),
+            query !== '' ? h('button', {
+              type: 'button', style: S.button, onClick: () => setQuery(''),
+            }, '清除') : null,
+          ),
+          groups.length === 0
+            ? h('div', { style: S.empty }, '没有匹配的工具。')
+            : groups.map((group) => h(ToolGroup, {
+              key: group.title,
+              group,
+              forceOpen: q !== '',
+              expanded: collapsed[group.title] !== true,
+              onToggle: () => setCollapsed((previous) => ({ ...previous, [group.title]: previous[group.title] !== true })),
+            })),
+          h('div', { style: S.card },
+            h('div', { style: S.cardHead },
+              h('span', { style: S.cardTitle }, '助手记录 / 手动兜底'),
+              h('span', { style: S.cardNote }, '高级操作，不常用；需要时再打开')),
+            h('p', { style: S.hint }, '需要手动处理素材、模板、排版或接缝时再打开；日常流程一般不用。'),
+            h('div', { style: S.actionsRow },
+              h('button', {
+                type: 'button', style: S.button,
+                onClick: () => {
+                  setAdvancedOpen(true)
+                  setView('new')
+                  setNavActive('new')
+                  setTimeout(() => {
+                    const target = document.getElementById('advanced-tools')
+                    if (target) target.scrollIntoView({ block: 'start' })
+                  }, 80)
+                },
+              }, '打开手动兜底面板'),
+            ),
           ),
         ),
-        toolsOpen ? h('div', { style: S.searchRow },
-          h('input', {
-            type: 'search', value: query, style: S.input,
-            placeholder: '搜索工具：名称或用途（如 检查 / 模板）',
-            'aria-label': '搜索工具',
-            onChange: (event) => setQuery(event.target.value),
-          }),
-          query !== '' ? h('button', {
-            type: 'button', style: S.button, onClick: () => setQuery(''),
-          }, '清除') : null,
-        ) : null,
-        toolsOpen ? (groups.length === 0
-          ? h('div', { style: S.empty }, '没有匹配的工具。')
-          : groups.map((group) => h(ToolGroup, {
-            key: group.title,
-            group,
-            forceOpen: q !== '',
-            expanded: collapsed[group.title] !== true,
-            onToggle: () => setCollapsed((previous) => ({ ...previous, [group.title]: previous[group.title] !== true })),
-          }))) : null,
-        h('div', { style: S.card },
+        h('div', { style: S.card, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'support' },
           h('div', { style: S.cardHead }, h('span', { style: S.cardTitle, className: 'w-help-mark' }, '自检与文档')),
           h('p', { style: S.sub }, '工具消失 / schema 报错 / 脚本找不到时，先跑自检，不要直接停用插件。'),
           h(CodeLine, { value: (WORKSPACE_DIR ? WORKSPACE_DIR + '\\tools\\workbench_healthcheck.cmd' : 'tools\\workbench_healthcheck.cmd') }),
