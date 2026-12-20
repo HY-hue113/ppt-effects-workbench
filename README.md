@@ -182,11 +182,11 @@ python tools\refresh_workbench_assets.py --skip-render   # 跳过所有 PowerPoi
 python tools\refresh_workbench_assets.py --check --visual   # 额外跑全量视觉矩阵对比
 
 python tools\refresh_effect_previews.py --check   # 单独只查效果预览帧
-python tools\refresh_effect_previews.py --apply   # 写入预览帧（需 PowerPoint，先备份）
+python tools\refresh_effect_previews.py --apply   # 写入预览帧（PPTX 需 PowerPoint；静态图源除外；先备份）
 ```
 
 - 默认会从效果库 `spec.preview` 重跑卡片缩略图、重渲染过期/缺失的素材预览、刷新过期/缺失的动效视频；检测到 `POWERPNT.EXE` 正在运行时会自动跳过所有 PowerPoint 步骤。
-- 效果预览帧由 `tools/refresh_effect_previews.py` 负责，也可通过上面 `--previews` 连带触发。自动范围是“只有一个参考件且页数=目录 frames”的动效基础帧（当前 18 个）；5 个多版本效果（基础与版本共 15 个目录）和学术 8 条需要先在 `tools/effect_preview_map.json` 的 `targets` 里补“目标目录 → 参考件 + 页码”，未确认前只报告、不覆盖。写入前会把旧帧备份到工作区 `tmp/preview-frame-backups/<时间>/`；检测到 `POWERPNT.EXE` 正在运行会跳过。
+- 效果预览帧由 `tools/refresh_effect_previews.py` 负责，也可通过上面 `--previews` 连带触发。`tools/effect_preview_map.json` 已写入效果库确认的 22 个 PPTX 目标（5 基础 + 10 版本 + 7 学术）和 1 个静态图源例外（配色总览，`exceptions.source_image`，转为 `p01.jpg`）；当前 `--check` 为 41 个目标全部最新、无待映射。未确认的映射仍只报告、不覆盖。写入前会把旧帧备份到工作区 `tmp/preview-frame-backups/<时间>/`；PPTX 目标检测到 `POWERPNT.EXE` 正在运行会跳过，静态图源不受影响。
 - 预览帧工具默认只读，`--apply` 才写入；字体变了但参考件时间没变时用 `--apply --force`。自动重建后仍需跑 `node tools\quality_gate.mjs` 并人工看图；视觉矩阵只做对比，基线更新仍需人工验收后单独执行。
 - 资产刷新链中的预览帧/缩略图/素材预览/视频脚本都读取 `PPT_EFFECTS_LIB` 和 `DSH_WORKSPACE`；父脚本会把当前配置传入，换库目录或工作区后不会只刷一半旧路径。
 - 其余库内维护脚本的库路径统一通过 `tools/workbench_paths.py` 解析（环境变量 > 保存配置 > 默认值）；需要换效果库时不用再改脚本里的绝对路径。

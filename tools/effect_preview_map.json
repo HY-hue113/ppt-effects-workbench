@@ -1,3 +1,100 @@
 {
-  "targets": {}
+  "_note": "效果库会话 2026-12-20 确认，工作台3 已写回。5 个基础 + 10 个版本 + 7 个学术为 PPTX 目标；配色总览由 exceptions 的静态图源处理（1 帧，转为 JPG，不需要 PowerPoint）。",
+  "targets": {
+    "effects/002_玻璃碎片": {
+      "reference": "effects/002_玻璃碎片/reference/效果2-长版.pptx",
+      "pages": "1-19"
+    },
+    "effects/011_中式滑转": {
+      "reference": "effects/011_中式滑转/reference/效果11-多图版.pptx",
+      "pages": "1-10"
+    },
+    "effects/013_模糊遮罩": {
+      "reference": "effects/013_模糊遮罩/reference/效果13-原始版.pptx",
+      "pages": "1-5"
+    },
+    "effects/017_纵横导航栏": {
+      "reference": "effects/017_纵横导航栏/reference/效果17-偏学术风版.pptx",
+      "pages": "1-20"
+    },
+    "effects/019_情景演绎双版本": {
+      "reference": "effects/019_情景演绎双版本/reference/参考件-免抠图版.pptx",
+      "pages": "1-13"
+    },
+    "effects/002_玻璃碎片/短版": {
+      "reference": "effects/002_玻璃碎片/reference/效果2.pptx",
+      "pages": "1-3"
+    },
+    "effects/002_玻璃碎片/长版": {
+      "reference": "effects/002_玻璃碎片/reference/效果2-长版.pptx",
+      "pages": "1-19"
+    },
+    "effects/011_中式滑转/多图版": {
+      "reference": "effects/011_中式滑转/reference/效果11-多图版.pptx",
+      "pages": "1-10"
+    },
+    "effects/011_中式滑转/普通版": {
+      "reference": "effects/011_中式滑转/reference/效果11.pptx",
+      "pages": "1-5"
+    },
+    "effects/013_模糊遮罩/标准版": {
+      "reference": "effects/013_模糊遮罩/reference/效果13.pptx",
+      "pages": "1-5"
+    },
+    "effects/013_模糊遮罩/原始版": {
+      "reference": "effects/013_模糊遮罩/reference/效果13-原始版.pptx",
+      "pages": "1-5"
+    },
+    "effects/017_纵横导航栏/经典版": {
+      "reference": "effects/017_纵横导航栏/reference/效果17.pptx",
+      "pages": "1-20"
+    },
+    "effects/017_纵横导航栏/偏学术风版": {
+      "reference": "effects/017_纵横导航栏/reference/效果17-偏学术风版.pptx",
+      "pages": "1-20"
+    },
+    "effects/019_情景演绎双版本/免抠图版": {
+      "reference": "effects/019_情景演绎双版本/reference/参考件-免抠图版.pptx",
+      "pages": "1-13"
+    },
+    "effects/019_情景演绎双版本/抠图版": {
+      "reference": "effects/019_情景演绎双版本/reference/参考件-抠图版.pptx",
+      "pages": "1-13"
+    },
+    "effects/academic/学术导航0": {
+      "reference": "effects/academic/学术导航0/reference/学术导航0-纵横导航栏-偏学术.pptx",
+      "pages": "1,9"
+    },
+    "effects/academic/学术模板1/导航栏1": {
+      "reference": "effects/academic/templates/学术模板1/reference/学术蓝-导航栏1-可编辑模板.pptx",
+      "pages": "1,7"
+    },
+    "effects/academic/学术模板1/导航栏2": {
+      "reference": "effects/academic/templates/学术模板1/reference/学术蓝-导航栏2-可编辑模板.pptx",
+      "pages": "1,7"
+    },
+    "effects/academic/学术模板1/导航栏3": {
+      "reference": "effects/academic/templates/学术模板1/reference/学术蓝-导航栏3-可编辑模板.pptx",
+      "pages": "1,7"
+    },
+    "effects/academic/学术模板1/导航栏4": {
+      "reference": "effects/academic/templates/学术模板1/reference/学术蓝-导航栏4-可编辑模板.pptx",
+      "pages": "1,7"
+    },
+    "effects/academic/学术模板1/导航栏5": {
+      "reference": "effects/academic/templates/学术模板1/reference/学术蓝-导航栏5-可编辑模板.pptx",
+      "pages": "1,7"
+    },
+    "effects/academic/学术模板1/导航栏6": {
+      "reference": "effects/academic/templates/学术模板1/reference/学术蓝-导航栏6-可编辑模板.pptx",
+      "pages": "1,7"
+    }
+  },
+  "exceptions": {
+    "effects/academic/配色总览": {
+      "source_image": "palette-tools/preview/配色预览.png",
+      "frames": 1,
+      "note": "静态图源；refresh_effect_previews.py 将其转为 p01.jpg（1 帧），不需要 PowerPoint。"
+    }
+  }
 }

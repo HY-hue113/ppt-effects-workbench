@@ -4,7 +4,7 @@
 默认只读检查：
   python tools/refresh_effect_previews.py --check
 
-写入（需要本机 PowerPoint）：
+写入（PPTX 参考件需要本机 PowerPoint；静态图源不需要）：
   python tools/refresh_effect_previews.py --apply
   python tools/refresh_effect_previews.py --apply --force   # 字体变化但参考件时间没变时
 
@@ -23,6 +23,15 @@
 
   reference 是效果库根部起的相对路径；pages 可省略（默认按参考件全部页，须与目录
   frames 相同），也可写 [1, 2] 或 "1-3,7"；输出目录仍按顺序写 p01.jpg、p02.jpg。
+
+  exceptions 里的静态图源按 1 帧图处理：
+  {
+    "exceptions": {
+      "effects/academic/配色总览": {
+        "source_image": "palette-tools/preview/配色预览.png"
+      }
+    }
+  }
 
 边界：
   - 不写效果库、不改视觉基线、不改素材源；
@@ -155,10 +164,28 @@ def load_mapping() -> tuple[dict, list[str]]:
     targets = data.get("targets")
     if not isinstance(targets, dict):
         return {}, ["effect_preview_map.json 缺少 targets 对象"]
+    mapping = {}
     for key, value in targets.items():
         if not isinstance(value, dict):
             problems.append("映射不是对象：" + str(key))
-    return {normalize_rel(str(key)): value for key, value in targets.items() if isinstance(value, dict)}, problems
+            continue
+        mapping[normalize_rel(str(key))] = value
+    exceptions = data.get("exceptions")
+    if exceptions is not None and not isinstance(exceptions, dict):
+        problems.append("effect_preview_map.json 的 exceptions 不是对象")
+    elif isinstance(exceptions, dict):
+        for key, value in exceptions.items():
+            if not isinstance(value, dict):
+                problems.append("例外映射不是对象：" + str(key))
+                continue
+            if not value.get("source_image"):
+                continue
+            normalized = normalize_rel(str(key))
+            if normalized in mapping:
+                problems.append("目标同时出现在 targets 与 exceptions：" + normalized)
+                continue
+            mapping[normalized] = value
+    return mapping, problems
 
 
 def target_dir(preview_root: Path, rel: str) -> Path:
@@ -169,17 +196,21 @@ def target_dir(preview_root: Path, rel: str) -> Path:
 
 
 def resolve_reference(lib: Path, raw: str) -> Path:
+    return resolve_library_file(lib, raw, "参考件")
+
+
+def resolve_library_file(lib: Path, raw: str, what: str) -> Path:
     text = normalize_rel(raw)
     if not text:
-        raise ValueError("缺少 reference")
+        raise ValueError("缺少" + what)
     if Path(text).is_absolute() or ".." in PurePosixPath(text).parts:
-        raise ValueError("reference 必须是效果库内的相对路径：" + raw)
+        raise ValueError(what + "必须是效果库内的相对路径：" + raw)
     root = lib.resolve()
     ref = (lib / text).resolve()
     if root != ref and root not in ref.parents:
-        raise ValueError("reference 越出效果库：" + raw)
+        raise ValueError(what + "越出效果库：" + raw)
     if not ref.is_file():
-        raise ValueError("参考件不存在：" + raw)
+        raise ValueError(what + "不存在：" + raw)
     return ref
 
 
@@ -213,6 +244,42 @@ def plan(lib: Path, ws: Path, catalog: dict, mapping: dict, force: bool):
             source = None
             ref = None
             pages = None
+            if mapping_entry is not None and mapping_entry.get("source_image"):
+                used_map.add(rel)
+                source = "static-image"
+                try:
+                    static_image = resolve_library_file(
+                        lib, str(mapping_entry.get("source_image") or ""), "静态图源")
+                    if frames != 1:
+                        raise ValueError("静态图源目标只能登记 1 帧")
+                    target = target_dir(preview_root, rel)
+                except Exception as error:
+                    problems.append("%s：%s" % (label, error))
+                    continue
+                eligible += 1
+                try:
+                    expected = [target / "p01.jpg"]
+                    missing = [str(path.relative_to(preview_root)) for path in expected if not path.exists()]
+                    older = []
+                    for path in expected:
+                        if path.exists() and path.stat().st_mtime < static_image.stat().st_mtime:
+                            older.append(str(path.relative_to(preview_root)))
+                    stale = force or bool(missing) or bool(older)
+                except Exception as error:
+                    problems.append("%s：预览目录检查失败（%s）" % (label, error))
+                    continue
+                if stale:
+                    jobs.append({
+                        "label": label,
+                        "category": category,
+                        "target": target,
+                        "source_image": static_image,
+                        "frames": frames,
+                        "source": source,
+                        "missing": missing,
+                        "older": older,
+                    })
+                continue
             if mapping_entry is not None:
                 used_map.add(rel)
                 source = "map"
@@ -322,11 +389,23 @@ def apply_jobs(ws: Path, jobs: list[dict], env: dict) -> list[str]:
     backup_root = backup_targets(ws, jobs)
     tmp_root = ws / "tmp" / "preview-render"
     tmp_root.mkdir(parents=True, exist_ok=True)
+    image_jobs = [job for job in jobs if job.get("source_image")]
+    render_jobs = [job for job in jobs if not job.get("source_image")]
+    print("旧帧备份:", backup_root)
+    for job in image_jobs:
+        try:
+            target = job["target"]
+            target.mkdir(parents=True, exist_ok=True)
+            with Image.open(job["source_image"]) as image:
+                image.convert("RGB").save(target / "p01.jpg", "JPEG", quality=82, optimize=True)
+            print("OK %s（静态图源）-> %s（1 帧）" % (job["label"], target), flush=True)
+        except Exception as error:
+            failures.append("%s：静态图源写帧失败（%s）" % (job["label"], error))
+            print("FAIL 静态图源:", error, flush=True)
     groups: dict[tuple, dict] = {}
-    for job in jobs:
+    for job in render_jobs:
         key = (str(job["reference"]), tuple(job["pages"]))
         groups.setdefault(key, {"reference": job["reference"], "pages": job["pages"], "jobs": []})["jobs"].append(job)
-    print("旧帧备份:", backup_root)
     for group in groups.values():
         started = time.perf_counter()
         try:
@@ -356,7 +435,7 @@ def main() -> int:
     _utf8_stdio()
     parser = argparse.ArgumentParser(description="按参考件安全重建效果预览帧（不改效果库/基线）")
     parser.add_argument("--check", action="store_true", help="只读检查（默认）")
-    parser.add_argument("--apply", action="store_true", help="写入预览帧，需要 PowerPoint；写入前自动备份")
+    parser.add_argument("--apply", action="store_true", help="写入预览帧；PPTX 目标需要 PowerPoint，写入前自动备份")
     parser.add_argument("--force", action="store_true", help="强制重建可自动判定的目标（字体变化时用）")
     parser.add_argument("--skip-render", action="store_true", help="不调用 PowerPoint")
     args = parser.parse_args()
@@ -402,10 +481,17 @@ def main() -> int:
         return 1 if (jobs or any(needs.values()) or problems) else 0
     if not jobs:
         return 1 if (any(needs.values()) or problems) else 0
-    if args.skip_render or powerpoint_running():
-        print("SKIP 需要 PowerPoint；请关闭 PowerPoint 后重跑 --apply（当前未写入任何帧）")
+    image_jobs = [job for job in jobs if job.get("source_image")]
+    render_jobs = [job for job in jobs if not job.get("source_image")]
+    render_allowed = not args.skip_render and not powerpoint_running()
+    failures = []
+    if not render_allowed and render_jobs:
+        if image_jobs:
+            failures.extend(apply_jobs(ws, image_jobs, env))
+        print("SKIP 需要 PowerPoint：%d 个 PPTX 目标未写入；静态图源%s" % (
+            len(render_jobs), "已处理" if image_jobs else "未处理"))
         return 1
-    failures = apply_jobs(ws, jobs, env)
+    failures.extend(apply_jobs(ws, jobs if render_allowed else image_jobs, env))
     if failures:
         print("有失败项，已写目标的旧帧已备份，请检查后重跑。")
     print("注意：预览帧已写入，视觉基线和效果库源文件未动；请人工看图验收，再按流程更新视频/缩略图。")
