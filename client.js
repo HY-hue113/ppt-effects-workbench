@@ -4066,6 +4066,11 @@ async function readJsonResponse(response, label) {
       const [authoringAsk, setAuthoringAsk] = React.useState(false)
       const [authoringBusy, setAuthoringBusy] = React.useState(false)
       const [authoringNote, setAuthoringNote] = React.useState('')
+      const [libraryUpdateOpen, setLibraryUpdateOpen] = React.useState(false)
+      const [libraryUpdatePath, setLibraryUpdatePath] = React.useState('')
+      const [libraryUpdateResult, setLibraryUpdateResult] = React.useState(null)
+      const [libraryUpdateBusy, setLibraryUpdateBusy] = React.useState(false)
+      const [libraryUpdateNote, setLibraryUpdateNote] = React.useState('')
       const [demoNote, setDemoNote] = React.useState('')
       const [tasks, setTasks] = React.useState([])
       const [jobQueue, setJobQueue] = React.useState([])
@@ -5969,6 +5974,65 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setAuthoringBusy(false)
         }
       }
+      const openLibraryUpdate = () => {
+        setLibraryUpdateNote('')
+        setLibraryUpdateResult(null)
+        setLibraryUpdateOpen(true)
+      }
+      const chooseLibraryUpdateFolder = async () => {
+        if (libraryUpdateBusy) return
+        if (typeof props.pickDirectory !== 'function') {
+          setLibraryUpdateNote('当前环境不能选择文件夹；请把套件 zip 或解压目录路径粘到输入框。')
+          return
+        }
+        setLibraryUpdateBusy(true)
+        setLibraryUpdateNote('')
+        try {
+          const selected = await props.pickDirectory()
+          if (selected) {
+            setLibraryUpdatePath(String(selected))
+            setLibraryUpdateResult(null)
+          }
+        } catch (error) {
+          setLibraryUpdateNote('选择目录失败：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setLibraryUpdateBusy(false)
+        }
+      }
+      const runLibraryUpdate = async (confirm) => {
+        if (libraryUpdateBusy) return
+        const suitePath = String(libraryUpdatePath || '').trim()
+        if (!suitePath) {
+          setLibraryUpdateNote('请先填写本地套件 zip 或解压目录路径。')
+          return
+        }
+        if (confirm && activeSessionBusy) {
+          setLibraryUpdateNote('当前会话还在运行；请先等它结束再更新效果库。')
+          return
+        }
+        setLibraryUpdateBusy(true)
+        setLibraryUpdateNote('')
+        try {
+          const response = await fetch('/ppt-workbench/library/update', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ suitePath, confirm }),
+          })
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || !payload || payload.ok !== true) {
+            throw new Error((payload && payload.error) || ('HTTP ' + response.status))
+          }
+          if (!payload.result) throw new Error('Host 未返回更新结果')
+          setLibraryUpdateResult(payload.result)
+          if (payload.result.applied) {
+            setFeedback('基础库已更新；请刷新页面读取新的效果目录和预览。')
+          }
+        } catch (error) {
+          setLibraryUpdateNote('更新请求失败：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setLibraryUpdateBusy(false)
+        }
+      }
       React.useEffect(() => {
         if (!generating) return undefined
         const timer = setInterval(() => setClockTick((value) => value + 1), 1000)
@@ -7372,6 +7436,88 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             ),
           )
         ) : null,
+        libraryUpdateOpen ? h('div', {
+          style: {
+            position: 'fixed', inset: 0, zIndex: 5000, padding: 20,
+            background: 'rgba(12,20,32,.58)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center',
+          },
+          role: 'dialog', 'aria-modal': 'true', 'aria-label': '更新效果库',
+        },
+          h('div', {
+            style: {
+              width: 'min(680px, calc(100vw - 40px))', maxHeight: 'calc(100vh - 40px)',
+              overflowY: 'auto', borderRadius: 14, padding: 20,
+              background: 'var(--dsw-alias-bg-primary, #fff)',
+              color: 'var(--dsw-alias-label-primary, #111)',
+              boxShadow: '0 24px 80px rgba(0,0,0,.45)',
+            },
+          },
+            h('h3', { style: { margin: '0 0 8px', fontSize: 18 } }, '更新效果库'),
+            h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
+              '使用本地 suite zip 或已解压的套件目录，只更新基础库和工作台预览；用户库和用户预览保留。插件本体与 ppt-master 技能不在这里更新。'),
+            setupConfig && !(setupConfig.baseLibraryRoot && setupConfig.userLibraryRoot)
+              ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', whiteSpace: 'normal' } },
+                '当前未启用基础库/用户库三层模式；请先配置或安装三层库，更新工具只能在三层库模式下使用。')
+              : null,
+            h('div', { style: S.fieldLabel }, '套件 zip 或解压目录'),
+            h('input', {
+              value: libraryUpdatePath,
+              style: S.fieldInput,
+              placeholder: 'D:\\Downloads\\dsh-ppt-suite-1.1.0.zip 或解压目录',
+              onChange: (event) => {
+                setLibraryUpdatePath(event.target.value)
+                setLibraryUpdateResult(null)
+                setLibraryUpdateNote('')
+              },
+              disabled: libraryUpdateBusy,
+            }),
+            h('div', { style: { ...S.actionsRow, marginTop: 10 } },
+              h('button', {
+                type: 'button', style: S.button,
+                disabled: libraryUpdateBusy || !libraryUpdatePath.trim(),
+                onClick: () => runLibraryUpdate(false),
+              }, libraryUpdateBusy ? '处理中…' : '检查更新'),
+              typeof props.pickDirectory === 'function' ? h('button', {
+                type: 'button', style: S.button,
+                disabled: libraryUpdateBusy,
+                onClick: chooseLibraryUpdateFolder,
+              }, '选择解压目录') : null,
+              libraryUpdateResult && libraryUpdateResult.applied !== true ? h('button', {
+                type: 'button', style: S.primary, disabled: libraryUpdateBusy,
+                onClick: () => runLibraryUpdate(true),
+              }, '确认更新') : null,
+              h('button', {
+                type: 'button', style: S.button, disabled: libraryUpdateBusy,
+                onClick: () => setLibraryUpdateOpen(false),
+              }, '关闭'),
+            ),
+            libraryUpdateNote ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)' }, role: 'alert' }, libraryUpdateNote) : null,
+            libraryUpdateResult
+              ? h('div', { style: { ...S.card, marginTop: 12 } },
+                h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
+                  libraryUpdateResult.applied
+                    ? `已更新基础库：${libraryUpdateResult.fromVersion || '?'} → ${libraryUpdateResult.toVersion || '?'}。`
+                    : `计划：基础库 ${libraryUpdateResult.fromVersion || '?'} → ${libraryUpdateResult.toVersion || '?'}；套件 ${libraryUpdateResult.suiteVersion || '?'}；预览 ${libraryUpdateResult.previewFiles} 个文件。尚未写入。`),
+                libraryUpdateResult.applied
+                  ? h('p', { style: { ...S.hint, whiteSpace: 'normal', wordBreak: 'break-all' } },
+                    `旧基础库备份：${libraryUpdateResult.backupBase || '—'}；预览旧文件备份：${libraryUpdateResult.previewBackupRoot || '无覆盖文件'}。请刷新页面读取新效果。`)
+                  : h('p', { style: { ...S.hint, whiteSpace: 'normal' } },
+                    '用户库和用户预览会保留；插件本体和 ppt-master 技能不在这里更新。点「确认更新」后才会替换基础库、覆盖预览并重建有效库。'),
+                Array.isArray(libraryUpdateResult.warnings) && libraryUpdateResult.warnings.length
+                  ? h('p', { style: { ...S.hint, whiteSpace: 'normal' } }, libraryUpdateResult.warnings.join('；'))
+                  : null,
+                libraryUpdateResult.applied
+                  ? h('div', { style: { ...S.actionsRow, marginTop: 8 } },
+                    h('button', {
+                      type: 'button', style: S.button,
+                      onClick: () => window.location.reload(),
+                    }, '刷新页面'))
+                  : null,
+              )
+              : h('p', { style: { ...S.hint, whiteSpace: 'normal' } }, '先填本地套件路径并点「检查更新」；检查不会写入。'),
+          )
+        ) : null,
         showDrafts ? h(DraftsModal, {
           drafts,
           onClose: () => setShowDrafts(false),
@@ -7851,6 +7997,12 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             onClick: openAuthoring,
             disabled: authoringBusy,
           }, '学习模板'),
+          h('button', {
+            type: 'button', style: S.button,
+            title: '检查并更新基础效果库（本地套件包；先检查，再确认写入）',
+            onClick: openLibraryUpdate,
+            disabled: libraryUpdateBusy,
+          }, '更新效果库'),
           h('span', { style: S.cardNote }, settings.preflightAsk !== false
             ? '第一次用先看「? 引导」；开工前集中确认，生成中不再逐项停（保存前仍问）'
             : '第一次用先看「? 引导」；写正文前仍会先问四要素'),

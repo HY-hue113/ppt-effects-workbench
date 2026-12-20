@@ -1079,5 +1079,14 @@ check(source.includes("'学习模板'")
   && source.includes('以完全权限开始')
   && source.includes("authoringAsk ? h('div'"),
   '工作台顶部提供作者学习入口：先完全权限确认，再创建 ppt-effects-author 会话')
+check(source.includes("'更新效果库'")
+  && source.includes("fetch('/ppt-workbench/library/update'")
+  && source.includes('body: JSON.stringify({ suitePath, confirm })')
+  && source.includes('onClick: () => runLibraryUpdate(false)')
+  && source.includes('onClick: () => runLibraryUpdate(true)')
+  && source.includes("'检查更新'")
+  && source.includes("'确认更新'")
+  && source.includes("libraryUpdateOpen ? h('div'"),
+  '工作台提供基础库更新入口：先检查、再确认写入，使用 Host 更新路由')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1
