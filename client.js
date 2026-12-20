@@ -628,7 +628,13 @@ async function readJsonResponse(response, label) {
       // free-shot 以 workspace/free 为根；目录的 previewRoot 相对 workspace。
       const previewBase = root === 'free' ? '' : (root.startsWith('free/') ? root.slice(5) : null)
       const previewSupported = previewBase !== null
-      const effects = Array.isArray(staticList) ? staticList.slice() : []
+      const hiddenBaseIds = new Set(Array.isArray(catalog && catalog.baseDeletions) ? catalog.baseDeletions : [])
+      const hiddenBaseDisplayIds = new Set(Array.isArray(catalog && catalog.baseDeletionDisplayIds)
+        ? catalog.baseDeletionDisplayIds
+        : [])
+      const effects = (Array.isArray(staticList) ? staticList.slice() : []).filter((item) => item
+        && !hiddenBaseIds.has(item.catalogId) && !hiddenBaseIds.has(item.id)
+        && !hiddenBaseDisplayIds.has(item.id))
       const entries = catalog && Array.isArray(catalog.effects) ? catalog.effects : []
       let ready = 0
       let applied = 0
@@ -680,6 +686,8 @@ async function readJsonResponse(response, label) {
           summary: entry.summary || (legacy && legacy.summary) || '',
           frames,
           shotDir,
+          layer: entry.layer || (legacy && legacy.layer) || 'base',
+          ...(entry.baseOverride === true ? { baseOverride: true } : {}),
           ...(catalogVersions.length ? { versions: catalogVersions } : {}),
         }
         if (baseIndex >= 0) {
@@ -4238,6 +4246,9 @@ async function readJsonResponse(response, label) {
       const [libraryStatus, setLibraryStatus] = React.useState(null)
       const [libraryStatusBusy, setLibraryStatusBusy] = React.useState(false)
       const [libraryStatusNote, setLibraryStatusNote] = React.useState('')
+      const [baseVisibilityId, setBaseVisibilityId] = React.useState('')
+      const [baseVisibilityBusy, setBaseVisibilityBusy] = React.useState(false)
+      const [baseVisibilityNote, setBaseVisibilityNote] = React.useState('')
       const [remoteRelease, setRemoteRelease] = React.useState(null)
       const [remoteNote, setRemoteNote] = React.useState('')
       const [authorDraftsOpen, setAuthorDraftsOpen] = React.useState(false)
@@ -4246,6 +4257,7 @@ async function readJsonResponse(response, label) {
       const [authorDraftsNote, setAuthorDraftsNote] = React.useState('')
       const [authorDraftConfirm, setAuthorDraftConfirm] = React.useState('')
       const [authorDraftFocus, setAuthorDraftFocus] = React.useState(null)
+      const [authorDraftBaseTarget, setAuthorDraftBaseTarget] = React.useState('')
       const [demoNote, setDemoNote] = React.useState('')
       const [tasks, setTasks] = React.useState([])
       const [jobQueue, setJobQueue] = React.useState([])
@@ -6160,6 +6172,14 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             throw new Error((payload && payload.error) || ('HTTP ' + response.status))
           }
           setLibraryStatus(payload.status)
+          const baseEffects = payload.status.base && Array.isArray(payload.status.base.effects)
+            ? payload.status.base.effects
+            : []
+          setBaseVisibilityId((previous) => (
+            baseEffects.some((effect) => effect.id === previous)
+              ? previous
+              : (baseEffects[0] ? baseEffects[0].id : '')
+          ))
         } catch (error) {
           setLibraryStatus(null)
           setLibraryStatusNote('库状态读取失败：' + (error && error.message ? error.message : String(error)))
@@ -6172,8 +6192,51 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         setLibraryUpdateResult(null)
         setRemoteRelease(null)
         setRemoteNote('')
+        setBaseVisibilityId('')
+        setBaseVisibilityNote('')
         setLibraryUpdateOpen(true)
         void loadLibraryStatus()
+      }
+      const toggleBaseVisibility = async () => {
+        if (baseVisibilityBusy || !libraryStatus) return
+        const baseEffects = libraryStatus.base && Array.isArray(libraryStatus.base.effects)
+          ? libraryStatus.base.effects
+          : []
+        const selected = baseEffects.find((effect) => effect.id === baseVisibilityId)
+        if (!selected) {
+          setBaseVisibilityNote('请先选择一个基础效果。')
+          return
+        }
+        const hiddenIds = libraryStatus.user && Array.isArray(libraryStatus.user.baseDeletions)
+          ? libraryStatus.user.baseDeletions
+          : []
+        const currentlyHidden = hiddenIds.includes(selected.id)
+        const willHide = !currentlyHidden
+        const verb = willHide ? '隐藏' : '恢复显示'
+        if (!window.confirm(verb + '基础效果「' + selected.id + ' · ' + selected.name + '」？\n'
+          + (willHide
+            ? '基础库文件不会删除；它会从有效目录移除并重建有效库，之后可以再恢复。'
+            : '它会重新出现在有效目录，并重建有效库。'))) return
+        setBaseVisibilityBusy(true)
+        setBaseVisibilityNote('')
+        try {
+          const response = await fetch('/ppt-workbench/base-effect/visibility', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ effectId: selected.id, hidden: willHide }),
+          })
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || !payload || payload.ok !== true) {
+            throw new Error((payload && payload.error) || ('HTTP ' + response.status))
+          }
+          setBaseVisibilityNote('已' + verb + '：' + selected.id + '。刷新工作台后效果库列表更新。')
+          setFeedback('基础效果可见性已修改；请刷新页面读取新的效果目录。')
+          await loadLibraryStatus()
+        } catch (error) {
+          setBaseVisibilityNote('操作失败：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setBaseVisibilityBusy(false)
+        }
       }
       const chooseLibraryUpdateFolder = async () => {
         if (libraryUpdateBusy) return
@@ -6287,6 +6350,19 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
       }
       const authorDraftLayersReady = Boolean(setupConfig
         && setupConfig.baseLibraryRoot && setupConfig.userLibraryRoot)
+      const baseVisibilityEffects = libraryStatus && libraryStatus.base && Array.isArray(libraryStatus.base.effects)
+        ? libraryStatus.base.effects
+        : []
+      const baseVisibilityHiddenIds = new Set(libraryStatus && libraryStatus.user
+        && Array.isArray(libraryStatus.user.baseDeletions)
+        ? libraryStatus.user.baseDeletions
+        : [])
+      const authorDraftBaseChoices = baseVisibilityEffects.length
+        ? baseVisibilityEffects.filter((effect) => !baseVisibilityHiddenIds.has(effect.id))
+        : (Array.isArray(effectList) ? effectList : []).filter((item) => item && item.layer !== 'user')
+      const baseVisibilitySelected = baseVisibilityEffects.find((effect) => effect.id === baseVisibilityId) || null
+      const baseVisibilitySelectedHidden = Boolean(baseVisibilitySelected
+        && baseVisibilityHiddenIds.has(baseVisibilitySelected.id))
       const loadAuthorDrafts = async (keepNote = false) => {
         setAuthorDraftsBusy(true)
         if (!keepNote) setAuthorDraftsNote('')
@@ -6307,6 +6383,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         if (!draft) return
         setAuthorDraftsNote('')
         setAuthorDraftConfirm('')
+        setAuthorDraftBaseTarget('')
         setAuthorDraftFocus(draft)
         setAuthorDraftsOpen(true)
       }
@@ -6323,6 +6400,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         setAuthorDraftsBusy(true)
         setAuthorDraftsNote('')
         try {
+          const baseTarget = draft.publishedEffectId ? '' : String(authorDraftBaseTarget || '').trim()
           const body = {
             sourceDir: draft.sourceDir,
             name: draft.name,
@@ -6331,6 +6409,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             kind: draft.kind,
           }
           if (draft.publishedEffectId) body.effectId = draft.publishedEffectId
+          if (baseTarget) body.baseEffectId = baseTarget
           const response = await fetch('/ppt-workbench/user-effect/publish', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
@@ -6341,12 +6420,13 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             throw new Error((payload && payload.error) || ('HTTP ' + response.status))
           }
           if (!payload.result || !payload.result.effectId) throw new Error('Host 未返回用户效果 ID')
-          const verb = draft.publishedEffectId ? '更新' : '入库'
+          const verb = draft.publishedEffectId ? '更新' : (baseTarget ? '覆盖' : '入库')
           setAuthorDraftConfirm('')
           setAuthorDraftsNote(`已${verb}：${payload.result.effectId}（${payload.result.effect.name}）。刷新工作台后查看。`)
           await loadAuthorDrafts(true)
           setAuthorDraftsOpen(false)
           setAuthorDraftFocus(null)
+          setAuthorDraftBaseTarget('')
         } catch (error) {
           setAuthorDraftsNote('草稿入库失败：' + (error && error.message ? error.message : String(error)))
         } finally {
@@ -7801,8 +7881,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal' } },
                   '用户库：' + libraryStatus.user.effectCount + ' 个 / catalog v'
                     + String(libraryStatus.user.catalogVersion)
-                    + '；有效库：基础 ' + libraryStatus.effective.baseEffects
-                    + ' + 用户 ' + libraryStatus.effective.userEffects
+                    + '；有效库：' + libraryStatus.effective.effectiveEffects + ' 个'
+                    + '（隐藏基础 ' + libraryStatus.effective.baseDeletions
+                    + '，覆盖基础 ' + libraryStatus.effective.baseOverrides + '）'
                     + '；生成于 ' + String(libraryStatus.effective.generatedAt || '').replace('T', ' ').slice(0, 19)),
                 h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal', wordBreak: 'break-all' } },
                   '基础库路径：' + libraryStatus.base.root),
@@ -7815,6 +7896,52 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                   onClick: () => { void loadLibraryStatus() },
                 }, libraryStatusBusy ? '读取中…' : '刷新库状态'),
               ),
+            ),
+            h('div', { style: { ...S.card, marginBottom: 12 } },
+              h('div', { style: S.cardHead },
+                h('span', { style: S.cardTitle }, '基础效果可见性'),
+                h('span', { style: S.cardNote }, '只写用户层，不改基础库文件')),
+              h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
+                '隐藏后该效果会从有效目录移除，但基础库文件保留，之后可以恢复；覆盖请用作者草稿详情里的「覆盖基础效果」。'),
+              baseVisibilityEffects.length === 0
+                ? h('p', { style: S.hint }, '请先刷新库状态，加载基础效果列表。')
+                : h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
+                  h('select', {
+                    value: baseVisibilityId,
+                    style: S.fieldInput,
+                    disabled: baseVisibilityBusy || libraryStatusBusy,
+                    'aria-label': '选择基础效果',
+                    onChange: (event) => setBaseVisibilityId(event.target.value),
+                  },
+                  baseVisibilityEffects.map((effect) => h('option', {
+                    key: effect.id,
+                    value: effect.id,
+                  }, effect.id + ' · ' + effect.name + (baseVisibilityHiddenIds.has(effect.id) ? '【已隐藏】' : ''))),
+                  ),
+                  h('div', { style: S.actionsRow },
+                    h('button', {
+                      type: 'button', style: S.button,
+                      disabled: baseVisibilityBusy || libraryStatusBusy || !baseVisibilitySelected,
+                      onClick: () => { void toggleBaseVisibility() },
+                    }, baseVisibilityBusy ? '处理中…' : (baseVisibilitySelectedHidden ? '恢复显示' : '隐藏')),
+                  ),
+                  h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal' } },
+                    baseVisibilitySelected
+                      ? (baseVisibilitySelectedHidden
+                        ? '当前：已隐藏。恢复后会重新出现在有效目录。'
+                        : '当前：可见。隐藏后需刷新页面才会从效果库列表消失。')
+                      : '请选择一个基础效果。'),
+                ),
+              baseVisibilityNote ? h('p', {
+                style: {
+                  ...S.hint,
+                  color: baseVisibilityNote.startsWith('已')
+                    ? 'var(--dsw-alias-label-success, #1a7f37)'
+                    : 'var(--dsw-alias-label-danger, #c0392b)',
+                  whiteSpace: 'normal',
+                },
+                role: 'alert',
+              }, baseVisibilityNote) : null,
             ),
             setupConfig && !(setupConfig.baseLibraryRoot && setupConfig.userLibraryRoot)
               ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', whiteSpace: 'normal' } },
@@ -7940,7 +8067,12 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             h('div', { style: S.actionsRow },
               h('button', {
                 type: 'button', style: S.button, disabled: authorDraftsBusy,
-                onClick: () => { setAuthorDraftsOpen(false); setAuthorDraftConfirm(''); setAuthorDraftFocus(null) },
+                onClick: () => {
+                  setAuthorDraftsOpen(false)
+                  setAuthorDraftConfirm('')
+                  setAuthorDraftFocus(null)
+                  setAuthorDraftBaseTarget('')
+                },
               }, '关闭'),
             ),
             authorDraftsNote ? h('p', {
@@ -7959,7 +8091,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               : h('div', null, [authorDraftFocus].map((draft) => {
                 const confirmOpen = authorDraftConfirm === draft.sourceDir
                 const canPublish = authorDraftLayersReady && draft.publishable
-                const verb = draft.publishedEffectId ? '更新' : '入库'
+                const overrideTarget = draft.publishedEffectId ? '' : String(authorDraftBaseTarget || '').trim()
+                const verb = draft.publishedEffectId ? '更新' : (overrideTarget ? '覆盖' : '入库')
                 return h('div', { key: draft.sourceDir, style: { ...S.card, marginTop: 10 } },
                   h('div', { style: { display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' } },
                     h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
@@ -7987,6 +8120,23 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                       draft.previewError ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', margin: '4px 0', whiteSpace: 'normal' } }, '预览不可用：' + draft.previewError) : null,
                     ),
                   ),
+                  !draft.publishedEffectId ? h('div', { style: { marginTop: 8, maxWidth: 560 } },
+                    h('label', { style: { ...S.fieldLabel, fontSize: 12.5 } }, '覆盖基础效果（可选）'),
+                    h('select', {
+                      value: authorDraftBaseTarget,
+                      style: S.fieldInput,
+                      disabled: authorDraftsBusy,
+                      onChange: (event) => setAuthorDraftBaseTarget(event.target.value),
+                    },
+                    h('option', { value: '' }, '不覆盖：作为新用户效果入库'),
+                    authorDraftBaseChoices.map((item) => h('option', {
+                      key: item.catalogId || item.id,
+                      value: item.catalogId || item.id,
+                    }, item.id + ' · ' + item.name)),
+                    ),
+                    h('p', { style: { ...S.hint, margin: '4px 0 0' } },
+                      '选中后会用这份草稿覆盖该基础效果；只写用户效果库，不修改基础库文件。'),
+                  ) : null,
                   h('div', { style: { ...S.actionsRow, marginTop: 8 } },
                     h('button', {
                       type: 'button', style: S.button, disabled: !canPublish || authorDraftsBusy,
@@ -7997,12 +8147,15 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                     h('p', { style: { ...S.hint, whiteSpace: 'normal' } },
                       draft.publishedEffectId
                         ? '将更新用户效果 ' + draft.publishedEffectId + '，旧效果和预览会先备份；不会改基础库。确认写入？'
-                        : '将把这份草稿写入用户效果库，不会改基础库。确认写入？'),
+                        : (overrideTarget
+                          ? '将把这份草稿写入用户效果库并覆盖基础效果 ' + overrideTarget
+                            + '，然后重建有效库；不会修改基础库文件。确认写入？'
+                          : '将把这份草稿写入用户效果库，不会改基础库。确认写入？')),
                     h('div', { style: S.actionsRow },
                       h('button', {
                         type: 'button', style: S.primary, disabled: authorDraftsBusy,
                         onClick: () => publishAuthorDraft(draft),
-                      }, draft.publishedEffectId ? '确认更新' : '确认入库'),
+                      }, draft.publishedEffectId ? '确认更新' : (overrideTarget ? '确认覆盖' : '确认入库')),
                       h('button', {
                         type: 'button', style: S.button, disabled: authorDraftsBusy,
                         onClick: () => setAuthorDraftConfirm(''),

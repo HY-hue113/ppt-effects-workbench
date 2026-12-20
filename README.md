@@ -28,6 +28,8 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 - 作者学习入库：`ppt-effects-author` 运行时 skill + `publish_user_effect` / `delete_user_effect` 工具；左侧「模板学习与更新」页中的「学习模板」可在完全权限确认后发起作者会话；作者草稿已并入「我的草稿」页的作者草稿来源，可看预览并二次确认后入库/更新；预览渲染/PNG→JPG 由 `tools/render_preview_jpg.py` 统一完成；先在工作区生成 spec/recipe/预览并让用户确认，再新增/更新/删除用户效果库条目（不改基础库）
 - 基础库内容更新：`update_effect_library` 工具 / `/ppt-workbench/library/update` 路由从本地套件 zip 或解压目录更新基础库与预览，保留用户层；默认只检查，用户确认后 `confirm=true` 才写入。左侧「模板学习与更新」页的「更新效果库」弹窗可从 GitHub Releases 在线检查/下载（只在点击后联网），也可使用本地套件；插件本体不在本弹窗更新（本地 link 随源码，分发版随安装器）；私有仓库在启动 DSH 前设置 `PPT_EFFECTS_GITHUB_TOKEN`（回退 `GITHUB_TOKEN` / `GH_TOKEN`），token 不写入配置、不回显
 - 库状态详情：更新弹窗读取 `/ppt-workbench/library/status`，展示基础库/用户库/有效库版本、gitHead、效果数与生成时间；不改文件、不联网。原效果库仓库是维护源，基础库是发布快照，不会自动双向同步；写回需通过套件更新或安装器。
+- MCP 只读服务：`tools/mcp-server.mjs` 通过 stdio 暴露 `library_status` / `list_effects` / `get_effect` 三个工具，外部 MCP 客户端可读取当前有效库、recipe 与 spec；不提供写入或发布能力。
+- 基础效果覆盖与隐藏：`publish_user_effect` 可带 `baseEffectId` 写用户层覆盖；`set_base_effect_visibility` 隐藏/恢复基础条目（只写用户层，不改基础库）。工作台作者草稿详情可选覆盖目标，更新弹窗可管理基础效果可见性。
 - 会话 skill：Host 启动时通过 DSH `skills` 服务直接注册 `ppt-effects`（读取当前 `libraryRoot/SKILL.md`，库目录即资源根），不需要把效果库复制到 `~/.dsh/skills` 或建 Junction
 - 自建版式编辑器：基于已有版式或空白画布，保存草稿 / 导出为可添加版式
 - 搭建文本素材：docx / txt / md 按页数自动拆分正文

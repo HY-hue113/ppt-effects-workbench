@@ -186,6 +186,8 @@ try {
 check('注册基础库更新路由', routes.some((item) => item.path === '/ppt-workbench/library/update'))
 check('注册 Release 在线检查路由', routes.some((item) => item.path === '/ppt-workbench/library/latest'))
 check('注册库状态路由', routes.some((item) => item.path === '/ppt-workbench/library/status'))
+check('注册基础效果可见性路由', routes.some((item) => item.path === '/ppt-workbench/base-effect/visibility'))
+check('注册基础效果可见性工具', tools.some((item) => item.name === 'set_base_effect_visibility'))
 {
   const indexSource = fs.readFileSync(path.join(ROOT, 'lib', 'index.js'), 'utf8')
   check('Release 路由只从环境变量读取 GitHub token',
@@ -304,6 +306,9 @@ check('注册库状态路由', routes.some((item) => item.path === '/ppt-workben
     && fs.existsSync(path.join(publishedPreviewDir, 'p01.jpg'))
     && fs.existsSync(path.join(publishedPreviewDir, 'p02.jpg')))
   const publishTool = tools.find((definition) => definition.name === 'publish_user_effect')
+  check('publish_user_effect 工具支持 baseEffectId',
+    Boolean(publishTool && publishTool.parameters && publishTool.parameters.properties
+      && publishTool.parameters.properties.baseEffectId))
   const toolResult = publishTool
     ? await publishTool.execute({
       sourceDir: stagedSource,
@@ -355,6 +360,19 @@ check('注册库状态路由', routes.some((item) => item.path === '/ppt-workben
     Boolean(hostDraft && hostDraft.name === 'Host 草稿'
       && hostDraft.previewCount === 1
       && hostDraft.publishable === true))
+
+  const visibilityRoute = routes.find((item) => item.path === '/ppt-workbench/base-effect/visibility')
+  const hiddenResponse = await callHandler(visibilityRoute, { effectId: '效果1', hidden: true })
+  const hiddenBody = JSON.parse(hiddenResponse.text || '{}')
+  const userCatalogAfterHide = JSON.parse(fs.readFileSync(path.join(userRoot, 'effect-catalog.json'), 'utf8'))
+  check('Host 路由可隐藏基础效果', hiddenResponse.status === 200
+    && hiddenBody.ok === true && hiddenBody.result && hiddenBody.result.hidden === true
+    && userCatalogAfterHide.baseDeletions.includes('效果1')
+    && fs.existsSync(path.join(baseRoot, 'effects', '001_base', 'recipe.md')))
+  const restoreResponse = await callHandler(visibilityRoute, { effectId: '效果1', hidden: false })
+  const restoreBody = JSON.parse(restoreResponse.text || '{}')
+  check('Host 路由可恢复基础效果', restoreResponse.status === 200
+    && restoreBody.ok === true && restoreBody.result && restoreBody.result.hidden === false)
 } finally {
   for (const disposer of disposers.reverse()) {
     try { disposer() } catch (_error) { /* ignore */ }

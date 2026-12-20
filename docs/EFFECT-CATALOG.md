@@ -56,6 +56,8 @@
 | `generatedAt` | 否 | ISO 时间 |
 | `previewRoot` | 工作台就绪时 | 预览包根，相对 default-workspace；当前为 `free/previews` |
 | `library` | 否 | `{ version, gitHead }`，方便工作台提示兼容版本 |
+| `baseDeletions` | 否 | 仅叠加库：被用户层隐藏的基础效果 ID 数组；有效目录已移除这些条目 |
+| `baseDeletionDisplayIds` | 否 | 仅叠加库：隐藏基础效果在旧工作台列表中的显示 ID，用于兼容旧映射 |
 
 ### 每个 effect
 
@@ -73,6 +75,8 @@
 | `versions` | 否 | 多版本（如 019）子目录；每项 `{ label, dir, frames }`，`dir` 相对 `previewRoot`，`label` 非空、`frames` ≥ 1 |
 | `skill` | 否 | 给 skill 的路径提示，例如 `{ spec, recipe }` |
 | `sourceDraft` | 否 | 用户效果发布源草稿相对工作区的路径（如 `free/authoring/<slug>`），供工作台「我的草稿」页的作者草稿标记已入库；基础库条目不使用 |
+| `layer` | 否 | 仅叠加库：`user` 表示来自用户层；基础条目没有该字段或为 `base` |
+| `baseOverride` | 否 | 仅用户层：`true` 表示该用户条目覆盖同名基础效果；有效目录用它替换基础条目 |
 
 ## 就绪状态
 

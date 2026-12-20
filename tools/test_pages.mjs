@@ -1038,6 +1038,26 @@ check(Boolean(fallbackCatalog)
   && (fallbackCatalog.effects.find((item) => item.id === '效果1') || {}).shotDir === 'previews/effects/001_旧'
   && !fallbackCatalog.effects.some((item) => item.id === '效果25'),
   '目录预览根不支持时：已有条目保留旧预览路径，新条目跳过，不产生坏路径')
+const hiddenCatalogSample = mergeCatalog ? mergeCatalog(staticSample, {
+  ...sampleCatalog,
+  baseDeletions: ['效果23'],
+  baseDeletionDisplayIds: ['023'],
+  effects: sampleCatalog.effects.filter((effect) => effect.id !== '效果23'),
+}) : null
+check(Boolean(hiddenCatalogSample)
+  && hiddenCatalogSample.effects.length === 4
+  && !hiddenCatalogSample.effects.some((item) => item.id === '023' || item.catalogId === '效果23'),
+  '基础效果隐藏时，同时按 catalog id 与旧显示 id 从工作台列表移除')
+const overrideCatalogSample = mergeCatalog ? mergeCatalog(staticSample, {
+  ...sampleCatalog,
+  effects: sampleCatalog.effects.map((effect) => (
+    effect.id === '效果1' ? { ...effect, layer: 'user', baseOverride: true } : effect
+  )),
+}) : null
+check(Boolean(overrideCatalogSample)
+  && overrideCatalogSample.effects.some((item) => item.id === '效果1'
+    && item.layer === 'user' && item.baseOverride === true),
+  '基础效果覆盖条目保留 layer 与 baseOverride 标记')
 const invalidVersionCatalog = mergeCatalog ? mergeCatalog(staticSample, {
   catalogVersion: 1,
   previewRoot: 'free/previews',
@@ -1136,5 +1156,10 @@ check(source.includes("fetch('/ppt-workbench/library/status'")
   && source.includes("'当前库状态'")
   && source.includes('原效果库仓库的后续改动不会自动进入基础库'),
   '更新弹窗显示基础/用户/有效库版本与快照同步提示')
+check(source.includes("fetch('/ppt-workbench/base-effect/visibility'")
+  && source.includes("'基础效果可见性'")
+  && source.includes("'覆盖基础效果（可选）'")
+  && source.includes('baseEffectId'),
+  '工作台提供基础效果隐藏/恢复与作者草稿覆盖入口（调用 Host 路由和发布参数）')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

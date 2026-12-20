@@ -168,6 +168,75 @@ try {
   }
   check('拒绝覆盖基础库文件', collisionError.includes('同名'), collisionError)
 
+  const overrideUser = path.join(tmp, 'override-user')
+  const overrideEffective = path.join(tmp, 'override-effective')
+  writeJson(path.join(overrideUser, 'effect-catalog.json'), {
+    catalogVersion: 1,
+    generatedAt: '2026-12-20T13:00:00+08:00',
+    effects: [{
+      id: '效果1',
+      name: '覆盖后的基础效果',
+      group: 'motion',
+      kind: 'page',
+      summary: '用户覆盖',
+      frames: 1,
+      shotDir: 'effects/U_override',
+      baseOverride: true,
+      status: { library: 'ready', skill: 'ready', workbench: 'ready' },
+      skill: { spec: 'effects/U_override/spec.json', recipe: 'effects/U_override/recipe.md' },
+    }],
+  })
+  writeFile(path.join(overrideUser, 'effects', 'U_override', 'spec.json'), '{"name":"override"}\n')
+  writeFile(path.join(overrideUser, 'effects', 'U_override', 'recipe.md'), '# override recipe\n')
+  const overrideSummary = buildEffectiveLibrary({ baseRoot, userRoot: overrideUser, effectiveRoot: overrideEffective })
+  const overrideCatalog = JSON.parse(fs.readFileSync(path.join(overrideEffective, 'effect-catalog.json'), 'utf8'))
+  const overrideMarker = JSON.parse(fs.readFileSync(path.join(overrideEffective, 'effective-library.json'), 'utf8'))
+  check('用户覆盖基础效果：目录只保留替换条目',
+    overrideSummary.totalEffects === 1
+      && overrideCatalog.effects.length === 1
+      && overrideCatalog.effects[0].id === '效果1'
+      && overrideCatalog.effects[0].name === '覆盖后的基础效果'
+      && overrideCatalog.effects[0].layer === 'user'
+      && overrideCatalog.effects[0].baseOverride === true
+      && overrideMarker.baseOverrides === 1
+      && overrideMarker.effectiveEffects === 1)
+  check('用户覆盖基础效果：文件走用户目录且基础源文件未改',
+    fs.existsSync(path.join(overrideEffective, 'effects', 'U_override', 'recipe.md'))
+    && fs.existsSync(path.join(baseRoot, 'effects', '001_base', 'recipe.md')))
+
+  const hiddenUser = path.join(tmp, 'hidden-user')
+  const hiddenEffective = path.join(tmp, 'hidden-effective')
+  writeJson(path.join(hiddenUser, 'effect-catalog.json'), {
+    catalogVersion: 1,
+    generatedAt: '2026-12-20T13:00:00+08:00',
+    effects: [],
+    baseDeletions: ['效果1'],
+  })
+  const hiddenSummary = buildEffectiveLibrary({ baseRoot, userRoot: hiddenUser, effectiveRoot: hiddenEffective })
+  const hiddenCatalog = JSON.parse(fs.readFileSync(path.join(hiddenEffective, 'effect-catalog.json'), 'utf8'))
+  const hiddenMarker = JSON.parse(fs.readFileSync(path.join(hiddenEffective, 'effective-library.json'), 'utf8'))
+  check('用户隐藏基础效果：有效目录移除条目但基础文件未删',
+    hiddenSummary.totalEffects === 0
+      && hiddenCatalog.effects.length === 0
+      && hiddenMarker.baseDeletions === 1
+      && hiddenMarker.effectiveEffects === 0
+      && fs.existsSync(path.join(baseRoot, 'effects', '001_base', 'recipe.md'))
+      && fs.readFileSync(path.join(hiddenEffective, 'SKILL.md'), 'utf8').includes('用户隐藏的基础效果'))
+
+  let unknownHiddenError = ''
+  const unknownHiddenUser = path.join(tmp, 'unknown-hidden-user')
+  writeJson(path.join(unknownHiddenUser, 'effect-catalog.json'), {
+    catalogVersion: 1,
+    effects: [],
+    baseDeletions: ['不存在的基础效果'],
+  })
+  try {
+    buildEffectiveLibrary({ baseRoot, userRoot: unknownHiddenUser, effectiveRoot: path.join(tmp, 'unknown-hidden-effective') })
+  } catch (error) {
+    unknownHiddenError = String(error.message || error)
+  }
+  check('隐藏不存在的基础效果会被拒绝', unknownHiddenError.includes('不存在的基础效果'), unknownHiddenError)
+
   let existsError = ''
   try {
     buildEffectiveLibrary({ baseRoot, userRoot, effectiveRoot })

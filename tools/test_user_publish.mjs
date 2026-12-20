@@ -3,7 +3,14 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { isEffectiveLibrary } from '../lib/library-overlay.js'
-import { deleteUserEffect, publishUserEffect, updateUserEffect, USER_EFFECT_ID_PREFIX } from '../lib/user-publish.js'
+import {
+  deleteUserEffect,
+  hideBaseEffect,
+  publishUserEffect,
+  restoreBaseEffect,
+  updateUserEffect,
+  USER_EFFECT_ID_PREFIX,
+} from '../lib/user-publish.js'
 import { createEffectsSkillProvider } from '../lib/effects-skill.js'
 
 const results = []
@@ -187,6 +194,87 @@ try {
     && !fs.existsSync(workspacePreviewDir)
     && fs.existsSync(path.join(deleted.backupEffectDir, 'spec.json')))
   check('删除后 skill 不再列出该效果', !(await provider.get({ name: 'ppt-effects' })).content.includes(withPreview.effectId))
+
+  const overrideUserRoot = path.join(tmp, 'override-user')
+  const overrideEffectiveRoot = path.join(tmp, 'override-effective')
+  const override = publishUserEffect({
+    baseRoot,
+    userRoot: overrideUserRoot,
+    effectiveRoot: overrideEffectiveRoot,
+    workspaceRoot,
+    sourceDir,
+    name: '覆盖基础效果',
+    summary: '用用户库覆盖基础效果',
+    baseEffectId: '效果1',
+  })
+  const overrideEffective = JSON.parse(fs.readFileSync(
+    path.join(overrideEffectiveRoot, 'effect-catalog.json'), 'utf8'))
+  check('发布基础覆盖：保留基础 ID 并标记覆盖',
+    override.effectId === '效果1'
+      && override.effect.baseOverride === true
+      && overrideEffective.effects.length === 1
+      && overrideEffective.effects[0].id === '效果1'
+      && overrideEffective.effects[0].name === '覆盖基础效果'
+      && overrideEffective.effects[0].layer === 'user'
+      && overrideEffective.effects[0].baseOverride === true)
+  check('发布基础覆盖：spec 记录覆盖来源', JSON.parse(fs.readFileSync(
+    path.join(overrideUserRoot, override.effectDir, 'spec.json'), 'utf8')).baseOverrideOf === '效果1')
+  let duplicateOverrideError = ''
+  try {
+    publishUserEffect({
+      baseRoot,
+      userRoot: overrideUserRoot,
+      effectiveRoot: overrideEffectiveRoot,
+      workspaceRoot,
+      sourceDir,
+      name: '再次覆盖',
+      summary: '应拒绝',
+      baseEffectId: '效果1',
+    })
+  } catch (error) {
+    duplicateOverrideError = String(error.message || error)
+  }
+  check('重复覆盖基础效果被拒绝', duplicateOverrideError.includes('已有用户覆盖'), duplicateOverrideError)
+
+  const overrideDeleted = deleteUserEffect({
+    baseRoot,
+    userRoot: overrideUserRoot,
+    effectiveRoot: overrideEffectiveRoot,
+    workspaceRoot,
+    effectId: '效果1',
+  })
+  const effectiveAfterOverrideDelete = JSON.parse(fs.readFileSync(
+    path.join(overrideEffectiveRoot, 'effect-catalog.json'), 'utf8'))
+  check('删除覆盖后基础效果重新出现',
+    overrideDeleted.deleted === true
+      && effectiveAfterOverrideDelete.effects.length === 1
+      && effectiveAfterOverrideDelete.effects[0].id === '效果1'
+      && effectiveAfterOverrideDelete.effects[0].baseOverride !== true)
+
+  const hidden = hideBaseEffect({
+    baseRoot,
+    userRoot: overrideUserRoot,
+    effectiveRoot: overrideEffectiveRoot,
+    workspaceRoot,
+    effectId: '效果1',
+  })
+  const effectiveAfterHide = JSON.parse(fs.readFileSync(
+    path.join(overrideEffectiveRoot, 'effect-catalog.json'), 'utf8'))
+  check('隐藏基础效果不删除基础文件', hidden.hidden === true
+    && effectiveAfterHide.effects.length === 0
+    && fs.existsSync(path.join(baseRoot, 'effects', '001_base', 'recipe.md')))
+  const restored = restoreBaseEffect({
+    baseRoot,
+    userRoot: overrideUserRoot,
+    effectiveRoot: overrideEffectiveRoot,
+    workspaceRoot,
+    effectId: '效果1',
+  })
+  const effectiveAfterRestore = JSON.parse(fs.readFileSync(
+    path.join(overrideEffectiveRoot, 'effect-catalog.json'), 'utf8'))
+  check('恢复隐藏的基础效果', restored.hidden === false
+    && effectiveAfterRestore.effects.length === 1
+    && effectiveAfterRestore.effects[0].id === '效果1')
 
   const duplicateUserRoot = path.join(tmp, 'duplicate-user')
   const duplicateEffective = path.join(tmp, 'duplicate-effective')

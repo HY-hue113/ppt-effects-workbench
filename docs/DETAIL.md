@@ -724,3 +724,18 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 - 更新弹窗增加「当前库状态」卡：显示基础库/用户库/有效库摘要，并提供刷新按钮；打开弹窗时读取、更新成功后重读。卡片明确提示原效果库仓库的后续改动不会自动进入基础库。
 - 同步策略写入 `LIBRARY-LAYERS.md`：原仓库是维护源，基础库是发布快照；改动必须经套件更新或安装器写回，当前不做自动同步/后台轮询。
 - `test_library_overlay_host` 增加库状态路由断言；`test_pages` 增加状态卡和快照提示断言。
+
+## 2026-12-20 MCP 只读服务
+
+- 新增 `tools/mcp-server.mjs`：独立 stdio MCP 服务，提供 `library_status`、`list_effects`、`get_effect` 三个只读工具。
+- 读取配置中的有效库/基础库/用户库；支持 `--library/--base/--user/--config` 和 `PPT_EFFECTS_LIB`；stdout 只输出 JSON-RPC，启动诊断走 stderr。
+- 工具读取有效库 `effect-catalog.json` 与效果 `recipe.md`/`spec.json`；限制路径在有效库内；不写库、不联网、不发布。
+- 新增 `tools/test_mcp_server.mjs`，覆盖 initialize、tools/list、库状态、过滤、详情、未知工具和未知 JSON-RPC 方法；质量门加入该测试。
+
+## 2026-12-20 基础效果覆盖与隐藏
+
+- 叠加目录支持 `baseOverride` 用户条目（同 ID 覆盖基础效果）和 `baseDeletions`（从有效目录隐藏基础条目）；有效目录额外写 `baseDeletionDisplayIds` 兼容旧显示 ID，工作台列表同时按两组 ID 过滤。
+- 发布服务 `publishUserEffect` 支持 `baseEffectId`，生成 `baseOverride` 条目与 `spec.baseOverrideOf`；`updateUserEffect` / `deleteUserEffect` 允许操作已存在的用户覆盖条目。
+- 新增 `hideBaseEffect` / `restoreBaseEffect` 与 `POST /ppt-workbench/base-effect/visibility`；新增工具 `set_base_effect_visibility`。隐藏只写用户目录 `baseDeletions`，不删除基础文件。
+- 工作台作者草稿详情增加「覆盖基础效果（可选）」选择；更新弹窗新增「基础效果可见性」卡（隐藏/恢复，均二次确认）；库状态显示有效效果数、隐藏数和覆盖数。
+- 测试覆盖目录合并、覆盖/隐藏/恢复/重复覆盖、Host 路由、作者草稿 UI 参数；保留原 ID/`sourceDraft`，基础库不被改。
