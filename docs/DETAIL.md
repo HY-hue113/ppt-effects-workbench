@@ -756,3 +756,10 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 - 侧栏导航增加 `nav-*` 引导锚点；模板学习与更新页底部提供「看小鲸娘引导」入口，直接打开功能总览。
 - 小鲸娘图片通过 `GET /ppt-workbench/mascot/dsh` 从已安装的 `dsh-whale-widget/assets/DSniang1.png`（备用 DSniang02.png）读取；可用环境变量 `PPT_EFFECTS_MASCOT_IMAGE` 覆盖；素材不复制进本插件仓库，找不到时显示「鲸」字兜底。
 - 模板入口保留 hover/focus-visible 反馈；`tools/test_guide.mjs` 改为验证功能总览、小鲸娘形象和引导菜单接线；Host 测试使用临时 profile 模拟小鲸娘图片路由；质量门现为 23 项。
+
+## 2026-12-20 按钮与选项状态审计
+
+- 修复 `? 引导` 菜单的双当前项：`功能总览` 与当前 `mode` 原本各自独立高亮；现在总览激活时模式项不再显示“当前”。
+- 统一 `questionIsMulti`：同时识别 `multiSelect` 与 `multi_select`；页面内问答的多选/单选行为、问答记忆、提交结果保持一致；多选问题显示「可多选」。
+- 给页面内问答选项加 `aria-pressed` 与异常 label 兜底；其余模式/版式/配色/路径/标签页/效果库分类/高级页签/阶段按钮逐组核对为单一状态驱动。
+- 审计记录见 `docs/BUTTON-AUDIT-2026-12-20.md`；质量门 23 项全过。

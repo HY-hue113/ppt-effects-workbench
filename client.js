@@ -602,6 +602,14 @@ async function readJsonResponse(response, label) {
       if (!raw || ANSWER_MEMORY_SKIP.test(raw) || !ANSWER_MEMORY_SAFE.test(raw)) return ''
       return raw.replace(/\s+/g, '').slice(0, 60)
     }
+    const questionIsMulti = (question) => Boolean(
+      question && (question.multiSelect === true || question.multi_select === true),
+    )
+    const toggleAnswerChoice = (current, label, multi) => {
+      const list = Array.isArray(current) ? current : []
+      if (list.includes(label)) return list.filter((item) => item !== label)
+      return multi ? [...list, label] : [label]
+    }
 
     // 从事件流里还原 pm_delivery_check / pm_opc_validate 的结果，并绑定到文件路径
     const parseDeliveryAudit = (events) => {
@@ -7213,15 +7221,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
       }, [displayQuestion ? displayQuestion.callId : null])
       const toggleAnswer = (index, label, multi) => setAnswerMap((previous) => {
         const current = previous[index] || []
-        if (multi) {
-          return {
-            ...previous,
-            [index]: current.includes(label)
-              ? current.filter((item) => item !== label)
-              : [...current, label],
-          }
-        }
-        return { ...previous, [index]: [label] }
+        return { ...previous, [index]: toggleAnswerChoice(current, label, multi) }
       })
       const staleAnswerText = () => {
         if (!displayQuestion) return ''
@@ -7303,7 +7303,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         const answers = parts.map((part, index) => {
           const hasOptions = Array.isArray(part.question.options) && part.question.options.length > 0
           const custom = part.text
-          const selected = hasOptions && (custom === '' || part.question.multi_select === true)
+          const selected = hasOptions && (custom === '' || questionIsMulti(part.question))
             ? part.labels
             : []
           const id = String(part.question.id || ('q' + (index + 1)))
@@ -7388,7 +7388,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           await props.answerQuestion(run.sessionId, pendingQuestion.callId, {
             answers: parts.map((part, index) => {
               const custom = part.text
-              const selected = hasOptions(part.question) && (custom === '' || part.question.multi_select === true)
+              const selected = hasOptions(part.question) && (custom === '' || questionIsMulti(part.question))
                 ? part.labels
                 : []
               return custom === ''
@@ -8351,9 +8351,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         TOUR_CHOICES.map((choice) => {
           const current = choice.overview
             ? tourOverview
-            : (mode === choice.mode && (choice.mode !== 'free' || freePath === choice.freePath))
+            : (!tourOverview && mode === choice.mode && (choice.mode !== 'free' || freePath === choice.freePath))
           return h('button', {
             key: choice.key, type: 'button',
+            'aria-pressed': current,
             onClick: () => pickTour(choice),
             style: {
               display: 'flex', alignItems: 'center', gap: 8, width: '100%',
@@ -9742,9 +9743,15 @@ outline-offset: 2px;
             displayQuestion.questions.length > 0 && !hasSaveQuestion
               ? displayQuestion.questions.map((question, index) => {
                 const raw = (question.header || '') + (question.question || '')
+                const multi = questionIsMulti(question)
                 const wantsFile = /素材|图片|文件|ppt/i.test(raw) && !/目录/i.test(raw)
                 const hasOptions = Array.isArray(question.options) && question.options.length > 0
-                const optionText = hasOptions ? question.options.map((option) => option.label).join(' ') : ''
+                const labelOf = (option, optionIndex) => (typeof option === 'string'
+                  ? option
+                  : String((option && option.label) || ('选项 ' + (optionIndex + 1))))
+                const optionText = hasOptions
+                  ? question.options.map((option, optionIndex) => labelOf(option, optionIndex)).join(' ')
+                  : ''
                 const needsDetail = /填写|路径|自定义|其它|其他|指定|不存|修改|改/.test(optionText)
                 const detailInput = wantsFile
                   ? h(PathInput, {
@@ -9771,18 +9778,29 @@ outline-offset: 2px;
                   key: index, style: { marginTop: 12 },
                 },
                 h('p', { style: { margin: '0 0 4px', fontSize: 17, fontWeight: 600, lineHeight: 1.5 } },
-                  (question.header ? '【' + question.header + '】' : '') + (question.question || '')),
+                  (question.header ? '【' + question.header + '】' : '') + (question.question || ''),
+                  multi ? h('span', {
+                    style: {
+                      marginLeft: 8, fontSize: 11, fontWeight: 400,
+                      opacity: 0.55, whiteSpace: 'nowrap',
+                    },
+                  }, '可多选') : null),
                 hasOptions
                   ? h('div', null,
                     h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 } },
-                      question.options.map((option, optionIndex) => h('button', {
-                        key: optionIndex,
-                        type: 'button',
-                        style: (answerMap[index] || []).includes(option.label)
-                          ? { ...S.button, ...S.segActive, padding: '9px 15px', fontSize: 15 }
-                          : { ...S.button, padding: '9px 15px', fontSize: 15 },
-                        onClick: () => toggleAnswer(index, option.label, question.multi_select === true),
-                      }, option.label))),
+                      question.options.map((option, optionIndex) => {
+                        const label = labelOf(option, optionIndex)
+                        const active = (answerMap[index] || []).includes(label)
+                        return h('button', {
+                          key: optionIndex,
+                          type: 'button',
+                          'aria-pressed': active,
+                          style: active
+                            ? { ...S.button, ...S.segActive, padding: '9px 15px', fontSize: 15 }
+                            : { ...S.button, padding: '9px 15px', fontSize: 15 },
+                          onClick: () => toggleAnswer(index, label, multi),
+                        }, label)
+                      })),
                     needsDetail ? detailInput : null,
                   )
                   : detailInput,
@@ -11473,15 +11491,12 @@ outline-offset: 2px;
 
           const renderQuestion = (question, index) => {
             const options = Array.isArray(question.options) ? question.options : []
-            const multi = question.multiSelect === true || question.multi_select === true
+            const multi = questionIsMulti(question)
             const chosen = selected[index] || []
             const toggle = (label) => {
               setSelected((previous) => {
                 const current = previous[index] || []
-                const next = current.includes(label)
-                  ? current.filter((item) => item !== label)
-                  : (multi ? [...current, label] : [label])
-                return { ...previous, [index]: next }
+                return { ...previous, [index]: toggleAnswerChoice(current, label, multi) }
               })
             }
             return h('div', {
@@ -11489,7 +11504,10 @@ outline-offset: 2px;
               style: { border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 10, padding: '10px 12px', marginTop: 10 },
             },
               question.header ? h('div', { style: { fontSize: 12, fontWeight: 700, color: 'var(--dsw-alias-label-secondary)', marginBottom: 2 } }, question.header) : null,
-              h('div', { style: { fontSize: 14, fontWeight: 600 } }, String(question.question || '')),
+              h('div', { style: { fontSize: 14, fontWeight: 600 } }, String(question.question || ''),
+                multi ? h('span', {
+                  style: { marginLeft: 8, fontSize: 11, fontWeight: 400, opacity: 0.55 },
+                }, '可多选') : null),
               question.detail ? h('div', { style: { marginTop: 4, fontSize: 12, color: 'var(--dsw-alias-label-secondary)', whiteSpace: 'pre-wrap' } }, String(question.detail)) : null,
               options.length > 0 ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 } },
                 options.map((option, optionIndex) => {
@@ -11551,7 +11569,7 @@ outline-offset: 2px;
               setNote('请先回答每个问题')
               return
             }
-            const multiOf = (question) => question.multiSelect === true || question.multi_select === true
+            const multiOf = questionIsMulti
             const answers = parts.map((part, index) => {
               const hasOpt = hasOptions(part.question)
               const selectedLabels = hasOpt && (part.text === '' || multiOf(part.question)) ? part.labels : []

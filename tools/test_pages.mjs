@@ -1176,5 +1176,10 @@ check(source.includes('const TOUR_OVERVIEW = [')
   && source.includes("'看小鲸娘引导'")
   && !source.includes('WorkbenchGuide'),
   '现有新手引导扩展为小鲸娘功能总览，不再单列帮助页卡片')
+check(source.includes('const questionIsMulti = (question) => Boolean(')
+  && source.includes('question.multiSelect === true || question.multi_select === true')
+  && source.includes("'可多选'")
+  && source.includes("'aria-pressed': active"),
+  '问答选项统一单选/多选识别，多选问题有明确标记')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

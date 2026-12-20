@@ -27,7 +27,7 @@ const steps = [
   { name: '预览帧 PNG→JPG', file: 'tools/test_preview_jpg.mjs' },
   { name: '作者草稿审核', file: 'tools/test_authoring_drafts.mjs' },
   { name: 'MCP 只读服务', file: 'tools/test_mcp_server.mjs' },
-  { name: '小鲸娘功能总览', file: 'tools/test_guide.mjs' },
+  { name: '引导与选项状态', file: 'tools/test_guide.mjs' },
   { name: '原库/快照只读对比', file: 'tools/test_source_snapshot_diff.mjs' },
   { name: '发布包一致性', file: 'tools/test_release.mjs' },
   { name: '工作台 healthcheck（offline）', file: 'tools/healthcheck.mjs', extra: ['--offline'] },
