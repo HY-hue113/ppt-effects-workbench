@@ -31,6 +31,7 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 - 原库/快照对账：`node tools/source-snapshot-diff.mjs --source <原库> --base <基础快照>` 只读比较新增/移除/变更文件；不改库、不改预览，写回仍走套件更新或安装器。
 - MCP 只读服务：`tools/mcp-server.mjs` 通过 stdio 暴露 `library_status` / `list_effects` / `get_effect` 三个工具，外部 MCP 客户端可读取当前有效库、recipe 与 spec；不提供写入或发布能力。
 - 基础效果覆盖与隐藏：`publish_user_effect` 可带 `baseEffectId` 写用户层覆盖；`set_base_effect_visibility` 隐藏/恢复基础条目（只写用户层，不改基础库）。工作台作者草稿详情可选覆盖目标，更新弹窗可管理基础效果可见性。
+- 小鲸娘引导：帮助页「快速上手」增加 DSH 小鲸娘 2D 形象和功能地图，覆盖新建、效果库、模板学习与更新、我的草稿、最近成品、设置、常见任务；形象从已安装的 `dsh-whale-widget` 读取，不复制进插件仓库；也可用 `PPT_EFFECTS_MASCOT_IMAGE` 指定本地图片。
 - 会话 skill：Host 启动时通过 DSH `skills` 服务直接注册 `ppt-effects`（读取当前 `libraryRoot/SKILL.md`，库目录即资源根），不需要把效果库复制到 `~/.dsh/skills` 或建 Junction
 - 自建版式编辑器：基于已有版式或空白画布，保存草稿 / 导出为可添加版式
 - 搭建文本素材：docx / txt / md 按页数自动拆分正文

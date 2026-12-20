@@ -1161,5 +1161,14 @@ check(source.includes("fetch('/ppt-workbench/base-effect/visibility'")
   && source.includes("'覆盖基础效果（可选）'")
   && source.includes('baseEffectId'),
   '工作台提供基础效果隐藏/恢复与作者草稿覆盖入口（调用 Host 路由和发布参数）')
+check(source.includes('function WorkbenchGuide')
+  && source.includes("'/ppt-workbench/mascot/dsh'")
+  && source.includes("'工作台功能地图'")
+  && source.includes("'常见任务'")
+  && source.includes("'小鲸娘的提醒：'")
+  && source.includes("'先看工作台功能地图（小鲸娘）'")
+  && source.includes('h(WorkbenchGuide, {')
+  && source.includes("'看小鲸娘功能地图'"),
+  '帮助页提供小鲸娘功能地图，顶部引导可直达')
 console.log(failures === 0 ? '\n全部通过' : '\n失败 ' + failures + ' 项')
 if (failures > 0) process.exitCode = 1

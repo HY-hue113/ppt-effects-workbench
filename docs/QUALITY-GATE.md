@@ -84,6 +84,7 @@ node tools\quality_gate.mjs
 - [ ] 库状态：更新弹窗显示基础库/用户库/有效库版本、gitHead、效果数和生成时间；刷新按钮可用；原仓库未同步时界面提示不会自动进入基础库。
 - [ ] 源库/快照对比：`tools/source-snapshot-diff.mjs` 能列出新增/移除/变更且不写文件；当前原库与快照应显示文件数/内容一致。
 - [ ] MCP：外部 MCP 客户端用 stdio 启动 `tools/mcp-server.mjs` 后能看到三个工具；`list_effects` 能按关键词过滤；`get_effect` 返回 recipe/spec；调用不写文件、不联网。
+- [ ] 引导：帮助页「快速上手」显示小鲸娘 2D 图和功能地图；顶部「? 引导」可直达功能地图；图加载失败时显示「鲸」字兜底。
 - [ ] 作者预览：`render_preview_jpg.py convert` 能连续 pNN.png → pNN.jpg；不连续默认拒绝，`--partial` 仅用于检查；`render` 模式仍只调用 `render_preview.py`。
 - [ ] 作者草稿审核：「我的草稿」页可按来源切到「作者草稿」，列表来自 `free/authoring`；点击草稿打开详情，详情里有「入库/更新」并需二次确认；缺 spec/recipe/预览被打回；更新保留原 ID；已入库草稿显示 `sourceDraft` 映射。
 - [ ] 用户效果更新/删除：`publish_user_effect` 带 `effectId` 更新保持 ID、`delete_user_effect` 删除，旧内容在用户库 `_backups/`，有效库和 skill 同步变化。

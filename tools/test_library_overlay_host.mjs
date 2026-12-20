@@ -135,6 +135,10 @@ try {
   writeFile(path.join(userRoot, 'effects', 'U_host', 'recipe.md'), '# host user recipe\n')
   fs.mkdirSync(workspace, { recursive: true })
   fs.mkdirSync(path.join(tempHome, '.dsh'), { recursive: true })
+  writeFile(
+    path.join(tempHome, '.dsh', 'profiles', 'desktop', 'node_modules', 'dsh-whale-widget', 'assets', 'DSniang1.png'),
+    'fake-dsh-mascot',
+  )
   writeJson(path.join(tempHome, '.dsh', 'ppt-effects-workbench.json'), {
     workspaceRoot: workspace,
     desktopDir: path.join(tmp, 'desktop'),
@@ -188,6 +192,7 @@ check('注册 Release 在线检查路由', routes.some((item) => item.path === '
 check('注册库状态路由', routes.some((item) => item.path === '/ppt-workbench/library/status'))
 check('注册基础效果可见性路由', routes.some((item) => item.path === '/ppt-workbench/base-effect/visibility'))
 check('注册基础效果可见性工具', tools.some((item) => item.name === 'set_base_effect_visibility'))
+check('注册小鲸娘形象路由', routes.some((item) => item.path === '/ppt-workbench/mascot/dsh'))
 {
   const indexSource = fs.readFileSync(path.join(ROOT, 'lib', 'index.js'), 'utf8')
   check('Release 路由只从环境变量读取 GitHub token',
@@ -266,6 +271,15 @@ check('注册基础效果可见性工具', tools.some((item) => item.name === 's
       && status.user.effectCount === 2
       && status.effective.baseEffects === 1
       && status.effective.userEffects === 2)
+
+  const mascotRoute = routes.find((item) => item.path === '/ppt-workbench/mascot/dsh')
+  const mascotResponse = mascotRoute
+    ? await mascotRoute.resource({ url: 'http://127.0.0.1/ppt-workbench/mascot/dsh' })
+    : null
+  check('小鲸娘形象可从已安装 widget 读取',
+    Boolean(mascotResponse && mascotResponse.status === 200
+      && mascotResponse.headers.get('content-type') === 'image/png'
+      && (await mascotResponse.text()) === 'fake-dsh-mascot'))
 
   const stagedSource = path.join(workspace, 'staged-host-effect')
   writeJson(path.join(stagedSource, 'spec.json'), {

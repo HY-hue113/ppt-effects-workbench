@@ -1711,6 +1711,7 @@ async function readJsonResponse(response, label) {
         h('div', { style: { display: 'flex', flexDirection: 'column', gap: 10, padding: '6px 0' } },
           entries.map((entry) => h('button', {
             key: entry.key,
+            className: 'w-template-option',
             type: 'button',
             onClick: entry.onClick,
             style: {
@@ -1735,6 +1736,12 @@ async function readJsonResponse(response, label) {
       ),
       h('p', { style: { ...S.hint, whiteSpace: 'normal' } },
         '作者草稿已移到「我的草稿」页：点击草稿可查看预览，并在弹窗里确认入库或更新。'),
+      h('div', { style: S.actionsRow },
+        h('button', {
+          type: 'button', style: S.button,
+          onClick: () => { if (typeof props.onGuide === 'function') props.onGuide() },
+        }, '看小鲸娘功能地图'),
+      ),
       )
     }
 
@@ -1813,6 +1820,152 @@ async function readJsonResponse(response, label) {
           ),
           )),
         ),
+      )
+    }
+
+    function WorkbenchGuide(props) {
+      const features = [
+        { key: 'new', icon: '＋', label: '新建', hint: '做一份 PPT：动效 / 学术 / 自由创作', onClick: props.onNew },
+        { key: 'gallery', icon: '▦', label: '效果库', hint: '按图找效果，预览或播放视频', onClick: props.onGallery },
+        { key: 'template', icon: '✎', label: '模板学习与更新', hint: '学习新模板、检查/更新效果库', onClick: props.onTemplate },
+        { key: 'drafts', icon: '▤', label: '我的草稿', hint: '演示稿草稿、作者草稿和入库', onClick: props.onDrafts },
+        { key: 'results', icon: '◷', label: '最近成品', hint: '找回保存过的 PPT', onClick: props.onResults },
+        { key: 'settings', icon: '⚙', label: '帮助与设置', hint: '路径、环境检查、排错', onClick: props.onSettings },
+      ]
+      const tasks = [
+        {
+          key: 'ppt',
+          title: '第一次做 PPT',
+          text: '新建 → 选模式 → 选效果 / 版式 → 填素材 → 发起 → 预览确认 → 保存',
+          action: '去新建',
+          onClick: props.onNew,
+        },
+        {
+          key: 'learn',
+          title: '学一个新模板',
+          text: '模板学习与更新 → 学习模板 → 确认完全权限 → 等作者会话产出草稿 → 我的草稿 → 作者草稿 → 入库',
+          action: '学习模板',
+          onClick: props.onAuthoring,
+        },
+        {
+          key: 'update',
+          title: '更新效果库',
+          text: '模板学习与更新 → 更新效果库 → 检查更新（只读）→ 确认更新',
+          action: '打开更新',
+          onClick: props.onUpdate,
+        },
+        {
+          key: 'drafts',
+          title: '审核一份草稿',
+          text: '我的草稿 → 演示稿草稿 / 作者草稿 → 点卡片 → 入库 / 覆盖 / 更新',
+          action: '去我的草稿',
+          onClick: props.onDrafts,
+        },
+      ]
+      const mascot = h('div', {
+        style: {
+          position: 'relative', width: 132, height: 132, flex: '0 0 auto',
+          borderRadius: 24, overflow: 'hidden',
+          background: 'linear-gradient(135deg, #e8f1ff, #ffffff)',
+          border: '1px solid var(--dsw-alias-border-l2)',
+        },
+        'aria-hidden': 'true',
+      },
+      h('div', {
+        style: {
+          position: 'absolute', inset: 0, display: 'flex',
+          alignItems: 'center', justifyContent: 'center',
+          color: '#315a9c', fontSize: 48, fontWeight: 700,
+        },
+      }, '鲸'),
+      h('img', {
+        src: '/ppt-workbench/mascot/dsh',
+        alt: 'DSH 小鲸娘',
+        style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' },
+        onError: (event) => { event.currentTarget.style.display = 'none' },
+      }))
+      return h('div', {
+        className: 'w-page-help w-help-card w-help-pane',
+        'data-help-pane': 'guide',
+        style: { ...S.card, order: 0 },
+      },
+      h('div', { style: { display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' } },
+        mascot,
+        h('div', { style: { flex: '1 1 300px', minWidth: 0 } },
+          h('div', { style: { fontSize: 19, fontWeight: 700, marginBottom: 4 } }, '你好，我是 DSH 小鲸娘'),
+          h('p', { style: { ...S.hint, margin: '0 0 8px', lineHeight: 1.7, whiteSpace: 'normal' } },
+            '这个工作台把效果库、草稿、学习模板和更新放在一张地图里。第一次来不知道从哪开始？先点「去新建」，或按下面的常见任务走。'),
+          h('div', { style: S.actionsRow },
+            h('button', { type: 'button', style: S.primary, onClick: props.onNew }, '开始新建'),
+            h('button', { type: 'button', style: S.button, onClick: props.onTemplate }, '学习模板 / 更新'),
+          ),
+        ),
+      ),
+      h('div', { style: { marginTop: 16, fontSize: 14, fontWeight: 700 } }, '工作台功能地图'),
+      h('div', {
+        style: {
+          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+          gap: 10, marginTop: 8,
+        },
+      }, features.map((feature) => h('button', {
+        key: feature.key, type: 'button', onClick: feature.onClick,
+        className: 'w-guide-feature',
+        style: {
+          display: 'flex', alignItems: 'flex-start', gap: 10,
+          padding: '12px 14px', borderRadius: 12, cursor: 'pointer',
+          textAlign: 'left', fontFamily: 'inherit', color: 'inherit',
+          border: '1px solid var(--dsw-alias-border-l2)',
+          background: 'transparent',
+        },
+      },
+      h('span', { style: { width: 24, textAlign: 'center', fontSize: 18, flex: '0 0 auto' } }, feature.icon),
+      h('span', { style: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 } },
+        h('span', { style: { fontSize: 13.5, fontWeight: 700 } }, feature.label),
+        h('span', { style: { fontSize: 11.5, lineHeight: '17px', color: 'var(--dsw-alias-label-secondary)' } }, feature.hint),
+      ),
+      ))),
+      h('p', { style: { ...S.hint, margin: '12px 0 0', lineHeight: 1.7, whiteSpace: 'normal' } },
+        '新建里有三种模式：动效适合挑一个效果快速成稿；学术适合论文/答辩（配色、版式、校徽）；自由创作适合用素材从零搭，或改一份已有 PPT。'),
+      h('div', { style: { marginTop: 16, fontSize: 14, fontWeight: 700 } }, '常见任务'),
+      h('div', { style: { display: 'flex', flexDirection: 'column', marginTop: 4 } },
+        tasks.map((task, index) => h('div', {
+          key: task.key,
+          style: {
+            display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap',
+            padding: '9px 0', borderTop: index === 0 ? 0 : '1px solid var(--dsw-alias-border-l2)',
+          },
+        },
+        h('span', {
+          style: {
+            width: 24, flex: '0 0 auto', fontSize: 11, fontWeight: 700,
+            color: 'var(--dsw-alias-label-secondary)', paddingTop: 2,
+          },
+        }, String(index + 1).padStart(2, '0')),
+        h('div', { style: { flex: '1 1 260px', minWidth: 0 } },
+          h('div', { style: { fontSize: 12.5, fontWeight: 600 } }, task.title),
+          h('div', {
+            style: {
+              marginTop: 2, fontSize: 11.5, lineHeight: '17px',
+              color: 'var(--dsw-alias-label-secondary)', whiteSpace: 'normal',
+            },
+          }, task.text),
+        ),
+        h('button', {
+          type: 'button', style: S.button, onClick: task.onClick,
+        }, task.action),
+        ))),
+      h('p', { style: { ...S.hint, margin: '10px 0 0', lineHeight: 1.7, whiteSpace: 'normal' } },
+        '进阶：外部模型可以通过 MCP 只读服务读取当前效果库；基础效果可以在作者草稿里做用户层覆盖，或在更新弹窗里隐藏/恢复，都不会修改基础库文件。'),
+      h('div', {
+        style: {
+          marginTop: 14, padding: '10px 12px', borderRadius: 12,
+          background: 'var(--dsw-alias-bg-layer-3)',
+          border: '1px solid var(--dsw-alias-border-l2)',
+          fontSize: 12, lineHeight: '19px', color: 'var(--dsw-alias-label-secondary)',
+        },
+      },
+      h('span', { style: { fontWeight: 700, color: 'var(--dsw-alias-label-primary)' } }, '小鲸娘的提醒：'),
+      '入库前先看预览；更新前先点「检查更新」；参数不确定时先别点确认。'),
       )
     }
 
@@ -7788,6 +7941,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         setGalleryView(null)
       }
 
+      const scrollWorkbenchTop = () => {
+        const scroller = document.querySelector('.ppt-workbench')
+        if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' })
+      }
+
 
       const q = query.trim().toLowerCase()
       const groups = TOOL_GROUPS
@@ -8263,6 +8421,29 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           current ? h('span', { style: { marginLeft: 'auto', fontSize: 10.5, opacity: 0.65 } }, '当前') : null,
           )
         }),
+        h('div', {
+          style: {
+            borderTop: '1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08))',
+            marginTop: 6, paddingTop: 6,
+          },
+        },
+        h('button', {
+          type: 'button',
+          onClick: () => {
+            setTourMenu(null)
+            setView('help')
+            setNavActive('help')
+            setHelpTab('guide')
+            scrollWorkbenchTop()
+          },
+          style: {
+            width: '100%', display: 'flex', alignItems: 'center', gap: 8,
+            padding: '8px 10px', borderRadius: 8, border: 0, cursor: 'pointer',
+            background: 'transparent', color: 'inherit', textAlign: 'left',
+            fontFamily: 'inherit', fontSize: 13,
+          },
+        }, '先看工作台功能地图（小鲸娘）'),
+        ),
         ),
         ) : null,
         tourOpen ? h(SpotlightTour, {
@@ -8491,10 +8672,22 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         .ppt-workbench[data-view="help"] .w-content > *:not(.w-page-help) { display: none !important; }
           .ppt-workbench[data-view="help"][data-help-tab="guide"] .w-content > .w-help-pane:not([data-help-pane="guide"]),
           .ppt-workbench[data-view="help"][data-help-tab="settings"] .w-content > .w-help-pane:not([data-help-pane="settings"]),
-          .ppt-workbench[data-view="help"][data-help-tab="support"] .w-content > .w-help-pane:not([data-help-pane="support"]) {
-            display: none !important;
-          }
-          @media (max-width: 900px) {
+.ppt-workbench[data-view="help"][data-help-tab="support"] .w-content > .w-help-pane:not([data-help-pane="support"]) {
+display: none !important;
+}
+.w-template-option, .w-guide-feature {
+transition: background-color .16s ease, border-color .16s ease, transform .16s ease;
+}
+.w-template-option:hover, .w-guide-feature:hover {
+background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.08)) !important;
+transform: translateY(-1px);
+}
+.w-template-option:active, .w-guide-feature:active { transform: translateY(0); }
+@media (prefers-reduced-motion: reduce) {
+.w-template-option, .w-guide-feature { transition: none; }
+.w-template-option:hover, .w-guide-feature:hover { transform: none; }
+}
+@media (max-width: 900px) {
             .ppt-workbench .w-rail {
               display: none !important;
             }
@@ -8578,6 +8771,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         view === 'template' ? h(TemplateUpdatePage, {
           onAuthoring: openAuthoring,
           onUpdate: openLibraryUpdate,
+          onGuide: () => { setView('help'); setNavActive('help'); setHelpTab('guide'); scrollWorkbenchTop() },
         }) : null,
         view === 'results' ? h(ResultsPage, {
           items: recent.files,
@@ -8642,7 +8836,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         h('div', { style: S.actionsRow },
           h('button', {
             type: 'button', style: S.button, 'data-tour': 'tour-open',
-            title: '选一种模式的引导来看（Esc 退出，←/→ 翻步）',
+            title: '按模式看引导，或先看小鲸娘功能地图（Esc 退出，←/→ 翻步）',
             onClick: openTourMenu,
           }, '? 引导'),
           h('button', {
@@ -8655,8 +8849,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             },
           }, '工作台设置'),
           h('span', { style: S.cardNote }, settings.preflightAsk !== false
-            ? '第一次用先看「? 引导」；开工前集中确认，生成中不再逐项停（保存前仍问）'
-            : '第一次用先看「? 引导」；写正文前仍会先问四要素'),
+            ? '第一次用先看「? 引导」里的小鲸娘功能地图；开工前集中确认，生成中不再逐项停（保存前仍问）'
+            : '第一次用先看「? 引导」里的小鲸娘功能地图；写正文前仍会先问四要素'),
         ),
         h('div', { style: S.card },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
@@ -10648,6 +10842,16 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             ),
           ),
         ),
+        h(WorkbenchGuide, {
+          onNew: () => { setStep(1); setView('new'); setNavActive('new'); scrollWorkbenchTop() },
+          onGallery: () => { setView('gallery'); setNavActive('gallery'); scrollWorkbenchTop() },
+          onTemplate: () => { setView('template'); setNavActive('template'); scrollWorkbenchTop() },
+          onDrafts: () => { setView('drafts'); setNavActive('drafts'); scrollWorkbenchTop() },
+          onResults: () => { setView('results'); setNavActive('result'); scrollWorkbenchTop() },
+          onSettings: () => { setView('help'); setNavActive('help'); setHelpTab('settings'); scrollWorkbenchTop() },
+          onAuthoring: openAuthoring,
+          onUpdate: openLibraryUpdate,
+        }),
         h('div', { style: S.card, className: 'w-page-help w-help-card w-help-pane', 'data-help-pane': 'guide' },
           h('div', { style: S.cardHead },
             h('span', { style: S.cardTitle }, '固定顺序'),

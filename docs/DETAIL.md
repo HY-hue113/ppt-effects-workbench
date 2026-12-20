@@ -746,3 +746,11 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 - 对照当前真实库：原仓库与基础快照均 798 个文件，完全一致；说明当前基础库没有未同步的原仓库改动。
 - `GET /ppt-workbench/library/status` 增加 `githubTokenConfigured` 布尔值；更新弹窗显示 token 是否已通过环境变量配置，不显示值。
 - `tools/test_source_snapshot_diff.mjs` 覆盖差异/忽略目录/一致场景；质量门现为 22 项。
+
+## 2026-12-20 小鲸娘功能地图与上手引导
+
+- 帮助页「快速上手」新增 `WorkbenchGuide`：小鲸娘形象、六个功能入口、三种模式说明、四条常见任务路径和小鲸娘提醒。
+- 小鲸娘图片通过 `GET /ppt-workbench/mascot/dsh` 从已安装的 `dsh-whale-widget/assets/DSniang1.png`（备用 DSniang02.png）读取；可用环境变量 `PPT_EFFECTS_MASCOT_IMAGE` 覆盖；素材不复制进本插件仓库，找不到时显示「鲸」字兜底。
+- 顶部「? 引导」菜单新增「先看工作台功能地图（小鲸娘）」，直达帮助页功能地图；原有按模式引导保留。
+- 「模板学习与更新」页底部也提供「看小鲸娘功能地图」入口；模板入口与引导功能卡片增加 hover 位移与背景反馈，并尊重系统减少动效设置。
+- 新增 `tools/test_guide.mjs` 渲染测试；Host 测试使用临时 profile 模拟小鲸娘图片路由；质量门现为 23 项。

@@ -1,0 +1,39 @@
+# 自动自检记录（2026-12-20）
+
+> 目标：在不合成鼠标/键盘输入、不执行真实基础库更新/作者入库/外部联网发布的前提下，尽可能用自动测试、真实本地库读取和子进程协议验证替代人工检查。
+> 未完成的手动界面点击仍按 [`VERIFICATION-CHECKLIST.md`](VERIFICATION-CHECKLIST.md) 执行。
+
+## 自动结果
+
+- [x] 质量门 **23 项全过**：语法、页面/路由/库叠加、基础库更新、Release、预览、作者草稿、MCP、小鲸娘功能地图、源库对比、发布包一致性和离线 healthcheck。
+- [x] 当前配置为三层库：
+  - `libraryRoot` = `D:\DSH效果库\ppt-effects-effective`
+  - `baseLibraryRoot` = `D:\DSH效果库\ppt-effects-base`
+  - `userLibraryRoot` = `D:\DSH效果库\ppt-effects-user`
+- [x] 使用真实配置读取库状态：基础库 1.0.0 / gitHead `42e2f23` / 31 个效果；用户库 0 个；有效库 31 个；隐藏 0 / 覆盖 0。
+- [x] 原库与基础快照只读对比：原库 798 个文件、基础快照 798 个文件，内容一致；没有未同步的原库改动。
+- [x] 真实 MCP stdio 子进程自检（不是单元测试桩）：
+  - `initialize` 成功，服务名 `ppt-effects-workbench-mcp`。
+  - `tools/list` 返回 `library_status` / `list_effects` / `get_effect`。
+  - `library_status` 返回基础库 1.0.0、31 个基础效果、31 个有效效果。
+  - `list_effects` 关键词「湖景」命中效果1「湖景斜切滑入」。
+  - `get_effect` 能读到效果1的 recipe 与 spec；子进程 stderr 为空。
+- [x] 小鲸娘素材：已安装的 `dsh-whale-widget/assets/DSniang1.png` 存在（610×610 PNG）；Host 路由在临时 profile 夹具中可读取并返回 `image/png`。
+- [x] 小鲸娘功能地图纯渲染测试：六个功能入口、四条常见任务、2D 形象、按钮回调通过。
+- [x] 代码层自检覆盖：基础效果覆盖/隐藏/恢复、作者草稿 UI 参数、库状态、token 环境变量读取、MCP、源库对比。
+- [x] Git 状态：工作台 `main` 已本地提交，未 push、未发 Release；本轮最终提交号见交付回执。
+
+## 只能由人工/外部环境完成
+
+- [ ] 重启 DSH 后在真实界面逐项点击检验清单（本轮新增的 Host 路由/工具和客户端 UI 需要重新加载）。
+- [ ] 用真实正式 suite 做一次「检查更新」，确认计划显示但不点确认。
+- [ ] 真实 GitHub Release 检查/下载、私有仓库 token 验证（需要网络、仓库权限和用户授权）。
+- [ ] 发起一次学模板/作者会话，审核真实作者草稿；入库/覆盖/更新需要用户确认。
+- [ ] 外部 MCP 客户端实际接入并调用三个工具。
+- [ ] 授权审计、push、tag、GitHub Release（明确属于发布范围，本轮未做）。
+
+## 本轮明确未执行
+
+- 未合成鼠标/键盘点击，不替代手动界面验收。
+- 未执行真实基础库替换、真实作者入库、真实下载/联网更新。
+- 未重启 DSH、未 push、未打 tag、未创建 Release。
