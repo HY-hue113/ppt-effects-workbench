@@ -9,11 +9,12 @@ import argparse
 import json
 import shutil
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from pptx import Presentation
 
-MATERIALS = Path(r'D:/DSH效果库/ppt-effects/effects/_materials')
-EFFECTS = Path(r'D:/DSH效果库/ppt-effects/effects')
+MATERIALS = resolve_lib('effects/_materials')
+EFFECTS = resolve_lib('effects')
 
 
 def parse_pages(text):

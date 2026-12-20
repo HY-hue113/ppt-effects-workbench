@@ -10,10 +10,11 @@
 """
 import os
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 import win32com.client
 
-LIB = Path(os.environ.get("PPT_EFFECTS_LIB") or r"D:\DSH效果库\ppt-effects")
+LIB = resolve_lib('')
 PLUGIN = Path(__file__).resolve().parent.parent
 SRC_DIR = PLUGIN / "preview-src"
 

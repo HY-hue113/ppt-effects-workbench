@@ -6,8 +6,9 @@
 import json
 import statistics
 from pathlib import Path
+from workbench_paths import resolve_lib
 
-LIB = Path(r'D:/DSH效果库/ppt-effects/layout-tools/slots-22.json')
+LIB = resolve_lib('layout-tools/slots-22.json')
 OUT_MD = Path(__file__).resolve().parent.parent / 'docs' / 'layout-tags.md'
 OUT_JSON = Path(__file__).resolve().parent.parent / 'docs' / 'layout-tags.json'
 PAGE_AREA = 1280.0 * 720.0

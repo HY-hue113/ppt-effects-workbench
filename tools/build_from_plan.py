@@ -20,6 +20,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from pptx import Presentation
 
@@ -36,7 +37,7 @@ import splice_deck  # noqa: E402
 import safe_export  # noqa: E402
 import perf as perfkit  # noqa: E402
 
-MATERIALS = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:/DSH效果库/ppt-effects') / 'effects' / '_materials'
+MATERIALS = resolve_lib('') / 'effects' / '_materials'
 
 
 def plan_pages(item):

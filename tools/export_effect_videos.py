@@ -14,10 +14,11 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from pptx import Presentation
 
-LIB = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:/DSH效果库/ppt-effects') / 'effects'
+LIB = resolve_lib('') / 'effects'
 WS = Path(os.environ.get('DSH_WORKSPACE') or str(Path(__file__).resolve().parent.parent.parent))
 OUT = WS / 'free' / 'previews' / 'effect-videos'
 TMP = WS / 'tmp' / 'effect-video-src'

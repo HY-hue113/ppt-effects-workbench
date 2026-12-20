@@ -3,10 +3,11 @@
 import json
 import shutil
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from pptx import Presentation
 
-MATERIALS = Path(r'D:/DSH效果库/ppt-effects/effects/_materials')
+MATERIALS = resolve_lib('effects/_materials')
 
 RENAMES = {
     '011_中式滑转': '内容-中式滑块',

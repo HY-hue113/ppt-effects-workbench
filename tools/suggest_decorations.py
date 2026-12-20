@@ -12,9 +12,10 @@ import argparse
 import json
 import shutil
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 PX = 9525.0
-LIB = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:/DSH效果库/ppt-effects')
+LIB = resolve_lib('')
 LAYOUT_DECK = LIB / 'layout-tools' / 'reference' / '版式库-参考件-22页.pptx'
 SLOTS_FILE = LIB / 'layout-tools' / 'slots-22.json'
 WORKSPACE = Path(__file__).resolve().parent.parent.parent

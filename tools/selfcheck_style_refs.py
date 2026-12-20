@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from PIL import Image, ImageChops
 import numpy as np
@@ -14,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import layout_geometry as geo  # noqa: E402
 
-BASE = Path(r'D:/DSH效果库/ppt-effects/text-tools')
+BASE = resolve_lib('text-tools')
 PILOT = HERE.parent / 'free' / 'pilot' / '_selfcheck'
 PY = sys.executable
 DECKS = [

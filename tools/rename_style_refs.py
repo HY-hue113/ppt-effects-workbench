@@ -16,6 +16,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from pptx import Presentation
 from pptx.oxml.ns import qn
@@ -24,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import layout_geometry as geo  # noqa: E402
 
-BASE = Path(r'D:/DSH效果库/ppt-effects/text-tools')
+BASE = resolve_lib('text-tools')
 KINDS = {
     'textbox': {'dir': 'textbox', 'prefix': 'WF', 'deck': '文框-分页-52.pptx'},
     'nav': {'dir': 'nav', 'prefix': 'NAV', 'deck': '导航-分页-40.pptx'},

@@ -8,6 +8,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from lxml import etree
 from pptx import Presentation
@@ -17,7 +18,7 @@ P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
 A = 'http://schemas.openxmlformats.org/drawingml/2006/main'
 R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 
-MATS = Path(r'D:/DSH效果库/ppt-effects/effects/_materials')
+MATS = resolve_lib('effects/_materials')
 OUT = Path(os.environ.get('DSH_WORKSPACE') or str(Path.home() / 'Documents/deepseek-harness/default-workspace')) / 'free' / 'material-groups'
 
 
@@ -94,7 +95,7 @@ def slots_of(slide, page):
     return out
 
 
-EFFECTS = Path(r'D:/DSH效果库/ppt-effects/effects')
+EFFECTS = resolve_lib('effects')
 
 
 def _base(name):

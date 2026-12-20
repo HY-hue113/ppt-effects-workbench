@@ -10,10 +10,11 @@ import hashlib
 import json
 import shutil
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from pptx import Presentation
 
-EFFECTS = Path(r'D:/DSH效果库/ppt-effects/effects')
+EFFECTS = resolve_lib('effects')
 MATERIALS = EFFECTS / '_materials'
 
 

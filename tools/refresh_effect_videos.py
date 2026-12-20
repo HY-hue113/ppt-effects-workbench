@@ -11,8 +11,9 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from workbench_paths import resolve_lib
 
-LIB = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:/DSH效果库/ppt-effects') / 'effects'
+LIB = resolve_lib('') / 'effects'
 WS = Path(os.environ.get('DSH_WORKSPACE') or str(Path.home() / 'Documents/deepseek-harness/default-workspace'))
 VIDEO = WS / 'free' / 'previews' / 'effect-videos'
 HERE = Path(__file__).resolve().parent

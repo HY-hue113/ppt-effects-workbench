@@ -78,7 +78,7 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 | `powerPointExe` | `POWERPNT_EXE` | PowerPoint 可执行文件（可留空自动找） |
 | `skillDir` | — | ppt-master 技能目录 |
 
-配置优先级：显式 config / `~/.dsh/ppt-effects-workbench.json` / 环境变量 / 默认值（`libraryRoot` 默认 `%USERPROFILE%\DSH效果库\ppt-effects`，`workspaceRoot` 默认 `%USERPROFILE%\Documents\deepseek-harness\default-workspace`，`desktopDir` 默认 `%USERPROFILE%\Desktop\Deepseek的ppt`）。
+配置优先级：Host 启动时为「`~/.dsh/ppt-effects-workbench.json` 保存的配置 > 插件显式 config > 环境变量 > 默认值」；命令行维护脚本为「环境变量 > 保存的配置 > 默认值」。默认值：`libraryRoot` 为 `%USERPROFILE%\DSH效果库\ppt-effects`，`workspaceRoot` 为 `%USERPROFILE%\Documents\deepseek-harness\default-workspace`，`desktopDir` 为 `%USERPROFILE%\Desktop\Deepseek的ppt`。
 
 示例（`~/.dsh/ppt-effects-workbench.json` 或 profile 的 `cordis.patch.yml` config）：
 
@@ -189,6 +189,7 @@ python tools\refresh_effect_previews.py --apply   # 写入预览帧（需 PowerP
 - 效果预览帧由 `tools/refresh_effect_previews.py` 负责，也可通过上面 `--previews` 连带触发。自动范围是“只有一个参考件且页数=目录 frames”的动效基础帧（当前 18 个）；5 个多版本效果（基础与版本共 15 个目录）和学术 8 条需要先在 `tools/effect_preview_map.json` 的 `targets` 里补“目标目录 → 参考件 + 页码”，未确认前只报告、不覆盖。写入前会把旧帧备份到工作区 `tmp/preview-frame-backups/<时间>/`；检测到 `POWERPNT.EXE` 正在运行会跳过。
 - 预览帧工具默认只读，`--apply` 才写入；字体变了但参考件时间没变时用 `--apply --force`。自动重建后仍需跑 `node tools\quality_gate.mjs` 并人工看图；视觉矩阵只做对比，基线更新仍需人工验收后单独执行。
 - 资产刷新链中的预览帧/缩略图/素材预览/视频脚本都读取 `PPT_EFFECTS_LIB` 和 `DSH_WORKSPACE`；父脚本会把当前配置传入，换库目录或工作区后不会只刷一半旧路径。
+- 其余库内维护脚本的库路径统一通过 `tools/workbench_paths.py` 解析（环境变量 > 保存配置 > 默认值）；需要换效果库时不用再改脚本里的绝对路径。
 - 自动重建后仍需跑 `node tools\quality_gate.mjs`；若素材源比参考件旧，脚本会明确列出，需要效果库会话先同步源。
 
 ## 数据位置

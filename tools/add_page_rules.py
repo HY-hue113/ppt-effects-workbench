@@ -14,6 +14,7 @@
 import json
 import sys
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from pptx import Presentation
 from pptx.oxml.ns import qn
@@ -22,7 +23,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import layout_geometry as geo  # noqa: E402
 
-MATERIALS = Path(r'D:/DSH效果库/ppt-effects/effects/_materials')
+MATERIALS = resolve_lib('effects/_materials')
 
 
 def signature(slide):

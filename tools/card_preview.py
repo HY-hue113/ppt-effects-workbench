@@ -7,11 +7,12 @@ import os
 import sys
 from collections import deque
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-LIB = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:/DSH效果库/ppt-effects')
+LIB = resolve_lib('')
 OUT = Path(os.environ.get('DSH_WORKSPACE') or str(Path.home() / 'Documents/deepseek-harness/default-workspace')) / 'ppt-effects-workbench' / 'docs'
 SCALE = 4
 MIN_W, MIN_H = 220, 160

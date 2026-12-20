@@ -10,8 +10,9 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+from workbench_paths import resolve_lib
 
-LIB = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:\DSH效果库\ppt-effects')
+LIB = resolve_lib('')
 TEXT = LIB / 'text-tools'
 KINDS = [
     ('textbox', '文框', '文框-分页-52.pptx'),

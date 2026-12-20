@@ -5,8 +5,9 @@
 """
 import json
 import pathlib
+from workbench_paths import resolve_lib
 
-BASE = pathlib.Path(r'D:/DSH效果库/ppt-effects/text-tools')
+BASE = resolve_lib('text-tools')
 PLAN = {
     'textbox': ('WF', '文框-分页-52-named.pptx', 52),
     'nav': ('NAV', '导航-分页-40-named.pptx', 40),

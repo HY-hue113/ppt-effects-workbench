@@ -18,6 +18,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from pptx import Presentation
 from pptx.oxml.ns import qn
@@ -33,7 +34,7 @@ try:
 except Exception:  # noqa: BLE001
     pass
 
-MATERIALS = Path(r'D:/DSH效果库/ppt-effects/effects/_materials')
+MATERIALS = resolve_lib('effects/_materials')
 NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 NS_MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006'
 

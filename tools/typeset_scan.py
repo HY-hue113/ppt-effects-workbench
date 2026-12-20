@@ -9,8 +9,9 @@ import json
 import sys
 import os
 from pathlib import Path
+from workbench_paths import resolve_lib
 
-LIB = Path(os.environ.get("PPT_EFFECTS_LIB") or r"D:\DSH效果库\ppt-effects")
+LIB = resolve_lib('')
 sys.path.insert(0, str(LIB / "tools"))
 
 from pptx import Presentation  # noqa: E402

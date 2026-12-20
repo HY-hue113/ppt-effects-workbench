@@ -14,10 +14,11 @@ import shutil
 import sys
 import zipfile
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 WS = Path(os.environ.get('DSH_WORKSPACE') or str(Path.home() / 'Documents/deepseek-harness/default-workspace'))
 PLUGIN = WS / 'ppt-effects-workbench'
-LIB = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:/DSH效果库/ppt-effects')
+LIB = resolve_lib('')
 PREVIEWS = WS / 'free' / 'previews'
 OUT = WS / 'dist-internal-test'
 

@@ -15,12 +15,13 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from PIL import Image, ImageChops
 from pptx import Presentation
 
 HERE = Path(__file__).resolve().parent
-LIB = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:/DSH效果库/ppt-effects')
+LIB = resolve_lib('')
 PY = sys.executable
 
 

@@ -11,6 +11,7 @@
 import json
 import re
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from pptx import Presentation
 from pptx.oxml.ns import qn
@@ -20,7 +21,7 @@ import sys
 sys.path.insert(0, str(HERE))
 import layout_geometry as geo  # noqa: E402
 
-EFFECTS = Path(r'D:/DSH效果库/ppt-effects/effects/_materials')
+EFFECTS = resolve_lib('effects/_materials')
 OUT_JSON = HERE.parent / 'docs' / 'effect-materials.json'
 OUT_MD = HERE.parent / 'docs' / 'EFFECT-MATERIALS.md'
 

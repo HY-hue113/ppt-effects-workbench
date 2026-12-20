@@ -12,9 +12,10 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 ROOT = Path(__file__).resolve().parent.parent
-MATERIALS = (Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:/DSH效果库/ppt-effects')
+MATERIALS = (resolve_lib('')
              / 'effects' / '_materials')
 # 预览缓存放在**工作区**里（不塞进插件仓库，避免几十 MB PNG 进 git）
 OUT = (Path(os.environ.get('DSH_WORKSPACE')

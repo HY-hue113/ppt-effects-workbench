@@ -16,13 +16,14 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 BEGIN_MARK = '// ==== FREE_ASSET_INDEX BEGIN ===='
 END_MARK = '// ==== FREE_ASSET_INDEX END ===='
 CATEGORY_ORDER = ('开场', '目录', '内容', '结尾', '整套')
 
-MATERIALS = Path(r'D:/DSH效果库/ppt-effects/effects/_materials')
-EFFECTS = Path(r'D:/DSH效果库/ppt-effects/effects')
+MATERIALS = resolve_lib('effects/_materials')
+EFFECTS = resolve_lib('effects')
 
 # 已确认的「图数 → 页数」规则（其余素材页数固定，只能换图/改字）
 DYNAMIC_BUILDERS = {
@@ -67,7 +68,7 @@ def dynamic_info(name, folder, pages):
         "builder": DYNAMIC_BUILDERS.get(name, ""),
         "imageBuilder": "refill_images.py" if (rule == "fixed" and image_max and int(image_max) > 0) else "",
     }
-PALETTES = Path(r'D:/DSH效果库/ppt-effects/palette-tools/palettes.json')
+PALETTES = resolve_lib('palette-tools/palettes.json')
 CATEGORY = {'OPEN': '开场', 'TOC': '目录', 'PAGE': '内容', 'END': '结尾', 'SET': '整套',
             'SMALL_SET': '整套'}
 

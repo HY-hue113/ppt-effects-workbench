@@ -10,11 +10,12 @@ import hashlib
 import json
 import shutil
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from pptx import Presentation
 
-EFFECT = Path(r'D:/DSH效果库/ppt-effects/effects/008_纯矢量动画')
-MATERIALS = Path(r'D:/DSH效果库/ppt-effects/effects/_materials/008_纯矢量动画')
+EFFECT = resolve_lib('effects/008_纯矢量动画')
+MATERIALS = resolve_lib('effects/_materials/008_纯矢量动画')
 CANON = EFFECT / 'reference' / '职业规划-纯版式.pptx'
 OLD = EFFECT / 'reference' / '职业规划-大学版.pptx'
 

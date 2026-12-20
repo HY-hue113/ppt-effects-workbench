@@ -7,9 +7,10 @@
 import json
 import shutil
 from pathlib import Path
+from workbench_paths import resolve_lib
 
-MATERIALS = Path(r'D:/DSH效果库/ppt-effects/effects/_materials')
-EFFECTS = Path(r'D:/DSH效果库/ppt-effects/effects')
+MATERIALS = resolve_lib('effects/_materials')
+EFFECTS = resolve_lib('effects')
 
 RENAMES = {
     '001_湖景斜切': '开场-斜切',

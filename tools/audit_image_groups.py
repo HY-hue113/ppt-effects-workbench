@@ -15,12 +15,13 @@ import json
 import re
 import zipfile
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 import numpy as np
 from lxml import etree
 from PIL import Image, ImageFilter
 
-LIB = Path(r'D:/DSH效果库/ppt-effects/effects')
+LIB = resolve_lib('effects')
 WS = Path(os.environ.get('DSH_WORKSPACE') or str(Path.home() / 'Documents/deepseek-harness/default-workspace'))
 OUT = WS / 'free' / 'image-groups'
 OVERRIDES = OUT / '_overrides.json'

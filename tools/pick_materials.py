@@ -8,11 +8,12 @@
 import argparse
 import json
 from pathlib import Path
+from workbench_paths import resolve_lib
 
-LIB = Path(r'D:/DSH效果库/ppt-effects/text-tools')
+LIB = resolve_lib('text-tools')
 HERE = Path(__file__).resolve().parent
 TAGS = HERE.parent / 'docs' / 'layout-tags.json'
-SLOTS = Path(r'D:/DSH效果库/ppt-effects/layout-tools/slots-22.json')
+SLOTS = resolve_lib('layout-tools/slots-22.json')
 
 
 def load_styles(kind):

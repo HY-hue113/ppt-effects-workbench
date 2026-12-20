@@ -19,11 +19,12 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 PX = 9525
-STYLE_DECK = Path(r'D:\DSH效果库\ppt-effects\text-tools\textbox\reference\文框-分页-52.pptx')
-TITLE_DECK = Path(r'D:\DSH效果库\ppt-effects\text-tools\title\reference\标题-分页-100.pptx')
-NAV_DECK = Path(r'D:\DSH效果库\ppt-effects\text-tools\nav\reference\导航-分页-40.pptx')
+STYLE_DECK = resolve_lib('text-tools/textbox/reference/文框-分页-52.pptx')
+TITLE_DECK = resolve_lib('text-tools/title/reference/标题-分页-100.pptx')
+NAV_DECK = resolve_lib('text-tools/nav/reference/导航-分页-40.pptx')
 STYLE_PAGE = 13
 STYLE_NAME = '形状 10'
 FONT = '华文宋体'

@@ -13,10 +13,11 @@
 import argparse
 import json
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from pptx import Presentation
 
-MATERIALS = Path(r'D:/DSH效果库/ppt-effects/effects/_materials')
+MATERIALS = resolve_lib('effects/_materials')
 
 
 def reorder_keep(deck, keep_indices):

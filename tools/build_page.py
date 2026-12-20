@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 PX = 9525
 PAGE_W, PAGE_H = 1280.0, 720.0
@@ -32,7 +33,7 @@ try:
 except Exception:  # noqa: BLE001
     pass
 WORKSPACE = HERE.parent.parent
-LIBRARY = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:/DSH效果库/ppt-effects')
+LIBRARY = resolve_lib('')
 LAYOUT_DECK = LIBRARY / 'layout-tools' / 'reference' / '版式库-参考件-103页.pptx'
 
 if str(HERE) not in sys.path:

@@ -6,11 +6,12 @@ import json
 import shutil
 from collections import Counter, defaultdict
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from pptx import Presentation
 from pptx.oxml.ns import qn
 
-LIB = Path(r'D:/DSH效果库/ppt-effects/layout-tools')
+LIB = resolve_lib('layout-tools')
 DECK = LIB / 'reference' / '版式库-参考件-103页.pptx'
 PX = 9525
 

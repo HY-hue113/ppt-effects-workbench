@@ -2,6 +2,7 @@
 """恢复图层顺序（v3）：用 python-pptx 的形状树（带组信息）算绝对坐标，递归重排。"""
 import sys
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from pptx import Presentation
 from pptx.oxml.ns import qn
@@ -11,7 +12,7 @@ sys.path.insert(0, str(HERE))
 import layout_geometry as geo  # noqa: E402
 
 PILOT = HERE.parent / 'free' / 'pilot'
-REF = Path(r'D:/DSH效果库/ppt-effects/layout-tools/reference/版式库-参考件-103页.pptx')
+REF = resolve_lib('layout-tools/reference/版式库-参考件-103页.pptx')
 SRC = PILOT / 'named-v3-clean.pptx'
 OUT = PILOT / 'named-v3-ordered.pptx'
 

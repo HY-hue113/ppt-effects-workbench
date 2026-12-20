@@ -27,9 +27,10 @@ import safe_export
 from collections import Counter
 from datetime import date
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 # 库根：工作台已与效果库分开，改用环境变量或默认路径（不再按本文件位置推导）
-LIB = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:\DSH效果库\ppt-effects')
+LIB = resolve_lib('')
 # 工作区：可用环境变量 FREE_WS 覆盖；默认放在 DSH 的 default-workspace 下
 WS = Path(os.environ.get('FREE_WS') or
           (Path.home() / 'Documents' / 'deepseek-harness' / 'default-workspace' / 'free'))

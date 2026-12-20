@@ -25,6 +25,7 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from workbench_paths import resolve_lib
 from urllib.parse import parse_qs, urlparse
 
 from page_editor import apply, scan, set_text_keep_format, shape_font_pt
@@ -1592,7 +1593,7 @@ def load_materials(workspace):
     data = json.loads(index.read_text(encoding='utf-8'))
     items = []
     # 素材清单里的路径有相对有绝对：相对 previewDir 按效果库解析，相对 shotDir 按工作区解析
-    lib_effects = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:\DSH效果库\ppt-effects') / 'effects'
+    lib_effects = resolve_lib('') / 'effects'
     for name, meta in (data.get('materials') or {}).items():
         preview = Path(meta.get('previewDir') or '')
         if str(preview) and not preview.is_absolute():

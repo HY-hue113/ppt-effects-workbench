@@ -12,6 +12,7 @@
 """
 import json
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from pptx import Presentation
 from pptx.oxml.ns import qn
@@ -21,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import layout_geometry as geo  # noqa: E402
 import add_page_rules  # noqa: E402
 
-MATERIALS = Path(r'D:/DSH效果库/ppt-effects/effects/_materials')
+MATERIALS = resolve_lib('effects/_materials')
 OVERRIDES = Path(__file__).resolve().parent.parent / 'docs' / 'effect-kind-overrides.json'
 
 

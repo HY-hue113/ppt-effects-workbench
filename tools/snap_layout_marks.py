@@ -3,8 +3,9 @@
 import json
 import shutil
 from pathlib import Path
+from workbench_paths import resolve_lib
 
-LIB = Path(r'D:/DSH效果库/ppt-effects/layout-tools/slots-22.json')
+LIB = resolve_lib('layout-tools/slots-22.json')
 GRAY = Path(__file__).resolve().parent.parent / 'data' / 'gray-blocks.json'
 
 

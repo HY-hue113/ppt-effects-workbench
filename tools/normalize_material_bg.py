@@ -18,6 +18,7 @@ import tempfile
 import hashlib
 import json
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from PIL import Image, ImageFilter
 from pptx import Presentation
@@ -30,8 +31,8 @@ try:
 except Exception:  # noqa: BLE001
     pass
 
-MATERIALS = Path(r'D:/DSH效果库/ppt-effects/effects/_materials')
-PALETTE_FILE = Path(r'D:/DSH效果库/ppt-effects/palette-tools/palettes.json')
+MATERIALS = resolve_lib('effects/_materials')
+PALETTE_FILE = resolve_lib('palette-tools/palettes.json')
 CANVAS = (1280.0, 720.0)
 FULL_BLEED = 0.85
 

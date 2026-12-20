@@ -2,13 +2,15 @@
 """标题样式接触表分格试点：给每个视觉样式画编号框，用于人工确认。"""
 from collections import deque
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+import os
 import sys
 
-BASE = Path(r"D:\DSH效果库\ppt-effects\text-tools\title\preview")
+BASE = resolve_lib('text-tools/title/preview')
 MARGIN = int(sys.argv[1]) if len(sys.argv) > 1 else 10
 OUT = Path(os.environ.get('DSH_WORKSPACE') or str(Path.home() / 'Documents/deepseek-harness/default-workspace')) / 'style-split'
 SCALE = 640

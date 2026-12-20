@@ -7,10 +7,11 @@ import json
 import os
 import sys
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from pptx import Presentation
 
-LIB_ROOT = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:/DSH效果库/ppt-effects')
+LIB_ROOT = resolve_lib('')
 EFFECTS = LIB_ROOT / 'effects'
 MAT = EFFECTS / '_materials'
 WS_ROOT = Path(os.environ.get('DSH_WORKSPACE') or str(Path.home() / 'Documents/deepseek-harness/default-workspace'))

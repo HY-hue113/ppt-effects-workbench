@@ -8,10 +8,11 @@ import os
 import re
 import sys
 from pathlib import Path
+from workbench_paths import resolve_lib
 
 from PIL import Image, ImageDraw
 
-LIBRARY = Path(os.environ.get('PPT_EFFECTS_LIB') or r'D:/DSH效果库/ppt-effects')
+LIBRARY = resolve_lib('')
 STORE = Path(os.path.expanduser('~')) / '.dsh' / 'ppt-effects-workbench' / 'layouts' / 'layouts.json'
 GRAY = Path(__file__).resolve().parent.parent / 'data' / 'gray-blocks.json'
 
