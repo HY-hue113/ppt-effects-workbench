@@ -28,8 +28,8 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 - 作者学习入库：`ppt-effects-author` 运行时 skill + `publish_user_effect` / `delete_user_effect` 工具；左侧「模板学习与更新」页中的「学习模板」可在完全权限确认后发起作者会话；作者草稿已并入「我的草稿」页的作者草稿来源，可看预览并二次确认后入库/更新；预览渲染/PNG→JPG 由 `tools/render_preview_jpg.py` 统一完成；先在工作区生成 spec/recipe，并**用实际 PPT 渲染预览帧给用户确认**，再新增/更新/删除用户效果库条目（不改基础库）
 - 作者草稿详情提供「删除作者草稿」：二次确认后把工作区草稿移到 `free/authoring/.trash`；不会删除已入库的用户效果，也不改基础库
 - 学习模板弹窗：列出需要提供的参考文件、效果名、说明、分组/类型、预览页、保留/替换元素和多版本名；提供按“参考模板 PPT 第 x–x 页、读取切换/背景/图片/形状/文本框参数”的示例提示词，并明确复杂形状/创赛风格图片修饰的复刻边界
-- 基础库内容更新：`update_effect_library` 工具 / `/ppt-workbench/library/update` 路由从本地套件 zip 或解压目录更新基础库与预览，保留用户层；默认只检查，用户确认后 `confirm=true` 才写入。左侧「模板学习与更新」页的「更新效果库」弹窗可从 GitHub Releases 在线检查/下载（只在点击后联网），也可使用本地套件；插件本体不在本弹窗更新（本地 link 随源码，分发版随安装器）；私有仓库 token 可在弹窗保存到 DSH 凭据存储（`ctx.credentials`），也兼容环境变量 `PPT_EFFECTS_GITHUB_TOKEN` / `GITHUB_TOKEN` / `GH_TOKEN`；不写入工作台配置、不回显
-- 更新弹窗首屏以库状态和 GitHub Releases 为主；查看路径详情、设置 GitHub 访问令牌、用本地套件更新、从原效果库同步和基础效果可见性（隐藏/恢复）默认折叠
+- 基础库内容更新：`update_effect_library` 工具 / `/ppt-workbench/library/update` 路由从本地套件 zip 或解压目录更新基础库与预览，保留用户层；默认只检查，用户确认后 `confirm=true` 才写入。左侧「模板学习与更新」页的「更新效果库」弹窗可从公开 GitHub Releases 匿名检查/下载（只在点击后联网），也可使用本地套件；插件本体不在本弹窗更新（本地 link 随源码，分发版随安装器）
+- 更新弹窗首屏以库状态和 GitHub Releases 为主；查看路径详情、用本地套件更新、从原效果库同步和基础效果可见性（隐藏/恢复）默认折叠
 - 库状态详情：更新弹窗读取 `/ppt-workbench/library/status`，展示基础库/用户库/有效库版本、gitHead、效果数与生成时间；不改文件、不联网。原效果库仓库是维护源，基础库是发布快照。
 - 原库→基础快照显式同步：更新弹窗展开「从原效果库同步」后可先「检查差异」、再「确认同步」；也可用 `POST /ppt-workbench/library/source-sync` 或 `node tools/source-sync.mjs --source <原库> [--apply]`。源码位置取 `sourceLibraryRoot` 配置，未配时从 `...-base` 推导；同步只在确认后把原库和预览打成临时 suite，交给现有基础库更新引擎做校验、备份和回滚；不改原库、不删用户层；不做后台轮询或启动自动同步。
 - 原库/快照对账：`node tools/source-snapshot-diff.mjs --source <原库> --base <基础快照>` 只读比较新增/移除/变更文件；不改库、不改预览。
@@ -111,9 +111,9 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 到 Releases 下载同版本的四个 zip：
 
 ```
-ppt-effects-workbench-1.0.0.zip        插件（必需）
-ppt-effects-library-full-1.0.0.zip     效果库完整包（必需，约 350+ MB）
-ppt-effects-previews-1.0.0.zip         预览图 + 动效视频（必需，约 70+ MB；不装则点开大图 / 播放动效空白）
+ppt-effects-workbench-1.1.0.zip        插件（必需）
+ppt-effects-library-full-1.1.0.zip     效果库完整包（必需，约 350+ MB）
+ppt-effects-previews-1.1.0.zip         预览图 + 动效视频（必需，约 70+ MB；不装则点开大图 / 播放动效空白）
 ppt-master-<skillver>.zip              ppt-master 技能（若本机尚未安装）
 ```
 
@@ -125,9 +125,9 @@ ppt-master-<skillver>.zip              ppt-master 技能（若本机尚未安装
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
-  -PluginZip .\ppt-effects-workbench-1.0.0.zip `
-  -LibraryZip .\ppt-effects-library-full-1.0.0.zip `
-  -PreviewsZip .\ppt-effects-previews-1.0.0.zip `
+  -PluginZip .\ppt-effects-workbench-1.1.0.zip `
+  -LibraryZip .\ppt-effects-library-full-1.1.0.zip `
+  -PreviewsZip .\ppt-effects-previews-1.1.0.zip `
   -SkillZip .\ppt-master-6.7.3.zip
 ```
 
@@ -269,6 +269,7 @@ python tools/make_release.py --with-full --with-previews --with-skill --suite
 - [docs/DSH-LOAD-VERIFICATION-2026-12-21.md](docs/DSH-LOAD-VERIFICATION-2026-12-21.md)：独立 DSH web profile 真实加载发布包插件的记录与已知限制
 - [docs/DESKTOP-UI-VERIFICATION-2026-12-21.md](docs/DESKTOP-UI-VERIFICATION-2026-12-21.md)：DSH Desktop 工作台 UI 验收记录
 - [docs/MCP-EXTERNAL-VERIFICATION-2026-12-21.md](docs/MCP-EXTERNAL-VERIFICATION-2026-12-21.md)：本地独立 MCP 客户端验证记录
+- [docs/RELEASE-CANDIDATE-1.1.0.md](docs/RELEASE-CANDIDATE-1.1.0.md)：1.1.0 试验候选的版本、构建范围、验证结果和未上传状态
 - [docs/BUTTON-PURPOSE-2026-12-21.md](docs/BUTTON-PURPOSE-2026-12-21.md)：按钮用途文案审计与统一约定
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)：Windows / macOS / Linux / 非 DSH / AI 模型边界
 - [docs/PUBLISHING.md](docs/PUBLISHING.md)：发布流程与清单

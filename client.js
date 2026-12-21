@@ -4338,10 +4338,6 @@ async function readJsonResponse(response, label) {
       const [libraryStatus, setLibraryStatus] = React.useState(null)
       const [libraryStatusBusy, setLibraryStatusBusy] = React.useState(false)
       const [libraryStatusNote, setLibraryStatusNote] = React.useState('')
-      const [githubTokenInput, setGithubTokenInput] = React.useState('')
-      const [githubTokenBusy, setGithubTokenBusy] = React.useState(false)
-      const [githubTokenNote, setGithubTokenNote] = React.useState('')
-      const [githubTokenOpen, setGithubTokenOpen] = React.useState(false)
       const [libraryPathsOpen, setLibraryPathsOpen] = React.useState(false)
       const [localSuiteOpen, setLocalSuiteOpen] = React.useState(false)
       const [baseVisibilityOpen, setBaseVisibilityOpen] = React.useState(false)
@@ -6321,38 +6317,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setLibraryStatusBusy(false)
         }
       }
-      const saveGithubToken = async (clear) => {
-        if (githubTokenBusy) return
-        if (!clear && !githubTokenInput.trim()) {
-          setGithubTokenNote('请先粘贴 GitHub token。')
-          return
-        }
-        setGithubTokenBusy(true)
-        setGithubTokenNote('')
-        try {
-          const response = await fetch('/ppt-workbench/github-token', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(clear ? { clear: true } : { token: githubTokenInput.trim() }),
-          })
-          const payload = await response.json().catch(() => null)
-          if (!response.ok || !payload || payload.ok !== true) {
-            throw new Error((payload && payload.error) || ('HTTP ' + response.status))
-          }
-          if (clear) {
-            setGithubTokenInput('')
-            setGithubTokenNote('已清除凭据库中保存的 token。')
-          } else {
-            setGithubTokenInput('')
-            setGithubTokenNote('已保存到 DSH 凭据存储（不回显）。')
-          }
-          await loadLibraryStatus()
-        } catch (error) {
-          setGithubTokenNote('token 操作失败：' + (error && error.message ? error.message : String(error)))
-        } finally {
-          setGithubTokenBusy(false)
-        }
-      }
       const runSourceSync = async (confirm) => {
         if (sourceSyncBusy) return
         setSourceSyncBusy(true)
@@ -6387,9 +6351,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         setLibraryUpdateResult(null)
         setRemoteRelease(null)
         setRemoteNote('')
-        setGithubTokenInput('')
-        setGithubTokenNote('')
-        setGithubTokenOpen(false)
         setLibraryPathsOpen(false)
         setLocalSuiteOpen(false)
         setBaseVisibilityOpen(false)
@@ -6567,14 +6528,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
       const baseVisibilitySelected = baseVisibilityEffects.find((effect) => effect.id === baseVisibilityId) || null
       const baseVisibilitySelectedHidden = Boolean(baseVisibilitySelected
         && baseVisibilityHiddenIds.has(baseVisibilitySelected.id))
-      const githubTokenSummary = !libraryStatus
-        ? ''
-        : libraryStatus.githubTokenStored
-          ? '已保存到 DSH 凭据存储（不回显）'
-          : libraryStatus.githubTokenConfigured
-            ? '来自环境变量（不回显）'
-            : '未配置'
-      const githubTokenStoreAvailable = Boolean(libraryStatus && libraryStatus.githubTokenStoreAvailable)
       const loadAuthorDrafts = async (keepNote = false) => {
         setAuthorDraftsBusy(true)
         if (!keepNote) setAuthorDraftsNote('')
@@ -8143,38 +8096,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                       '用户库路径：' + libraryStatus.user.root),
                     h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal', wordBreak: 'break-all' } },
                       '生成于 ' + String(libraryStatus.effective.generatedAt || '').replace('T', ' ').slice(0, 19)),
-                  ) : null,
-                ),
-                h('div', { style: { marginTop: 6, paddingTop: 8, borderTop: '1px solid var(--dsw-alias-border-l2)' } },
-                  collapsibleSectionHeader('设置 GitHub 访问令牌', githubTokenSummary, githubTokenOpen, () => setGithubTokenOpen((value) => !value)),
-                  githubTokenOpen ? h('div', { style: { marginTop: 6 } },
-                    githubTokenStoreAvailable
-                      ? h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
-                        h('input', {
-                          type: 'password', value: githubTokenInput,
-                          'aria-label': 'GitHub 访问令牌', autoComplete: 'off', spellCheck: false, maxLength: 512,
-                          style: { ...S.fieldInput, flex: '1 1 220px', width: 'auto', marginTop: 0 },
-                          placeholder: 'ghp_…（只保存到 DSH 凭据存储）',
-                          disabled: githubTokenBusy,
-                          onChange: (event) => setGithubTokenInput(event.target.value),
-                        }),
-                        h('button', {
-                          type: 'button', style: S.button,
-                          disabled: githubTokenBusy || !githubTokenInput.trim(),
-                          onClick: () => { void saveGithubToken(false) },
-                        }, githubTokenBusy ? '处理中…' : '保存 token'),
-                        h('button', {
-                          type: 'button', style: S.button,
-                          disabled: githubTokenBusy || !libraryStatus.githubTokenStored,
-                          onClick: () => { void saveGithubToken(true) },
-                        }, '清除已存'),
-                      )
-                      : h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal' } },
-                        '当前 DSH 未提供凭据存储；token 只能通过环境变量设置。'),
-                    githubTokenNote ? h('p', {
-                      style: { ...S.hint, margin: '4px 0 0', whiteSpace: 'normal' },
-                      role: 'status',
-                    }, githubTokenNote) : null,
                   ) : null,
                 ),
               ) : null,

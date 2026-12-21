@@ -91,7 +91,7 @@ DeepSeek Harness
 - **GitHub Releases**：点击「联网检查最新版」后下载更新；确认后才写入基础库。
 - **本地套件**：zip / 解压目录，检查后确认。
 - **从原效果库同步**：原库 + 预览打成临时 suite，复用更新引擎，检查差异后再确认。
-- **GitHub token**：保存到 DSH 凭据存储，环境变量回退；不写入工作台配置、不回显。
+- 公开仓库不需要 GitHub token，更新弹窗不显示 token 设置入口。
 - **基础效果可见性**：在用户层隐藏/恢复基础效果；不改基础文件。
 - 更新默认操作基础库和预览，用户层/用户预览保留；旧基础库与预览先备份。
 
@@ -118,7 +118,7 @@ DeepSeek Harness
 - 发布/删除用户效果：`publish_user_effect` / `delete_user_effect`。
 - 基础效果可见性：`set_base_effect_visibility`。
 - 基础库更新：`update_effect_library`。
-- 其他工作台专用工具/路由：效果目录、作者草稿、库状态、源库同步、token、预览、文件、任务、提问/授权等。
+- 其他工作台专用工具/路由：效果目录、作者草稿、库状态、源库同步、预览、文件、任务、提问/授权等。
 
 ### 5.2 运行时 skill
 
@@ -170,7 +170,7 @@ DeepSeek Harness
 - 写正文前仍按文本四要素确认。
 - 任何入库/发布/删除先给预览并确认；效果库写入走工具，不直接改基础库。
 - 更新/同步先计划、确认、备份，再写入，并检查失败回滚。
-- token 不回显、不写配置文件；GitHub 检查只在点击后联网。
+- GitHub 检查只在点击后联网。
 - 不后台轮询源库，不自动更新。
 
 ### 7.1 发布时如何打包
@@ -205,7 +205,7 @@ python tools/make_release.py --with-full --with-previews --with-skill --suite
 ## 8. 当前边界
 
 - 迁移执行/界面尚未实现：目前没有 `catalogVersion` 或 `previewRoot` 的 v2 目标。
-- 真实套件更新、真实私有仓库 token、外部 MCP 客户端接入、push/tag/Release 仍需人工授权/验收。
+- 真实套件更新、push/tag/Release 仍需人工授权/验收。
 - 详细验收证据见 `docs/VERIFICATION-CHECKLIST.md`、`docs/SELF-CHECK-2026-12-20.md` 和桌面验收材料。
 
 ## 9. 关键文件

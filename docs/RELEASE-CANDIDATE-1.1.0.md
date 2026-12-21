@@ -1,0 +1,51 @@
+# 1.1.0 试验候选（2026-12-21）
+
+## 定位
+
+- **试验候选 / 预发布**，不是稳定正式版；
+- 仓库保持公开，普通用户不需要 GitHub token；
+- 更新弹窗的 GitHub token 设置入口已移除；底层凭据/环境变量支持仍保留，但不作为公开流程；
+- 基础库快照 `library.version` 已同步到 `1.1.0`（效果内容和 31 个效果不变），避免在线更新版本判断在更新后反复提示。
+
+## 版本
+
+- 插件：`1.1.0`
+- 基础库 / 有效库：`1.1.0`
+- 套件：`1.1.0`
+- `ppt-master`：`6.7.3`
+- 候选目录：`D:\PPT\p0\release-candidate-1.1.0\`
+
+## 已构建资产
+
+```text
+ppt-effects-workbench-1.1.0.zip
+ppt-effects-library-core-1.1.0.zip
+ppt-effects-library-full-1.1.0.zip
+ppt-effects-previews-1.1.0.zip
+ppt-master-6.7.3.zip
+dsh-ppt-suite-1.1.0.zip
+release.json
+RELEASE_NOTES_v1.1.0.md
+```
+
+6 个资产 SHA-256 均与 `release.json` 一致；plugin/suite 内的 `install.ps1`、`verify.ps1` 保留 UTF-8 BOM；package 名称为 `dsh-ppt-workbench`、版本 `1.1.0`；library full 为 1.1.0；suite 组件齐全。
+
+## 已做验证
+
+- 质量门 23 项通过；
+- 本地 suite 更新测试：隔离的基础库从 `1.0.0` 更新到 `1.1.0`，base/effective 均到 1.1.0，有效库 31 个；
+- 安装器 BOM、空用户库初始化已在前面验证；
+- 真实 DSH web profile 加载、Desktop 目标 UI 流程、本地外部 MCP 客户端均已验证（见对应记录）。
+
+## 尚未上传 / 未做
+
+- 尚未上传到 GitHub Release；
+- 尚未验证公开 GitHub 上的 1.1.0 在线更新（需先上传完整 suite）；
+- 尚未在全新 Windows 机器完整安装；
+- 尚未验收 UI 写操作（入库/覆盖/删除/更新/作者会话）和正式更新回滚；
+- 第三方 MCP 主机（Claude Desktop/Cursor 等）未接入；
+- 迁移 v2 目标未定。
+
+## 源库版本提醒
+
+基础库快照已升到 1.1.0；原效果库仓库 `D:\DSH效果库\ppt-effects` 仍为 1.0.0。后续使用「从原效果库同步」前，需要效果库侧同步版本号或确认按版本降级策略处理，避免把基础库版本回退到 1.0.0。

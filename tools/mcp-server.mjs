@@ -11,7 +11,7 @@ import { EFFECT_CATALOG_FILENAME } from '../lib/effect-catalog.js'
 import { readLibraryStatus } from '../lib/library-status.js'
 
 const SERVER_NAME = 'ppt-effects-workbench-mcp'
-const SERVER_VERSION = '1.0.0'
+const SERVER_VERSION = '1.1.0'
 const DEFAULT_CONFIG = path.join(os.homedir(), '.dsh', 'ppt-effects-workbench.json')
 
 function isInside(parent, child) {

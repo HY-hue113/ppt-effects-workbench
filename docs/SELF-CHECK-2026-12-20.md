@@ -32,7 +32,8 @@
 - [x] 真实 DSH web profile 加载：隔离 DSH_HOME/USERPROFILE，发布包插件加载成功，`/ppt-workbench/library/status` 200，基础/有效库 31 个；发现并修复新装用户库缺 `effect-catalog.json` 的问题。
 - [x] DSH Desktop 目标 UI 流程：工作台、作者草稿删除确认、学习模板提示词/边界、更新弹窗；未执行写操作。截图 `D:\PPT\p0\ui-acceptance-20261221\`。
 - [x] 本地独立 MCP 客户端（外部进程）连接 stdio 服务：三个只读工具均可用，`get_effect` 返回 recipe/spec。
-- [ ] GitHub 正式更新：公开 API 可达，但当前 v1.0.0 Release 缺 suite 资产，UI 联网检查报错；私有 token 未配置。
+- [ ] GitHub 公开更新：当前 v1.0.0 Release 缺 suite 资产；待上传 1.1.0 候选后复测，不再要求私有 token。
+- [x] 1.1.0 试验候选：插件/基础库/套件版本对齐；公开仓库界面移除 token 设置入口；候选包 6 个哈希一致；本地 suite 1.0.0 → 1.1.0 更新通过。
 - [x] Git 状态：工作台 `main` 已本地提交，未 push、未发 Release；本轮最终提交号见交付回执。
 
 ## 只能由人工/外部环境完成

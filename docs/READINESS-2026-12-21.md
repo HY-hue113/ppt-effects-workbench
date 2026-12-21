@@ -23,7 +23,7 @@
   - 基础效果19回到「情景演绎（双版本）」；基础库未改。
 - 需求文档：
   - 工作台总览、发布打包、按钮用途文案、验收方案和手工步骤均已有文件。
-- 离线 Release 冒烟构建（2026-12-21）：当前源码成功生成 plugin / library core / library full / previews / ppt-master skill / suite；6 个资产 SHA-256 与 `release.json` 一致；plugin/suite 内的 `install.ps1`、`verify.ps1` 保留 UTF-8 BOM。最终冒烟构建在 `D:\PPT\p0\release-smoke-20261221e\`，未上传、未发 Release、未 push。
+- 1.1.0 试验候选构建（2026-12-21）：当前源码成功生成 plugin / library core / library full / previews / ppt-master skill / suite；6 个资产 SHA-256 与 `release.json` 一致；plugin/suite 内的 `install.ps1`、`verify.ps1` 保留 UTF-8 BOM。候选在 `D:\PPT\p0\release-candidate-1.1.0\`，未上传、未发 Release、未 push。
 - 首次安装入口：新增 `安装工作台.cmd`（调用 `install.ps1 -UseLayers`）和 `验收工作台.cmd`（调用 `verify.ps1`），已进入 plugin zip 和 suite 总包；用桩脚本验证了调用参数与 `-UseLayers`。
 - 临时 DSH home 安装测试：使用独立临时 DSH home、临时 workspace、临时基础/用户/有效库运行 suite 安装，插件、ppt-master 技能、预览、基础库、用户库、有效库和配置均生成；有效库 31 个效果。未触碰当前 DSH profile。
 - 模拟 clean DSH profile 验证（2026-12-21）：在临时 home 中写入注册了 `dsh-ppt-workbench` 的 profile，运行 `verify.ps1` 通过（17 PASS / 3 WARN / 0 FAIL）。验证覆盖文件、profile 登记/链接、健康检查；没有启动真实 DSH 加载插件。
@@ -32,16 +32,18 @@
 - 修复新装用户库为空目录的问题：真实 DSH 访问状态路由时发现缺少 `user\effect-catalog.json`，导致 HTTP 400。现安装器初始化空用户目录后再构建有效库；重跑安装后路由恢复 200。
 - DSH Desktop UI 目标流程验收（2026-12-21）：当前窗口打开工作台，作者草稿列表/详情/删除确认、学习模板提示词与边界、更新弹窗均正常；未执行删除/入库/学习/下载等写操作。截图与结果见 `docs/DESKTOP-UI-VERIFICATION-2026-12-21.md`。
 - 本地独立 MCP 客户端（2026-12-21）：独立 Node 客户端通过 stdio 连接服务，`initialize` 成功，三个只读工具均可用，`get_effect` 返回 recipe/spec；见 `docs/MCP-EXTERNAL-VERIFICATION-2026-12-21.md`。
-- GitHub 联网检查（2026-12-21）：公开仓库默认 `HY-hue113/ppt-effects-workbench` 的 Releases API 可访问；UI 点击「联网检查最新版」后实际报错——当前 v1.0.0 Release 缺少 `dsh-ppt-suite-<版本>.zip` 资产，因此在线更新检查失败。GitHub 访问令牌显示未配置，私有 token 路径未验证。
+- GitHub 联网检查（2026-12-21）：公开仓库默认 `HY-hue113/ppt-effects-workbench` 的 Releases API 可访问；UI 点击「联网检查最新版」后实际报错——当前 v1.0.0 Release 缺少 `dsh-ppt-suite-<版本>.zip` 资产。仓库保持公开，不需要 token；更新弹窗的 token 设置入口已移除。
+- 版本策略（2026-12-21）：插件/套件升到 `1.1.0`；基础库快照的 `library.version` 已同步升到 `1.1.0`（内容未变），有效库已重建，基础/有效库 31 个效果。公开仓库不显示 token 设置入口；底层 token 支持保留但不走普通用户流程。
+- 本地 suite 更新测试（2026-12-21）：用隔离的 `1.0.0` 基础库 + `1.1.0` 候选 suite 执行先计划后应用，base 1.0.0 → 1.1.0 成功，有效库 31 个效果，用户库 0 个效果。
 
 ## 仍未完成（正式发布前的门槛）
 
 | 项 | 状态 | 影响 |
 |---|---|---|
 | 干净环境安装验证（全新 Windows / 全新 DSH profile → `install.ps1` → 注册插件 → `verify.ps1`） | **大部分完成**：临时安装、模拟 clean profile `verify.ps1`、真实 DSH web Host 加载发布包均通过；DSH Desktop 目标 UI 流程也已验收；全新 Windows 和写操作未验证 | 正式发布前必须做 |
-| 实际构建 Release 包（`prepare_release.mjs` + `make_release.py --suite`）并检查哈希 | **1.0.0 离线冒烟已通过**；正式版本号/发布资产尚未确定 | 正式发布前必须用最终版本重跑并上传 |
+| 实际构建 Release 包（`prepare_release.mjs` + `make_release.py --suite`）并检查哈希 | **1.1.0 试验候选已构建**，6 个哈希一致；候选包尚未上传 | 上传前需要 GitHub Release 授权/凭据 |
 | 最新改动后的真实界面目视/点击验收（删除作者草稿、按钮文案、提示词弹层） | **目标流程通过**（未删除、未入库、未创建学习会话） | 保留写操作验收 |
-| 真实 GitHub Release 检查/下载、私有仓库 token | **部分完成**：公开 API 与 UI 检查可访问；当前 v1.0.0 Release 缺 suite 资产，检查报错；token 未配置，私有路径未验证 | 需上传 suite、配置 token 后重测 |
+| 真实 GitHub Release 检查/下载 | **部分完成**：公开 API 与 UI 检查可访问；当前 v1.0.0 Release 缺 suite 资产；1.1.0 候选尚未上传 | 需上传 1.1.0 候选后重测 |
 | 真实正式 suite 更新、真实作者会话入库 | 未执行 | 官方更新/发布链路未真实验证 |
 | 外部 MCP 客户端接入 | **本地独立客户端通过**；第三方客户端未测 | Claude Desktop/Cursor 等需安装配置 |
 | 授权/素材审计（插件、ppt-master、效果库、参考 PPT、字体） | **初查完成；用户 2026-12-21 确认素材可用**；见 `docs/LICENSE-AUDIT-2026-12-21.md` | 建议公开分发前补书面授权/来源留档 |
@@ -62,7 +64,7 @@
 
 - 首次准备 DSH、PowerPoint、Python、`ppt-master` 技能和路径配置；
 - 基础库/用户库/有效库、预览包、套件 zip 的概念；
-- 自由创作、页级编辑、源库同步、GitHub token、MCP 等高级功能；
+- 自由创作、页级编辑、源库同步、MCP 等高级功能；
 - “完全权限会话”的概念。
 
 ### 总体判断
@@ -76,7 +78,7 @@
 2. 生成并验证正式 Release 包，确认版本号、包名、哈希和发布清单。
 3. 找一位非开发者按 README + 工作台首页走一遍：新建、模板学习、预览确认、作者草稿删除、更新检查。
 4. 完成素材/字体/技能授权审计。
-5. 给尚未验证的外部链路（GitHub 更新、私有 token、正式 suite、MCP）明确标注“需授权/受控验证”。
+5. 给尚未验证的外部链路（公开仓库的 1.1.0 GitHub 更新、正式 suite、第三方 MCP）明确标注“需授权/受控验证”。
 6. 把迁移当前无 v2 目标的限制写进发布说明。
 
 在这些完成前，建议以**内部测试版**发布，而不是作为面向普通用户的稳定公开版。
