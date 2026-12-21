@@ -108,16 +108,16 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 
 ## 安装（Release 包，推荐）
 
-> 当前试验候选 v1.1.1 已发布为 **pre-release**：https://github.com/HY-hue113/ppt-effects-workbench/releases/tag/v1.1.1
-> 请到 Releases 页面手动选择 v1.1.1；它不会出现在 `/releases/latest`。稳定 latest 仍是缺少 suite 的 v1.0.0，在线检查暂不可用。
+> 当前仓库版本是 **v1.1.2 自更新候选（尚未发布）**；上一版是已发布的 v1.1.1 pre-release。待发布后再从 Releases 选择 v1.1.2；在 v1.1.2 成为 latest 前，在线自动检查仍会看到旧稳定版或旧 pre-release。
+> 1.1.1 及更早的插件/安装器没有自更新代码，首次切到 1.1.2 必须手动安装一次；从 1.1.2 起才具备插件与安装器自更新。
 > v1.1.0 pre-release 的安装器存在 pip 依赖名错误，请勿使用。
 
 到 Releases 下载同版本的四个 zip：
 
 ```
-ppt-effects-workbench-1.1.1.zip        插件（必需）
-ppt-effects-library-full-1.1.1.zip     效果库完整包（必需，约 350+ MB）
-ppt-effects-previews-1.1.1.zip         预览图 + 动效视频（必需，约 70+ MB；不装则点开大图 / 播放动效空白）
+ppt-effects-workbench-1.1.2.zip        插件（必需）
+ppt-effects-library-full-1.1.2.zip     效果库完整包（必需，约 350+ MB）
+ppt-effects-previews-1.1.2.zip         预览图 + 动效视频（必需，约 70+ MB；不装则点开大图 / 播放动效空白）
 ppt-master-<skillver>.zip              ppt-master 技能（若本机尚未安装）
 ```
 
@@ -129,9 +129,9 @@ ppt-master-<skillver>.zip              ppt-master 技能（若本机尚未安装
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
-  -PluginZip .\ppt-effects-workbench-1.1.1.zip `
-  -LibraryZip .\ppt-effects-library-full-1.1.1.zip `
-  -PreviewsZip .\ppt-effects-previews-1.1.1.zip `
+  -PluginZip .\ppt-effects-workbench-1.1.2.zip `
+  -LibraryZip .\ppt-effects-library-full-1.1.2.zip `
+  -PreviewsZip .\ppt-effects-previews-1.1.2.zip `
   -SkillZip .\ppt-master-6.7.3.zip
 ```
 
