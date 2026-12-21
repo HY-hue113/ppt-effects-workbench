@@ -143,9 +143,10 @@ async function readJsonResponse(response, label) {
     }
     const AUTHORING_START_PROMPT = [
       '使用 ppt-effects-author 技能，帮我把一个模板/效果学习并加入用户效果库。',
-      '先向我收集：参考文件（.pptx / 图片 / 模板目录）、效果名、一句话说明、分组 group、类型 kind、预览页、对象命名规则；有多个版本时还要问版本名。',
+      '先向我收集：参考文件（.pptx / 图片 / 模板目录）、效果名、一句话说明、分组 group、类型 kind、预览页、对象命名规则；有多个版本时还要问版本名。如果本消息末尾已经给出参考件 / 模板路径，就直接核对这些路径并使用，不要重复问路径。',
       '在工作区准备 spec.json / recipe.md / reference / preview/pNN.jpg，先展示预览；',
       '对象命名规则也要记录：参考件里的跨页同名、成对命名（例如 Morph 用的配对名）是效果的一部分，不能随意改名；没有依赖时说明无。',
+      '后续如果要改，就在本会话里按我的要求继续修改并重新渲染预览；满意后才发布，不要另走其他工具或直接改库。',
       '只有我明确确认后，才调用 publish_user_effect（修改已有用户效果时必须用原 effectId；删除用 delete_user_effect）。',
       '不要修改基础库；未经我确认不要发布。',
     ].join('\n')
@@ -153,6 +154,24 @@ async function readJsonResponse(response, label) {
       '现在制作效果x，我会给到你素材以及模板PPT，但步骤方面只会告诉你需要读取的PPT的一些参数。',
       '效果x：参考模板PPT第x到第x页，涉及“切换”“设置背景格式”“设置图片格式”“设置形状格式”“插入形状”“插入文本框”（可根据模板情况补充）以及图片文本等对象的位置，请自行读取相关参数，对我所给的素材做出模板PPT第x到第x页的效果。',
       '复刻边界：创赛风格等复杂形状与图片修饰的复刻效果可能不佳；请先说明能还原与不能还原的部分，拿不准先问我。',
+    ].join('\n')
+    const AUTHORING_SESSION_NOTE = (sessionId) => [
+      '',
+      '',
+      '本次作者会话 ID：' + sessionId + '。',
+      '请在每份作者草稿的 spec.json 顶层写入 "authoringSessionId": "' + sessionId + '"（已有 spec 就补写/更新），方便工作台以后从草稿回到本会话继续修改。',
+    ].join('\n')
+    const authoringContinuePrompt = (draft, sessionId) => [
+      '使用 ppt-effects-author 技能，继续修改一份已有的作者草稿。',
+      '先读取草稿目录下的 spec.json、recipe.md 和 preview/，沿用已有的参考件、对象命名规则和预览页，不要重做无关内容。',
+      '草稿目录（工作区相对路径）：' + draft.sourceDir,
+      '草稿名：' + (draft.name || draft.displayName || draft.folder || '未命名'),
+      draft.publishedEffectId
+        ? '这份草稿已入库为 ' + draft.publishedEffectId + '；确认更新时请用原 effectId，不要新建重复效果。'
+        : '这份草稿尚未入库；确认后才用 publish_user_effect 入库。',
+      '后续改动请在本会话里按我的要求预览和修改；每次修改都重新渲染预览帧，只有我明确确认后才发布。',
+      '不要修改基础库，也不要删除草稿。',
+      AUTHORING_SESSION_NOTE(sessionId).trim(),
     ].join('\n')
 
     // 每个模式自己的步骤（第 1 步永远是「选模式」）；key 对应卡片上的 w-k-<key> 收口。
@@ -1785,6 +1804,7 @@ async function readJsonResponse(response, label) {
     function PathInput(props) {
       const [dragging, setDragging] = React.useState(false)
       const [message, setMessage] = React.useState('')
+      const [pickingDirectory, setPickingDirectory] = React.useState(false)
       const inputRef = React.useRef(null)
       const paths = String(props.value || '').split(/\r?\n/).map((item) => item.trim()).filter(Boolean)
       const removePath = (target) => {
@@ -1857,7 +1877,7 @@ async function readJsonResponse(response, label) {
           }, '×'),
         )),
       ) : null,
-      h('div', { style: S.rowInline },
+      h('div', { style: { ...S.rowInline, flexWrap: 'wrap' } },
         h('input', {
           type: 'file', multiple: true, ref: inputRef, style: { display: 'none' },
           accept: props.accept,
@@ -1867,6 +1887,24 @@ async function readJsonResponse(response, label) {
           },
         }),
         h('button', { type: 'button', style: S.button, onClick: () => inputRef.current && inputRef.current.click() }, '插入文件'),
+        props.onPickDirectory ? h('button', {
+          type: 'button', style: S.button, disabled: pickingDirectory,
+          title: '从本机选择一个模板目录',
+          onClick: async () => {
+            if (pickingDirectory) return
+            setPickingDirectory(true)
+            setMessage('')
+            try {
+              const selected = await props.onPickDirectory()
+              if (selected) appendPaths([String(selected)])
+              else setMessage('已取消选择目录')
+            } catch (error) {
+              setMessage('选择目录失败：' + (error && error.message ? error.message : String(error)))
+            } finally {
+              setPickingDirectory(false)
+            }
+          },
+        }, pickingDirectory ? '选择中…' : '插入模板目录') : null,
         h('button', {
           type: 'button', style: S.button,
           disabled: paths.length === 0,
@@ -4469,6 +4507,7 @@ async function readJsonResponse(response, label) {
       const [authoringAsk, setAuthoringAsk] = React.useState(false)
       const [authoringBusy, setAuthoringBusy] = React.useState(false)
       const [authoringNote, setAuthoringNote] = React.useState('')
+      const [authoringRefs, setAuthoringRefs] = React.useState('')
       const [libraryUpdateOpen, setLibraryUpdateOpen] = React.useState(false)
       const [libraryUpdatePath, setLibraryUpdatePath] = React.useState('')
       const [libraryUpdateResult, setLibraryUpdateResult] = React.useState(null)
@@ -4506,6 +4545,8 @@ async function readJsonResponse(response, label) {
       const [authorDraftDeleteConfirm, setAuthorDraftDeleteConfirm] = React.useState('')
       const [authorDraftFocus, setAuthorDraftFocus] = React.useState(null)
       const [authorDraftBaseTarget, setAuthorDraftBaseTarget] = React.useState('')
+      const [authorDraftContinueAsk, setAuthorDraftContinueAsk] = React.useState('')
+      const [authorDraftContinueBusy, setAuthorDraftContinueBusy] = React.useState(false)
       const [demoNote, setDemoNote] = React.useState('')
       const [tasks, setTasks] = React.useState([])
       const [jobQueue, setJobQueue] = React.useState([])
@@ -6421,9 +6462,18 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         setAuthoringBusy(true)
         setAuthoringNote('')
         try {
-          const result = await props.runWorkflow(AUTHORING_START_PROMPT, { fullAccess: true })
+          const refs = String(authoringRefs || '').split(/\r?\n/).map((item) => item.trim()).filter(Boolean)
+          const refBlock = refs.length > 0
+            ? '\n\n用户已选定的参考文件 / 模板路径（请先核对这些路径是否存在；存在就直接使用，不要重复问路径；缺失或不可读时告诉我）：\n'
+              + refs.map((path) => '- ' + path).join('\n')
+            : ''
+          const result = await props.runWorkflow(
+            (sessionId) => AUTHORING_START_PROMPT + refBlock + AUTHORING_SESSION_NOTE(sessionId),
+            { fullAccess: true },
+          )
           setAuthoringAsk(false)
           if (result && result.sessionId && typeof props.openSession === 'function') {
+            setAuthoringRefs('')
             props.openSession(result.sessionId)
           }
         } catch (error) {
@@ -6753,8 +6803,63 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         setAuthorDraftConfirm('')
         setAuthorDraftDeleteConfirm('')
         setAuthorDraftBaseTarget('')
+        setAuthorDraftContinueAsk('')
         setAuthorDraftFocus(draft)
         setAuthorDraftsOpen(true)
+      }
+      const openAuthorDraftOriginal = (draft) => {
+        const sessionId = String(draft && draft.authoringSessionId || '').trim()
+        if (!sessionId || typeof props.openSession !== 'function'
+          || typeof props.sessionExists !== 'function' || !props.sessionExists(sessionId)) return false
+        try {
+          props.openSession(sessionId)
+          setAuthorDraftContinueAsk('')
+          setAuthorDraftsNote('')
+          setAuthorDraftsOpen(false)
+          setAuthorDraftFocus(null)
+          setAuthorDraftBaseTarget('')
+          return true
+        } catch (error) {
+          setAuthorDraftsNote('打开原作者会话失败：' + (error && error.message ? error.message : String(error)))
+          return false
+        }
+      }
+      const requestContinueAuthorDraft = (draft) => {
+        if (!draft || authorDraftsBusy || authorDraftContinueBusy) return
+        if (openAuthorDraftOriginal(draft)) return
+        if (activeSessionBusy) {
+          setAuthorDraftsNote('当前会话还在运行；请等它结束再新开作者会话继续修改。')
+          return
+        }
+        setAuthorDraftConfirm('')
+        setAuthorDraftDeleteConfirm('')
+        setAuthorDraftContinueAsk(draft.sourceDir)
+      }
+      const startAuthorDraftContinue = async (draft) => {
+        if (!draft || authorDraftContinueBusy) return
+        if (activeSessionBusy) {
+          setAuthorDraftsNote('当前会话还在运行；请等它结束再新开作者会话继续修改。')
+          return
+        }
+        setAuthorDraftContinueBusy(true)
+        setAuthorDraftsNote('')
+        try {
+          const result = await props.runWorkflow(
+            (sessionId) => authoringContinuePrompt(draft, sessionId),
+            { fullAccess: true },
+          )
+          setAuthorDraftContinueAsk('')
+          setAuthorDraftsOpen(false)
+          setAuthorDraftFocus(null)
+          setAuthorDraftBaseTarget('')
+          if (result && result.sessionId && typeof props.openSession === 'function') {
+            props.openSession(result.sessionId)
+          }
+        } catch (error) {
+          setAuthorDraftsNote('新开作者会话失败：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setAuthorDraftContinueBusy(false)
+        }
       }
       const publishAuthorDraft = async (draft) => {
         if (authorDraftsBusy || !draft) return
@@ -8218,10 +8323,25 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               '会创建一个新的后台会话，使用 ppt-effects-author 技能：先向我收集参考文件、效果名、说明和对象命名规则，在工作区整理 spec/recipe，并在发布前把实际 PPT 渲染成预览帧给我确认。'),
             h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
               '只有我明确确认后才会写入用户效果库；不会修改基础库。这一步需要完全权限（工作区、素材和临时目录读写）。'),
+            h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
+              '后续修改：直接回到这次打开的作者会话（完全权限），先让我重新给预览、按你的要求改；满意后再回来确认入库。原会话找不到时，到「我的草稿」打开这份作者草稿，点「继续修改」会新开一个完全权限会话。'),
             h('div', { style: { ...S.card, marginTop: 10 } },
               h('div', { style: S.cardTitle }, '你可以提供这些'),
               h('p', { style: { ...S.hint, margin: '6px 0 0', whiteSpace: 'normal', lineHeight: 1.7 } },
                 '参考文件（.pptx 路径，或图片 / 模板目录）、效果名、一句话说明、分组 / 类型、预览页、对象命名规则（尤其 Morph 的同名/成对命名），以及哪些元素要保留、哪些可以替换；有多个版本时给出每个版本名。'),
+              h('div', { style: { marginTop: 10 } },
+                h('div', { style: S.fieldLabel }, '参考文件 / 模板（可选）'),
+                h(PathInput, {
+                  value: authoringRefs,
+                  onChange: setAuthoringRefs,
+                  placeholder: '点「插入文件」选参考 PPT 或图片，也可把文件拖到这里；模板目录点「插入模板目录」',
+                  onPickDirectory: typeof props.pickDirectory === 'function'
+                    ? () => props.pickDirectory()
+                    : undefined,
+                }),
+                h('p', { style: { ...S.hint, margin: '4px 0 0', whiteSpace: 'normal' } },
+                  '选中的路径会写进作者会话的第一条消息；作者会先核对路径是否存在。'),
+              ),
               h('p', { style: { ...S.hint, margin: '6px 0 0', whiteSpace: 'normal', lineHeight: 1.7 } },
                 '可以直接把下面这段发给作者会话，把 x 和页码换成实际值；作者会话会先确认参考件、页面范围和复刻边界。'),
               h('p', { style: { ...S.hint, margin: '8px 0 0', whiteSpace: 'normal' } },
@@ -8524,6 +8644,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             ),
             h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
               '查看这份草稿的预览，再点「入库」或「更新」并二次确认。入库只写用户效果库，不改基础库；更新会保留原 ID 并备份旧内容。'),
+            h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
+              '后续要修改：请在生成它的原作者会话（完全权限）里预览和提要求，满意后再回来入库。原会话找不到时，点「继续修改」会新开一个完全权限作者会话，从这份草稿继续。'),
             !authorDraftLayersReady
               ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', whiteSpace: 'normal' } },
                 '当前未启用基础库/用户库三层模式；可以先看草稿，但入库/更新需要先启用三层库。')
@@ -8537,6 +8659,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                   setAuthorDraftDeleteConfirm('')
                   setAuthorDraftFocus(null)
                   setAuthorDraftBaseTarget('')
+                  setAuthorDraftContinueAsk('')
                 },
               }, '关闭'),
             ),
@@ -8559,6 +8682,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 const canPublish = authorDraftLayersReady && draft.publishable
                 const overrideTarget = draft.publishedEffectId ? '' : String(authorDraftBaseTarget || '').trim()
                 const verb = draft.publishedEffectId ? '更新' : (overrideTarget ? '覆盖' : '入库')
+                const authoringSessionId = String(draft.authoringSessionId || '').trim()
+                const authoringSessionAvailable = Boolean(authoringSessionId
+                  && typeof props.sessionExists === 'function' && props.sessionExists(authoringSessionId))
                 return h('div', { key: draft.sourceDir, style: { ...S.card, marginTop: 10 } },
                   h('div', { style: { display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' } },
                     h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
@@ -8607,6 +8733,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                   ) : null,
                   h('div', { style: { ...S.actionsRow, marginTop: 8 } },
                     h('button', {
+                      type: 'button', style: S.button,
+                      disabled: authorDraftsBusy || authorDraftContinueBusy,
+                      onClick: () => requestContinueAuthorDraft(draft),
+                    }, authorDraftContinueBusy ? '处理中…' : '继续修改'),
+                    h('button', {
                       type: 'button', style: S.button, disabled: !canPublish || authorDraftsBusy,
                       onClick: () => {
                         setAuthorDraftConfirm(draft.sourceDir)
@@ -8623,6 +8754,26 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                       },
                     }, '删除作者草稿'),
                   ),
+                  h('p', { style: { ...S.hint, margin: '4px 0 0', whiteSpace: 'normal' } },
+                    authoringSessionAvailable
+                      ? '原作者会话可用；点「继续修改」会打开它。改动满意后再回来入库。'
+                      : (authoringSessionId
+                        ? '原作者会话已找不到；点「继续修改」会新开一个完全权限作者会话。'
+                        : '这份草稿没有记录原作者会话；点「继续修改」会新开一个完全权限作者会话。')),
+                  authorDraftContinueAsk === draft.sourceDir ? h('div', { style: { ...S.card, marginTop: 8 } },
+                    h('p', { style: { ...S.hint, whiteSpace: 'normal' } },
+                      '将新开一个完全权限的作者会话，从这份草稿继续修改。先读取 spec / recipe / 预览，按你的要求改并重新渲染；只有你明确确认后才入库。'),
+                    h('div', { style: S.actionsRow },
+                      h('button', {
+                        type: 'button', style: S.primary, disabled: authorDraftContinueBusy,
+                        onClick: () => startAuthorDraftContinue(draft),
+                      }, authorDraftContinueBusy ? '新开会话中…' : '新开完全权限会话'),
+                      h('button', {
+                        type: 'button', style: S.button, disabled: authorDraftContinueBusy,
+                        onClick: () => setAuthorDraftContinueAsk(''),
+                      }, '取消'),
+                    ),
+                  ) : null,
                   confirmOpen ? h('div', { style: { ...S.card, marginTop: 8 } },
                     h('p', { style: { ...S.hint, whiteSpace: 'normal' } },
                       draft.publishedEffectId
@@ -11487,6 +11638,7 @@ outline-offset: 2px;
               throw new Error('无法开启完全权限：' + ((payload && payload.error) || 'Host 未接受权限切换'))
             }
           }
+          const promptText = typeof text === 'function' ? text(created.sessionId) : text
           const requestId = globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function'
             ? globalThis.crypto.randomUUID()
             : 'ppt-' + Date.now() + '-' + Math.random().toString(16).slice(2)
@@ -11494,7 +11646,7 @@ outline-offset: 2px;
             sessionId: created.sessionId,
             requestId,
             mode: 'queue',
-            content: [{ type: 'text', text }],
+            content: [{ type: 'text', text: promptText }],
             clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           })
           if (prompted && prompted.ok === false) {
@@ -11508,6 +11660,21 @@ outline-offset: 2px;
             throw new Error('当前页面没有 openSession 接口')
           }
           ctx.uiWorkspace.openSession(sessionId)
+        }
+        const sessionExists = (sessionId) => {
+          const id = String(sessionId || '').trim()
+          if (!id) return false
+          try {
+            const sessions = ctx.sessions
+            if (!sessions) return false
+            const snapshot = sessions.list && typeof sessions.list.getSnapshot === 'function'
+              ? sessions.list.getSnapshot()
+              : null
+            if (snapshot && snapshot.byId && Object.prototype.hasOwnProperty.call(snapshot.byId, id)) return true
+            return typeof sessions.scope === 'function' ? Boolean(sessions.scope(id)) : false
+          } catch (_error) {
+            return false
+          }
         }
         const answerSession = async (sessionId, text) => {
           const session = ctx.remote && ctx.remote.session
@@ -12101,7 +12268,7 @@ outline-offset: 2px;
         ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main',
           key: PANEL_ID,
-        }, (slotProps) => h(PanelBoundary, null, h(WorkbenchSection, { openPath, openPpt, startSession, probeHost, runWorkflow, openSession, watchSession, cancelRun, answerSession, answerQuestion, hasLiveQuestion, setWorkbenchActive, setActiveSession, reportQuestionVisible: setQuestionVisibleOnPage, wasQuestionAnsweredRecently, markQuestionAnswered, getBridgeLog: () => bridgeLog.slice(-4), pickDirectory: ctx.uiWorkspace && typeof ctx.uiWorkspace.pickDirectory === 'function' ? () => ctx.uiWorkspace.pickDirectory() : undefined, page: true, close: slotProps.close }))))
+        }, (slotProps) => h(PanelBoundary, null, h(WorkbenchSection, { openPath, openPpt, startSession, probeHost, runWorkflow, openSession, sessionExists, watchSession, cancelRun, answerSession, answerQuestion, hasLiveQuestion, setWorkbenchActive, setActiveSession, reportQuestionVisible: setQuestionVisibleOnPage, wasQuestionAnsweredRecently, markQuestionAnswered, getBridgeLog: () => bridgeLog.slice(-4), pickDirectory: ctx.uiWorkspace && typeof ctx.uiWorkspace.pickDirectory === 'function' ? () => ctx.uiWorkspace.pickDirectory() : undefined, page: true, close: slotProps.close }))))
       },
     }
   },

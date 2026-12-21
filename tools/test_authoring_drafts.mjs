@@ -30,6 +30,7 @@ try {
     summary: '可入库',
     group: 'motion',
     kind: 'page',
+    authoringSessionId: 'sess-draft-a',
     versions: [
       { label: 'A', previewDir: 'preview' },
       { label: 'B', previewDir: 'preview/versions/b' },
@@ -72,6 +73,7 @@ try {
   check('扫描到作者草稿并按字段汇总', Boolean(a && b && c)
     && a.name === '审核草稿 A' && a.summary === '可入库'
     && a.group === 'motion' && a.kind === 'page'
+    && a.authoringSessionId === 'sess-draft-a'
     && a.versionCount === 2
     && a.sourceDir === 'free/authoring/draft-a')
   check('预览帧数量与 free-shot 相对路径正确', Boolean(a)
