@@ -5,7 +5,7 @@
 - 在 1.1.1 安装器修复基础上，新增**插件本体自更新**与**安装器启动自更新**。
 - 版本：插件 / 基础库快照 / 有效库 / 套件统一 **1.1.2**；内容（31 个效果）不变。
 - 1.1.1 的 tag 和资产不重写；1.1.2 使用独立提交、tag 与资产。
-- 当前状态：本文件记录**候选构建**；GitHub 发布状态以实际 Release 为准（发布前仍为候选）。
+- 当前状态：**已于 2026-12-21 发布**为 `v1.1.2` 正式版（非 pre-release，GitHub latest）；本文件同时保留候选构建记录。
 
 ## 本版改动
 
@@ -58,6 +58,15 @@
   `release.json` sha256 与文件实际 hash 一致；插件/套件内 `install.ps1` 保留 UTF-8 BOM；
   suite 组件齐全（workbench/library/previews/ppt-master-skill 均对应正确版本）。
 - 插件包内 `lib/plugin-update.js` 存在；安装器自带 `-NoSelfUpdate`。
+
+## 发布结果（2026-12-21 23:27 +08:00）
+
+- 合并：`main` fast-forward 到 `d7c2b01`（与 `feature/1.1.2-self-update` 同一提交），已 push。
+- Tag：附注标签 `v1.1.2`（`0eae2e2d8bd4f8e60ad12bf99c434bd6df497214`），已 push。
+- GitHub Release：`v1.1.2 插件本体与安装器自更新`（非 draft、非 pre-release，已是 latest）：
+  <https://github.com/HY-hue113/ppt-effects-workbench/releases/tag/v1.1.2>
+- 资产 8 个：6 个 zip + `release.json` + `RELEASE_NOTES_v1.1.2.md`；大小与 SHA-256 已和本地产物核对通过。
+- `v1.1.1` 仍保持 pre-release，不重写它的 tag 与资产。
 
 ## 尚未完成 / 限制
 
