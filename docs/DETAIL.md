@@ -777,3 +777,11 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 - 源库打包使用 Windows `tar`，排除 `.git` / `_backups` / `__pycache__` / `node_modules` / `.venv` / `venv`；预览包按用户目录排除用户预览后打包。原库不修改，用户层不删除。
 - Host：新增 `POST /ppt-workbench/library/source-sync`（默认计划、`confirm:true` 写入）；配置增加 `sourceLibraryRoot`（未配置时从 `...-base` 推导）；`/library/status` 返回 `sourceLibraryRoot`；更新弹窗增加默认折叠的「从原效果库同步」区。
 - CLI：`node tools/source-sync.mjs --source <原库> [--apply]`；默认只检查，`--apply` 才写回。质量门继续通过，真实原库只读计划为 798/798 文件、660 个预览文件、31 个 ready 效果和 10 个版本目录。
+
+## 2026-12-21 基础效果显式多版本替换
+
+- 作者 `spec.json` 支持 `versions: [{ label, previewDir }]`：至少两项，第一项必须指向主预览 `preview`，所有 `previewDir` 在作者目录内、标签唯一、各自从 `p01.jpg` 连续。
+- 发布/更新时，主版本用 `preview`，额外版本整理为 `versions/v2`、`versions/v3`...；版本帧同时复制到用户效果目录和工作台预览包；普通单版本不带 `versions` 时行为不变。
+- 覆盖基础效果时由 `baseOverride` 用户条目整体替换：显式 `versions` 完整替换；未写 `versions` 时叠加层不再沿用基础版本（显式保留空版本）。基础库文件不变。
+- 更新时旧效果目录、旧预览包（含旧版本）整体备份替换；去掉 `versions` 会清除旧版本目录；失败仍走原有回滚。
+- 测试覆盖多版本发布、更新、版本清除、基础覆盖显式版本和无 versions 不继承；模型发布工具描述与作者 skill 同步更新。质量门 23 项保持全过。

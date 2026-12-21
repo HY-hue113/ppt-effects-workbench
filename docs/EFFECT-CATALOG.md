@@ -101,5 +101,5 @@
   - `previewRoot` 相对 default-workspace；工作台去掉开头 `free/` 后拼 `shotDir`，走现有 `/ppt-workbench/free-shot`（当前 `free/previews` + `effects/...` → `previews/effects/...`）。
   - 已有 23 条动效保留工作台旧 id / 缩略图；`效果23` 通过 `libraryId: 023` 匹配并保留旧 id `023`；新增 ready 条目使用目录 id。`versions` 已消费：工作台按 `previewRoot` 解析 `versions[].dir`，合法时替换静态版本；缺省或不完整时保留静态 `versions`（如效果19 的双版本入口）。
   - 学术 8 条当前 `workbench = pending`，继续保留静态学术列表；等库侧把学术预览并入预览包并改为 ready 后，无需再改工作台代码即可叠加。
-  - 库侧尚未输出真实 `versions` 数据；工作台侧已支持契约，待库侧按 `{ label, dir, frames }` 补齐后直接生效。
+  - 用户效果发布（2026-12-21）支持作者 `spec.json.versions`：每项 `{ label, previewDir }`，第一项指主预览；发布工具复制版本帧并写成目录的 `{ label, dir, frames }`。覆盖基础效果时不自动沿用基础版本，显式 `versions` 会完整替换。
 - 默认开启后仍保留开关与 fallback；改库或换机后建议刷新页面检查真实预览/详情。

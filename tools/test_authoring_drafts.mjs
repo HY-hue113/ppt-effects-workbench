@@ -30,6 +30,10 @@ try {
     summary: '可入库',
     group: 'motion',
     kind: 'page',
+    versions: [
+      { label: 'A', previewDir: 'preview' },
+      { label: 'B', previewDir: 'preview/versions/b' },
+    ],
   })
   writeFile(path.join(draftA, 'recipe.md'), '# recipe a\n')
   writeFile(path.join(draftA, 'preview', 'p01.jpg'), 'jpg-1')
@@ -68,6 +72,7 @@ try {
   check('扫描到作者草稿并按字段汇总', Boolean(a && b && c)
     && a.name === '审核草稿 A' && a.summary === '可入库'
     && a.group === 'motion' && a.kind === 'page'
+    && a.versionCount === 2
     && a.sourceDir === 'free/authoring/draft-a')
   check('预览帧数量与 free-shot 相对路径正确', Boolean(a)
     && a.previewCount === 2

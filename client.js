@@ -8355,7 +8355,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                       h('div', { style: { fontWeight: 600 } }, draft.displayName),
                       h('p', { style: { ...S.hint, margin: '4px 0', whiteSpace: 'normal' } }, draft.summary || '（缺少说明）'),
                       h('p', { style: { ...S.hint, margin: '4px 0' } },
-                        '分组 ' + draft.group + ' / 类型 ' + draft.kind + ' / ' + draft.previewCount + ' 帧'),
+                        '分组 ' + draft.group + ' / 类型 ' + draft.kind + ' / ' + draft.previewCount + ' 帧'
+                          + (draft.versionCount > 1 ? ' / ' + draft.versionCount + ' 个版本' : '')),
                       h('p', { style: { ...S.hint, margin: '4px 0', wordBreak: 'break-all' } }, '草稿：' + draft.sourceDir),
                       draft.publishedEffectId ? h('p', { style: { ...S.hint, margin: '4px 0' } }, '已入库：' + draft.publishedEffectId) : null,
                       !draft.specOk ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', margin: '4px 0' } }, draft.error || 'spec.json 无效') : null,

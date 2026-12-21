@@ -49,6 +49,10 @@ function baseCatalog() {
     effects: [{
       id: '效果1', name: '基础效果', group: 'motion', kind: 'page', summary: '基础说明',
       frames: 1, shotDir: 'effects/001_base',
+      versions: [
+        { label: '基础版A', dir: 'effects/001_base/v1', frames: 1 },
+        { label: '基础版B', dir: 'effects/001_base/v2', frames: 1 },
+      ],
       status: { library: 'ready', skill: 'ready', workbench: 'ready' },
       skill: { spec: 'effects/001_base/spec.json', recipe: 'effects/001_base/recipe.md' },
     }],
@@ -155,6 +159,132 @@ try {
     && withPreview.preview.frames === 2
     && withPreview.preview.previewTarget === workspacePreviewDir)
 
+  const versionSource = path.join(workspaceRoot, 'staged-version-effect')
+  writeJson(path.join(versionSource, 'spec.json'), {
+    ...stagedEffect(),
+    name: '多版本效果',
+    summary: '显式多版本预览',
+    versions: [
+      { label: '默认版', previewDir: 'preview' },
+      { label: '第二版', previewDir: 'preview/versions/第二版' },
+    ],
+  })
+  writeFile(path.join(versionSource, 'recipe.md'), '# version recipe\n')
+  writeFile(path.join(versionSource, 'preview', 'p01.jpg'), 'main-v1')
+  writeFile(path.join(versionSource, 'preview', 'p02.jpg'), 'main-v2')
+  writeFile(path.join(versionSource, 'preview', 'versions', '第二版', 'p01.jpg'), 'second-v1')
+  writeFile(path.join(versionSource, 'preview', 'versions', '第二版', 'p02.jpg'), 'second-v2')
+  writeFile(path.join(versionSource, 'preview', 'versions', '第二版', 'p03.jpg'), 'second-v3')
+  const versioned = publishUserEffect({
+    baseRoot,
+    userRoot,
+    effectiveRoot,
+    workspaceRoot,
+    sourceDir: versionSource,
+    name: '多版本效果',
+    summary: '显式多版本预览',
+  })
+  const versionCatalog = JSON.parse(fs.readFileSync(path.join(userRoot, 'effect-catalog.json'), 'utf8'))
+  const versionEntry = versionCatalog.effects.find((effect) => effect.id === versioned.effectId)
+  check('发布写入完整多版本目录',
+    versionEntry.versions && versionEntry.versions.length === 2
+      && versionEntry.versions[0].label === '默认版'
+      && versionEntry.versions[0].dir === versioned.effectDir
+      && versionEntry.versions[0].frames === 2
+      && versionEntry.versions[1].label === '第二版'
+      && versionEntry.versions[1].dir === versioned.effectDir + '/versions/v2'
+      && versionEntry.versions[1].frames === 3
+      && JSON.parse(fs.readFileSync(path.join(userRoot, versioned.effectDir, 'spec.json'), 'utf8'))
+        .versions[1].previewDir === 'versions/v2')
+  const versionPreviewRoot = path.join(workspaceRoot, 'free', 'previews', versioned.effectDir)
+  check('多版本帧进入用户库和工作台预览包',
+    fs.existsSync(path.join(userRoot, versioned.effectDir, 'versions', 'v2', 'p03.jpg'))
+      && fs.existsSync(path.join(versionPreviewRoot, 'versions', 'v2', 'p03.jpg')))
+
+  const versionUpdateSource = path.join(workspaceRoot, 'staged-version-update')
+  writeJson(path.join(versionUpdateSource, 'spec.json'), {
+    ...stagedEffect(),
+    name: '多版本效果更新',
+    summary: '更新版本集合',
+    versions: [
+      { label: '默认版', previewDir: 'preview' },
+      { label: '第三版', previewDir: 'preview/versions/第三版' },
+    ],
+  })
+  writeFile(path.join(versionUpdateSource, 'recipe.md'), '# version update recipe\n')
+  writeFile(path.join(versionUpdateSource, 'preview', 'p01.jpg'), 'main-updated')
+  writeFile(path.join(versionUpdateSource, 'preview', 'versions', '第三版', 'p01.jpg'), 'third-v1')
+  writeFile(path.join(versionUpdateSource, 'preview', 'versions', '第三版', 'p02.jpg'), 'third-v2')
+  const versionUpdated = updateUserEffect({
+    baseRoot,
+    userRoot,
+    effectiveRoot,
+    workspaceRoot,
+    sourceDir: versionUpdateSource,
+    effectId: versioned.effectId,
+    name: '多版本效果更新',
+    summary: '更新版本集合',
+  })
+  check('更新替换多版本集合并保留备份',
+    versionUpdated.effect.versions.length === 2
+      && versionUpdated.effect.versions[1].label === '第三版'
+      && versionUpdated.effect.versions[1].frames === 2
+      && fs.existsSync(path.join(versionUpdated.backupPreviewDir, 'versions', 'v2', 'p03.jpg'))
+      && !fs.existsSync(path.join(versionPreviewRoot, 'versions', 'v2', 'p03.jpg'))
+      && fs.existsSync(path.join(versionPreviewRoot, 'versions', 'v2', 'p02.jpg')))
+
+  const versionPlainSource = path.join(workspaceRoot, 'staged-version-plain')
+  writeJson(path.join(versionPlainSource, 'spec.json'), {
+    ...stagedEffect(),
+    name: '多版本回单版本',
+    summary: '显式去掉版本',
+  })
+  writeFile(path.join(versionPlainSource, 'recipe.md'), '# plain version\n')
+  writeFile(path.join(versionPlainSource, 'preview', 'p01.jpg'), 'plain-main')
+  const versionPlain = updateUserEffect({
+    baseRoot,
+    userRoot,
+    effectiveRoot,
+    workspaceRoot,
+    sourceDir: versionPlainSource,
+    effectId: versioned.effectId,
+    name: '多版本回单版本',
+    summary: '显式去掉版本',
+  })
+  check('更新不写 versions 时不残留旧版本',
+    versionPlain.effect.versions === undefined
+      && !fs.existsSync(path.join(userRoot, versioned.effectDir, 'versions'))
+      && !fs.existsSync(path.join(versionPreviewRoot, 'versions')))
+
+  const badVersionSource = path.join(workspaceRoot, 'staged-bad-version')
+  writeJson(path.join(badVersionSource, 'spec.json'), {
+    ...stagedEffect(),
+    name: '错误多版本',
+    summary: '第一版本不指向主预览',
+    versions: [
+      { label: '默认版', previewDir: 'preview/versions/副本' },
+      { label: '第二版', previewDir: 'preview' },
+    ],
+  })
+  writeFile(path.join(badVersionSource, 'recipe.md'), '# bad version\n')
+  writeFile(path.join(badVersionSource, 'preview', 'p01.jpg'), 'bad-main')
+  writeFile(path.join(badVersionSource, 'preview', 'versions', '副本', 'p01.jpg'), 'bad-copy')
+  let badVersionError = ''
+  try {
+    publishUserEffect({
+      baseRoot,
+      userRoot,
+      effectiveRoot,
+      workspaceRoot,
+      sourceDir: badVersionSource,
+      name: '错误多版本',
+      summary: '第一版本不指向主预览',
+    })
+  } catch (error) {
+    badVersionError = String(error.message || error)
+  }
+  check('多版本第一项必须指向主预览', badVersionError.includes('versions[0].previewDir 必须指向主预览'), badVersionError)
+
   const updateSource = path.join(workspaceRoot, 'staged-preview-update')
   writeJson(path.join(updateSource, 'spec.json'), { ...stagedEffect(), name: '更新前名称' })
   writeFile(path.join(updateSource, 'recipe.md'), '# updated recipe\n')
@@ -217,6 +347,28 @@ try {
       && overrideEffective.effects[0].name === '覆盖基础效果'
       && overrideEffective.effects[0].layer === 'user'
       && overrideEffective.effects[0].baseOverride === true)
+  check('覆盖基础效果不自动沿用基础版本',
+    overrideEffective.effects[0].versions === undefined)
+  const versionOverrideUserRoot = path.join(tmp, 'version-override-user')
+  const versionOverrideEffective = path.join(tmp, 'version-override-effective')
+  publishUserEffect({
+    baseRoot,
+    userRoot: versionOverrideUserRoot,
+    effectiveRoot: versionOverrideEffective,
+    workspaceRoot,
+    sourceDir: versionSource,
+    name: '覆盖多版本',
+    summary: '显式替换基础的多版',
+    baseEffectId: '效果1',
+  })
+  const versionOverride = JSON.parse(fs.readFileSync(
+    path.join(versionOverrideEffective, 'effect-catalog.json'), 'utf8')).effects[0]
+  check('覆盖基础效果可显式替换完整多版本',
+    versionOverride.baseOverride === true
+      && versionOverride.versions && versionOverride.versions.length === 2
+      && versionOverride.versions[0].label === '默认版'
+      && versionOverride.versions[1].label === '第二版'
+      && fs.readFileSync(path.join(baseRoot, 'effects', '001_base', 'spec.json'), 'utf8') === baseCore)
   check('发布基础覆盖：spec 记录覆盖来源', JSON.parse(fs.readFileSync(
     path.join(overrideUserRoot, override.effectDir, 'spec.json'), 'utf8')).baseOverrideOf === '效果1')
   let duplicateOverrideError = ''
