@@ -143,10 +143,18 @@ async function readJsonResponse(response, label) {
     }
     const AUTHORING_START_PROMPT = [
       '使用 ppt-effects-author 技能，帮我把一个模板/效果学习并加入用户效果库。',
-      '先向我收集：参考文件（.pptx / 图片 / 模板目录）、效果名、一句话说明、分组 group、类型 kind、预览页。',
+      '先向我收集：参考文件（.pptx / 图片 / 模板目录）、效果名、一句话说明、分组 group、类型 kind、预览页；有多个版本时还要问版本名。',
       '在工作区准备 spec.json / recipe.md / reference / preview/pNN.jpg，先展示预览；',
       '只有我明确确认后，才调用 publish_user_effect（修改已有用户效果时必须用原 effectId；删除用 delete_user_effect）。',
       '不要修改基础库；未经我确认不要发布。',
+    ].join('\n')
+    const AUTHORING_EXAMPLE_PROMPT = [
+      '请学习这份模板：<参考文件路径，或说明文件在哪里>。',
+      '效果名：<效果名>；一句话说明：<这是一个什么风格/用途的效果>。',
+      '分组：motion；类型：page；需要预览的页：<如 1、3、5 页>。',
+      '必须保留：<元素>；可以替换：<元素>。',
+      '版本：<单版本；或给出双版本的名称>。',
+      '先在工作区产出 spec/recipe/预览给我确认，确认后再入库。',
     ].join('\n')
 
     // 每个模式自己的步骤（第 1 步永远是「选模式」）；key 对应卡片上的 w-k-<key> 收口。
@@ -4336,6 +4344,10 @@ async function readJsonResponse(response, label) {
       const [githubTokenInput, setGithubTokenInput] = React.useState('')
       const [githubTokenBusy, setGithubTokenBusy] = React.useState(false)
       const [githubTokenNote, setGithubTokenNote] = React.useState('')
+      const [githubTokenOpen, setGithubTokenOpen] = React.useState(false)
+      const [libraryPathsOpen, setLibraryPathsOpen] = React.useState(false)
+      const [localSuiteOpen, setLocalSuiteOpen] = React.useState(false)
+      const [baseVisibilityOpen, setBaseVisibilityOpen] = React.useState(false)
       const [sourceSyncOpen, setSourceSyncOpen] = React.useState(false)
       const [sourceSyncBusy, setSourceSyncBusy] = React.useState(false)
       const [sourceSyncResult, setSourceSyncResult] = React.useState(null)
@@ -4345,6 +4357,13 @@ async function readJsonResponse(response, label) {
       const [baseVisibilityNote, setBaseVisibilityNote] = React.useState('')
       const [remoteRelease, setRemoteRelease] = React.useState(null)
       const [remoteNote, setRemoteNote] = React.useState('')
+      const collapsibleSectionHeader = (title, note, open, onToggle) => h('button', {
+        type: 'button', style: S.groupButton, 'aria-expanded': open, onClick: onToggle,
+      },
+        h('span', { style: S.groupTitle }, title),
+        note ? h('span', { style: S.groupNote }, note) : null,
+        h('span', { style: S.chevron }, open ? '▾' : '▸'),
+      )
       const [authorDraftsOpen, setAuthorDraftsOpen] = React.useState(false)
       const [authorDrafts, setAuthorDrafts] = React.useState([])
       const [authorDraftsBusy, setAuthorDraftsBusy] = React.useState(false)
@@ -6372,6 +6391,10 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         setRemoteNote('')
         setGithubTokenInput('')
         setGithubTokenNote('')
+        setGithubTokenOpen(false)
+        setLibraryPathsOpen(false)
+        setLocalSuiteOpen(false)
+        setBaseVisibilityOpen(false)
         setSourceSyncOpen(false)
         setSourceSyncResult(null)
         setSourceSyncNote('')
@@ -8006,6 +8029,19 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               '会创建一个新的后台会话，使用 ppt-effects-author 技能：先向我收集参考文件、效果名和说明，在工作区整理 spec/recipe/预览，再给我看。'),
             h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
               '只有我明确确认后才会写入用户效果库；不会修改基础库。这一步需要完全权限（工作区、素材和临时目录读写）。'),
+            h('div', { style: { ...S.card, marginTop: 10 } },
+              h('div', { style: S.cardTitle }, '你可以提供这些'),
+              h('p', { style: { ...S.hint, margin: '6px 0 0', whiteSpace: 'normal', lineHeight: 1.7 } },
+                '参考文件（.pptx 路径，或图片 / 模板目录）、效果名、一句话说明、分组 / 类型、预览页，以及哪些元素要保留、哪些可以替换；有多个版本时给出每个版本名。'),
+              h('p', { style: { ...S.hint, margin: '6px 0 0', whiteSpace: 'normal', lineHeight: 1.7 } },
+                '最省事：把参考 .pptx 给作者会话，说“学这个，名字叫 X，用来说明，先给我看预览”。'),
+              h('p', { style: { ...S.hint, margin: '8px 0 0', whiteSpace: 'normal' } },
+                '示例提示词（作者会话启动后可直接粘贴，把尖括号替换成你的内容）：'),
+              h('pre', { style: { ...S.preview, marginTop: 6 } }, AUTHORING_EXAMPLE_PROMPT),
+              h('div', { style: { ...S.rowInline, marginTop: 6 } },
+                h(CopyButton, { value: AUTHORING_EXAMPLE_PROMPT, label: '复制示例提示词' }),
+              ),
+            ),
             setupConfig && !(setupConfig.baseLibraryRoot && setupConfig.userLibraryRoot)
               ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', whiteSpace: 'normal' } },
                 '当前未启用基础库/用户库三层模式；可以先整理草稿与预览，但正式发布用户效果前需要先启用三层库。')
@@ -8046,8 +8082,6 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             h('div', { style: { ...S.card, marginBottom: 12 } },
               h('div', { style: S.cardHead },
                 h('span', { style: S.cardTitle }, '当前库状态')),
-              h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
-                '工作台读取基础库快照；原库改动可用下方「从原效果库同步」显式写回。'),
               libraryStatusNote ? h('p', {
                 style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', whiteSpace: 'normal' },
                 role: 'alert',
@@ -8064,44 +8098,49 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                     + String(libraryStatus.user.catalogVersion)
                     + '；有效库：' + libraryStatus.effective.effectiveEffects + ' 个'
                     + '（隐藏基础 ' + libraryStatus.effective.baseDeletions
-                    + '，覆盖基础 ' + libraryStatus.effective.baseOverrides + '）'
-                    + '；生成于 ' + String(libraryStatus.effective.generatedAt || '').replace('T', ' ').slice(0, 19)),
-                h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal', wordBreak: 'break-all' } },
-                  '基础库路径：' + libraryStatus.base.root),
-                h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal', wordBreak: 'break-all' } },
-                  '用户库路径：' + libraryStatus.user.root),
+                    + '，覆盖基础 ' + libraryStatus.effective.baseOverrides + '）'),
                 h('div', { style: { marginTop: 6, paddingTop: 8, borderTop: '1px solid var(--dsw-alias-border-l2)' } },
-                  h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-                    h('span', { style: { fontSize: 12.5, fontWeight: 600 } }, 'GitHub 访问令牌'),
-                    h('span', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } }, githubTokenSummary),
-                  ),
-                  githubTokenStoreAvailable
-                    ? h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 } },
-                      h('input', {
-                        type: 'password', value: githubTokenInput,
-                        'aria-label': 'GitHub 访问令牌', autoComplete: 'off', spellCheck: false, maxLength: 512,
-                        style: { ...S.fieldInput, flex: '1 1 220px', width: 'auto', marginTop: 0 },
-                        placeholder: 'ghp_…（只保存到 DSH 凭据存储）',
-                        disabled: githubTokenBusy,
-                        onChange: (event) => setGithubTokenInput(event.target.value),
-                      }),
-                      h('button', {
-                        type: 'button', style: S.button,
-                        disabled: githubTokenBusy || !githubTokenInput.trim(),
-                        onClick: () => { void saveGithubToken(false) },
-                      }, githubTokenBusy ? '处理中…' : '保存 token'),
-                      h('button', {
-                        type: 'button', style: S.button,
-                        disabled: githubTokenBusy || !libraryStatus.githubTokenStored,
-                        onClick: () => { void saveGithubToken(true) },
-                      }, '清除已存'),
-                    )
-                    : h('p', { style: { ...S.hint, margin: '6px 0 0', whiteSpace: 'normal' } },
-                      '当前 DSH 未提供凭据存储；token 只能通过环境变量设置。'),
-                  githubTokenNote ? h('p', {
-                    style: { ...S.hint, margin: '4px 0 0', whiteSpace: 'normal' },
-                    role: 'status',
-                  }, githubTokenNote) : null,
+                  collapsibleSectionHeader('路径详情', '', libraryPathsOpen, () => setLibraryPathsOpen((value) => !value)),
+                  libraryPathsOpen ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 } },
+                    h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal', wordBreak: 'break-all' } },
+                      '基础库路径：' + libraryStatus.base.root),
+                    h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal', wordBreak: 'break-all' } },
+                      '用户库路径：' + libraryStatus.user.root),
+                    h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal', wordBreak: 'break-all' } },
+                      '生成于 ' + String(libraryStatus.effective.generatedAt || '').replace('T', ' ').slice(0, 19)),
+                  ) : null,
+                ),
+                h('div', { style: { marginTop: 6, paddingTop: 8, borderTop: '1px solid var(--dsw-alias-border-l2)' } },
+                  collapsibleSectionHeader('GitHub 访问令牌', githubTokenSummary, githubTokenOpen, () => setGithubTokenOpen((value) => !value)),
+                  githubTokenOpen ? h('div', { style: { marginTop: 6 } },
+                    githubTokenStoreAvailable
+                      ? h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
+                        h('input', {
+                          type: 'password', value: githubTokenInput,
+                          'aria-label': 'GitHub 访问令牌', autoComplete: 'off', spellCheck: false, maxLength: 512,
+                          style: { ...S.fieldInput, flex: '1 1 220px', width: 'auto', marginTop: 0 },
+                          placeholder: 'ghp_…（只保存到 DSH 凭据存储）',
+                          disabled: githubTokenBusy,
+                          onChange: (event) => setGithubTokenInput(event.target.value),
+                        }),
+                        h('button', {
+                          type: 'button', style: S.button,
+                          disabled: githubTokenBusy || !githubTokenInput.trim(),
+                          onClick: () => { void saveGithubToken(false) },
+                        }, githubTokenBusy ? '处理中…' : '保存 token'),
+                        h('button', {
+                          type: 'button', style: S.button,
+                          disabled: githubTokenBusy || !libraryStatus.githubTokenStored,
+                          onClick: () => { void saveGithubToken(true) },
+                        }, '清除已存'),
+                      )
+                      : h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal' } },
+                        '当前 DSH 未提供凭据存储；token 只能通过环境变量设置。'),
+                    githubTokenNote ? h('p', {
+                      style: { ...S.hint, margin: '4px 0 0', whiteSpace: 'normal' },
+                      role: 'status',
+                    }, githubTokenNote) : null,
+                  ) : null,
                 ),
               ) : null,
               h('div', { style: { ...S.actionsRow, marginTop: 6 } },
@@ -8112,50 +8151,50 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               ),
             ),
             h('div', { style: { ...S.card, marginBottom: 12 } },
-              h('div', { style: S.cardHead },
-                h('span', { style: S.cardTitle }, '基础效果可见性'),
-                h('span', { style: S.cardNote }, '只写用户层，不改基础库文件')),
-              h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
-                '隐藏后该效果会从有效目录移除，但基础库文件保留，之后可以恢复；覆盖请用作者草稿详情里的「覆盖基础效果」。'),
-              baseVisibilityEffects.length === 0
-                ? h('p', { style: S.hint }, '请先刷新库状态，加载基础效果列表。')
-                : h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
-                  h('select', {
-                    value: baseVisibilityId,
-                    style: S.fieldInput,
-                    disabled: baseVisibilityBusy || libraryStatusBusy,
-                    'aria-label': '选择基础效果',
-                    onChange: (event) => setBaseVisibilityId(event.target.value),
+              collapsibleSectionHeader('基础效果可见性', '只写用户层，不改基础库文件', baseVisibilityOpen, () => setBaseVisibilityOpen((value) => !value)),
+              baseVisibilityOpen ? h('div', { style: { marginTop: 6 } },
+                h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
+                  '隐藏后该效果会从有效目录移除，但基础库文件保留，之后可以恢复；覆盖请用作者草稿详情里的「覆盖基础效果」。'),
+                baseVisibilityEffects.length === 0
+                  ? h('p', { style: S.hint }, '请先刷新库状态，加载基础效果列表。')
+                  : h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
+                    h('select', {
+                      value: baseVisibilityId,
+                      style: S.fieldInput,
+                      disabled: baseVisibilityBusy || libraryStatusBusy,
+                      'aria-label': '选择基础效果',
+                      onChange: (event) => setBaseVisibilityId(event.target.value),
+                    },
+                    baseVisibilityEffects.map((effect) => h('option', {
+                      key: effect.id,
+                      value: effect.id,
+                    }, effect.id + ' · ' + effect.name + (baseVisibilityHiddenIds.has(effect.id) ? '【已隐藏】' : ''))),
+                    ),
+                    h('div', { style: S.actionsRow },
+                      h('button', {
+                        type: 'button', style: S.button,
+                        disabled: baseVisibilityBusy || libraryStatusBusy || !baseVisibilitySelected,
+                        onClick: () => { void toggleBaseVisibility() },
+                      }, baseVisibilityBusy ? '处理中…' : (baseVisibilitySelectedHidden ? '恢复显示' : '隐藏')),
+                    ),
+                    h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal' } },
+                      baseVisibilitySelected
+                        ? (baseVisibilitySelectedHidden
+                          ? '当前：已隐藏。恢复后会重新出现在有效目录。'
+                          : '当前：可见。隐藏后需刷新页面才会从效果库列表消失。')
+                        : '请选择一个基础效果。'),
+                  ),
+                baseVisibilityNote ? h('p', {
+                  style: {
+                    ...S.hint,
+                    color: baseVisibilityNote.startsWith('已')
+                      ? 'var(--dsw-alias-label-success, #1a7f37)'
+                      : 'var(--dsw-alias-label-danger, #c0392b)',
+                    whiteSpace: 'normal',
                   },
-                  baseVisibilityEffects.map((effect) => h('option', {
-                    key: effect.id,
-                    value: effect.id,
-                  }, effect.id + ' · ' + effect.name + (baseVisibilityHiddenIds.has(effect.id) ? '【已隐藏】' : ''))),
-                  ),
-                  h('div', { style: S.actionsRow },
-                    h('button', {
-                      type: 'button', style: S.button,
-                      disabled: baseVisibilityBusy || libraryStatusBusy || !baseVisibilitySelected,
-                      onClick: () => { void toggleBaseVisibility() },
-                    }, baseVisibilityBusy ? '处理中…' : (baseVisibilitySelectedHidden ? '恢复显示' : '隐藏')),
-                  ),
-                  h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal' } },
-                    baseVisibilitySelected
-                      ? (baseVisibilitySelectedHidden
-                        ? '当前：已隐藏。恢复后会重新出现在有效目录。'
-                        : '当前：可见。隐藏后需刷新页面才会从效果库列表消失。')
-                      : '请选择一个基础效果。'),
-                ),
-              baseVisibilityNote ? h('p', {
-                style: {
-                  ...S.hint,
-                  color: baseVisibilityNote.startsWith('已')
-                    ? 'var(--dsw-alias-label-success, #1a7f37)'
-                    : 'var(--dsw-alias-label-danger, #c0392b)',
-                  whiteSpace: 'normal',
-                },
-                role: 'alert',
-              }, baseVisibilityNote) : null,
+                  role: 'alert',
+                }, baseVisibilityNote) : null,
+              ) : null,
             ),
             h('div', { style: { ...S.card, marginBottom: 12 } },
               h('button', {
@@ -8222,37 +8261,37 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 remoteRelease.repo ? h('p', { style: { ...S.hint, margin: '6px 0', whiteSpace: 'normal' } }, '仓库：' + remoteRelease.repo) : null,
               ) : null,
             ),
-            h('div', { style: S.fieldLabel }, '或使用本地套件 zip / 解压目录'),
-            h('input', {
-              value: libraryUpdatePath,
-              style: S.fieldInput,
-              placeholder: 'D:\\Downloads\\dsh-ppt-suite-1.1.0.zip 或解压目录',
-              onChange: (event) => {
-                setLibraryUpdatePath(event.target.value)
-                setLibraryUpdateResult(null)
-                setLibraryUpdateNote('')
-              },
-              disabled: libraryUpdateBusy,
-            }),
-            h('div', { style: { ...S.actionsRow, marginTop: 10 } },
-              h('button', {
-                type: 'button', style: S.button,
-                disabled: libraryUpdateBusy || !libraryUpdatePath.trim(),
-                onClick: () => runLibraryUpdate(false),
-              }, libraryUpdateBusy ? '处理中…' : '检查更新'),
-              typeof props.pickDirectory === 'function' ? h('button', {
-                type: 'button', style: S.button,
-                disabled: libraryUpdateBusy,
-                onClick: chooseLibraryUpdateFolder,
-              }, '选择解压目录') : null,
-              libraryUpdateResult && libraryUpdateResult.applied !== true ? h('button', {
-                type: 'button', style: S.primary, disabled: libraryUpdateBusy,
-                onClick: () => runLibraryUpdate(true),
-              }, '确认更新') : null,
-              h('button', {
-                type: 'button', style: S.button, disabled: libraryUpdateBusy,
-                onClick: () => setLibraryUpdateOpen(false),
-              }, '关闭'),
+            h('div', { style: { ...S.card, marginBottom: 12 } },
+              collapsibleSectionHeader('使用本地套件更新', 'zip / 解压目录', localSuiteOpen, () => setLocalSuiteOpen((value) => !value)),
+              localSuiteOpen ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 } },
+                h('input', {
+                  value: libraryUpdatePath,
+                  style: S.fieldInput,
+                  placeholder: 'D:\\Downloads\\dsh-ppt-suite-1.1.0.zip 或解压目录',
+                  onChange: (event) => {
+                    setLibraryUpdatePath(event.target.value)
+                    setLibraryUpdateResult(null)
+                    setLibraryUpdateNote('')
+                  },
+                  disabled: libraryUpdateBusy,
+                }),
+                h('div', { style: { ...S.actionsRow, marginTop: 0 } },
+                  h('button', {
+                    type: 'button', style: S.button,
+                    disabled: libraryUpdateBusy || !libraryUpdatePath.trim(),
+                    onClick: () => runLibraryUpdate(false),
+                  }, libraryUpdateBusy ? '处理中…' : '检查更新'),
+                  typeof props.pickDirectory === 'function' ? h('button', {
+                    type: 'button', style: S.button,
+                    disabled: libraryUpdateBusy,
+                    onClick: chooseLibraryUpdateFolder,
+                  }, '选择解压目录') : null,
+                  libraryUpdateResult && libraryUpdateResult.applied !== true ? h('button', {
+                    type: 'button', style: S.primary, disabled: libraryUpdateBusy,
+                    onClick: () => runLibraryUpdate(true),
+                  }, '确认更新') : null,
+                ),
+              ) : null,
             ),
             libraryUpdateNote ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)' }, role: 'alert' }, libraryUpdateNote) : null,
             libraryUpdateResult
@@ -8278,6 +8317,12 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                   : null,
               )
               : null,
+            h('div', { style: { ...S.actionsRow, marginTop: 10 } },
+              h('button', {
+                type: 'button', style: S.button, disabled: libraryUpdateBusy,
+                onClick: () => setLibraryUpdateOpen(false),
+              }, '关闭'),
+            ),
           )
         ) : null,
         authorDraftsOpen ? h('div', {
