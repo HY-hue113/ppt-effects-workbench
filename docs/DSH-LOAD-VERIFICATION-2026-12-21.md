@@ -6,7 +6,7 @@
 - 隔离 `DSH_HOME`：`D:\PPT\p0\dsh-web-e2e-20261221\dsh-home`
 - 隔离 `USERPROFILE`：`D:\PPT\p0\dsh-web-e2e-20261221\clean-user`
 - 独立 profile：`web`（基础包 `@deepseek-ai/dsh-base`、`@deepseek-ai/dsh-web-app` + 发布包 `dsh-ppt-workbench`）
-- 插件：从 `D:\PPT\p0\release-smoke-20261221d\ppt-effects-workbench-1.0.0.zip` 解压
+- 插件：从最终冒烟包 `D:\PPT\p0\release-smoke-20261221e\ppt-effects-workbench-1.0.0.zip` 解压
 - 服务：DSH web，`127.0.0.1:18660`，`--no-open`
 
 没有改动当前运行中的 DSH profile；测试服务在验证后已停止，端口已确认释放。
@@ -20,7 +20,8 @@
   - 有效库 31 个效果
   - 基础/用户库路径指向本次临时三层库，而不是当前正式库
 - `verify.ps1`（模拟 clean profile）：17 PASS / 3 WARN / 0 FAIL。
-- 权威摘要：`D:\PPT\p0\dsh-web-e2e-20261221\evidence.json`（不含 token）。
+- 最终冒烟包重跑同样通过：HTTP 200、Host 路由 200、基础/有效库 31 个、HTML 包含插件 id。
+- 权威摘要：`D:\PPT\p0\dsh-web-e2e-20261221\evidence-finale.json`（不含 token）。
 
 ## 这次端到端测试发现并修复的问题
 
