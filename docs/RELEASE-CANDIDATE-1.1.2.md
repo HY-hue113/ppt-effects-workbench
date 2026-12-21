@@ -1,0 +1,54 @@
+# 1.1.2 候选：插件本体与安装器自更新（2026-12-21）
+
+## 定位
+
+- 在 1.1.1 安装器修复基础上，新增**插件本体自更新**与**安装器启动自更新**。
+- 版本：插件 / 基础库快照 / 有效库 / 套件统一 **1.1.2**；内容（31 个效果）不变。
+- 1.1.1 的 tag 和资产不重写；1.1.2 使用独立提交、tag 与资产。
+- 当前状态：本文件记录**候选构建**；GitHub 发布状态以实际 Release 为准（发布前仍为候选）。
+
+## 本版改动
+
+### 插件本体
+
+- 更新弹窗（更名「更新工作台」）新增「下载并更新插件」，与「下载并更新基础库」分开。
+- 在线检查新增当前/最新插件版本、可更新/支持状态及不可用原因。
+- Host 新路由 `POST /ppt-workbench/plugin/update`；从最新**正式** Release 下载
+  `ppt-effects-workbench-<版本>.zip`，校验大小与 sha256，备份旧插件目录后替换。
+- 保留旧 `cordis.patch.yml` 和旧目录中的未知文件；失败恢复旧目录。
+- 只接受发行包名 `dsh-ppt-workbench` 的安装目录；Git 源码目录和 `@local` 开发链接拒绝覆盖。
+- 替换后需重启 DSH 才能加载新 Host，界面只提示、不自动重启；插件包内的
+  `install.ps1` / `verify.ps1` 随包更新。
+
+### 安装器
+
+- `install.ps1` 默认在读取本地 zip 前检查 GitHub 最新正式 Release；发现新套件时下载、
+  校验大小与 sha256，解压并运行新版套件内的安装器。
+- 新安装器继承路径/开关参数，丢弃旧 zip 参数，传 `-NoSelfUpdate` 防递归并回传子进程退出码。
+- 新增 `-NoSelfUpdate` 跳过在线检查；网络/API 检查失败、无 suite 资产、下载套件缺结构时告警并回退本地。
+- 缺少摘要、摘要/大小不符时中止，不执行未校验脚本。不新增私有仓库 token 支持。
+
+### 版本对齐与界面
+
+- 原效果库提交 `8d91499`，`LIBRARY_VERSION` / `library.version` = 1.1.2；
+  基础快照 / 有效库也更新到 1.1.2（内容不变，用户层保留）。
+- 左侧入口与弹窗标题改为「更新工作台」；本地 base/effective 在本次开发环境已对齐 1.1.2。
+
+## 验证
+
+- 质量门 **25 项全过**（`node tools/quality_gate.mjs`；独立工作树运行时用
+  `DSH_WORKSPACE` 指向当前库配置，使路由契约测试使用同一工作区）。
+- `tools/test_plugin_update.mjs`：12 项通过；`tools/test_install_self_update.mjs`：19 项通过；
+  均使用本地 mock，不访问真实网络。
+- 候选目录：`D:\PPT\p0\release-candidate-1.1.2\`；6 个 manifest 资产的
+  `release.json` sha256 与文件实际 hash 一致；插件/套件内 `install.ps1` 保留 UTF-8 BOM；
+  suite 组件齐全（workbench/library/previews/ppt-master-skill 均对应正确版本）。
+- 插件包内 `lib/plugin-update.js` 存在；安装器自带 `-NoSelfUpdate`。
+
+## 尚未完成 / 限制
+
+- 未在真实 GitHub 正式版下验证插件自更新（1.1.2 本身必须先成为 latest；
+  插件自更新的“从 1.1.2 到更新版”需要后续版本才能真实演练）。
+- 未在一台全新 Windows 上完整安装；未接 Claude Desktop/Cursor 真实宿主；未迁移 v2 目标。
+- 1.1.1 及更早的插件/安装器没有自更新代码，首次切换到 1.1.2 必须手动安装一次。
+- 不后台自动检查/安装；不自动重启 DSH；不更新 `ppt-master` 技能；安装器自更新只支持公开仓库。

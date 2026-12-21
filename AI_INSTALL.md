@@ -44,7 +44,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
   -SkillZip .\ppt-master-<skillver>.zip
 ```
 
-只做浏览、不出稿：加 `-AllowMissingSkill`；确实不要预览包：加 `-SkipPreviews`（不推荐）。已有 ppt-master 时不会覆盖；要升级到套件自带版本加 `-UpdateSkill`。
+只做浏览、不出稿：加 `-AllowMissingSkill`；确实不要预览包：加 `-SkipPreviews`（不推荐）。已有 ppt-master 时不会覆盖；要升级到套件自带版本加 `-UpdateSkill`。安装器默认先检查最新正式套件并切换到新版安装器；离线/受控安装加 `-NoSelfUpdate`。
 
 新装推荐三层库（基础库 + 用户库 → 有效库）：在命令中加 `-UseLayers`。默认：
 

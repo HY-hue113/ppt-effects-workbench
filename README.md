@@ -152,7 +152,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\verify.ps1
 .\ppt-effects-workbench\tools\workbench_healthcheck.cmd --offline
 ```
 
-`install.ps1` 的更多参数：`-Python <python.exe>`、`-Workspace`、`-Library`、`-BaseLibrary`、`-UserLibrary`、`-UseLayers`、`-NodeExe`、`-DshHome`、`-Profile`、`-SkillZip`、`-UpdateSkill`、`-SkipDeps`、`-SkipPreviews`、`-AllowMissingSkill`、`-SkipHealth`。AI 助手安装请看 [AI_INSTALL.md](AI_INSTALL.md)。
+`install.ps1` 的更多参数：`-Python <python.exe>`、`-Workspace`、`-Library`、`-BaseLibrary`、`-UserLibrary`、`-UseLayers`、`-NodeExe`、`-DshHome`、`-Profile`、`-SkillZip`、`-UpdateSkill`、`-SkipDeps`、`-SkipPreviews`、`-AllowMissingSkill`、`-SkipHealth`、`-NoSelfUpdate`。`-NoSelfUpdate` 跳过安装器对最新正式套件的自动检查（离线/受控安装）。AI 助手安装请看 [AI_INSTALL.md](AI_INSTALL.md)。
 
 ### 可选：三层库（基础库 + 用户库 → 有效库）
 
@@ -278,6 +278,7 @@ python tools/make_release.py --with-full --with-previews --with-skill --suite
 - [docs/AUTHORING-SESSION-VERIFICATION-2026-12-21.md](docs/AUTHORING-SESSION-VERIFICATION-2026-12-21.md)：真实作者学习会话与发布链路验收记录
 - [docs/UPDATE-ROLLBACK-VERIFICATION-2026-12-21.md](docs/UPDATE-ROLLBACK-VERIFICATION-2026-12-21.md)：隔离本地套件更新与备份回滚验收记录
 - [docs/PLUGIN-INSTALLER-SELF-UPDATE-2026-12-21.md](docs/PLUGIN-INSTALLER-SELF-UPDATE-2026-12-21.md)：插件本体与安装器自更新设计和验收（1.1.2）
+- [docs/RELEASE-CANDIDATE-1.1.2.md](docs/RELEASE-CANDIDATE-1.1.2.md)：1.1.2 自更新候选的改动、版本对齐与验证状态
 - [docs/RELEASE-CANDIDATE-1.1.0.md](docs/RELEASE-CANDIDATE-1.1.0.md)：1.1.0 试验候选记录（安装器依赖名错误，已被 1.1.1 取代）
 - [docs/BUTTON-PURPOSE-2026-12-21.md](docs/BUTTON-PURPOSE-2026-12-21.md)：按钮用途文案审计与统一约定
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)：Windows / macOS / Linux / 非 DSH / AI 模型边界
