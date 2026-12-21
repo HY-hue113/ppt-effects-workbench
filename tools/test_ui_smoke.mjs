@@ -142,7 +142,7 @@ const findImages = (node) => {
 }
 const imgCount = findImages(saveTree)
 const saveOk = saveText.includes('预览 PPT')
-  && saveText.includes('可存')
+  && saveText.includes('存到成品区')
   && saveText.includes('保存到草稿')
   && saveText.includes('删除并返回')
   && imgCount === 0
@@ -258,7 +258,7 @@ if (!okSpec) process.exitCode = 1
 
 // 交付检查卡 + 断点恢复接线
 const gateSrc = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
-const okGate = gateSrc.includes('/ppt-workbench/delivery-report') && gateSrc.includes('继续上次')
+const okGate = gateSrc.includes('/ppt-workbench/delivery-report') && gateSrc.includes('载入上次提示词')
   && gateSrc.includes('ppt-workbench-last-run')
 console.log(okGate ? 'PASS 交付检查卡/断点恢复接线' : 'FAIL 交付检查卡接线')
 if (!okGate) process.exitCode = 1

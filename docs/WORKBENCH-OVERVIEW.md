@@ -25,6 +25,8 @@ DeepSeek Harness
 └─ 三层效果库：基础库 + 用户库 → 有效库（预览包另存于工作区 free/previews）
 ```
 
+> 上图是为了说明职责边界，**不是“尚未整合”**。运行依赖在工作台内通过 Host 注册、配置文件和安装器衔接；发布时由 suite 总包统一安装，见下方「发布时如何打包」。
+
 一句话：**工作台是 DSH 里的插件；`ppt-master` 是它调用的制作技能；效果库是它读取和更新的数据。**
 
 ## 2. 界面入口
@@ -79,7 +81,8 @@ DeepSeek Harness
 - 打开「学习模板」弹窗，确认完全权限后创建 `ppt-effects-author` 会话。
 - 你需要提供：参考文件（.pptx 或图片/模板目录）、效果名、一句话说明、分组/类型、预览页、保留/可替换元素；多版本时给版本名。
 - 弹窗内有**输入清单**和**可复制示例提示词**。
-- 作者会话先在工作区生成 `spec.json` / `recipe.md` / `reference/` / `preview/`，展示预览；
+- 作者会话先在工作区生成 `spec.json` / `recipe.md` / `reference/` / `preview/`，**发布前用实际 PPT 渲染预览帧**并展示；
+- 预览帧是页面级 JPG，不是占位图；作者流程保留参考 PPTX 与预览帧，不自动另存一份新的成品 PPTX；
 - 只有你明确确认后才调用发布工具写入用户效果库；不改基础库。
 - 作者草稿在「我的草稿 → 作者草稿」审核；支持新用户效果、覆盖基础效果、更新、删除。
 
@@ -169,6 +172,34 @@ DeepSeek Harness
 - 更新/同步先计划、确认、备份，再写入，并检查失败回滚。
 - token 不回显、不写配置文件；GitHub 检查只在点击后联网。
 - 不后台轮询源库，不自动更新。
+
+### 7.1 发布时如何打包
+
+**插件、技能、效果库不是三套需要手工拼装的半成品**；发布用统一的 suite 脚本打包，安装器一起安装。
+
+| Release 资产 | 内容 | 安装位置/用途 |
+|---|---|---|
+| 插件 zip（正式包名 `dsh-ppt-workbench`） | Host、client、tools、docs 和运行时 skill 注册代码 | DSH 插件；界面与路由 |
+| 完整效果库 zip | 基础效果库内容 | 基础库快照 |
+| 预览 zip | 效果预览图片 | 工作区预览包 |
+| `ppt-master` 技能 zip | 通用制作技能与脚本 | DSH skill 目录；缺失时由安装器补齐 |
+| `dsh-ppt-suite-<ver>.zip` | 上面四个组成 zip + `install.ps1` + `suite.json` + 许可证 | 推荐的一键安装包 |
+
+发布命令（维护者）：
+
+```text
+node tools/prepare_release.mjs
+python tools/make_release.py --with-full --with-previews --with-skill --suite
+```
+
+- `prepare_release.mjs` 产出正式包名、脱敏后的 `dist/dsh-ppt-workbench`。
+- `make_release.py` 产出插件、完整效果库、预览、`ppt-master` 技能和 suite 总包；`release/` 不提交，作为 GitHub Release 资产上传。
+- `install.ps1 -UseLayers` 在安装时建立/沿用基础库、用户库、有效库，并写入配置；不会把用户层或用户草稿打进发行包。
+- `ppt-effects` 和 `ppt-effects-author` 是插件 Host 运行时注册的 skill，不需要另外安装 zip。
+- 弹窗内的 GitHub Releases 更新只更新基础库和预览；**插件本体**在本地 link 时随源码，分发版随安装器/Release 包更新。
+- 用户学习并发布的效果只进**用户层**，不会自动发给所有人。要成为所有用户的正式基础效果，需要维护者把它并入效果库并发布新的 suite。
+
+完整发布步骤与检查清单见 [PUBLISHING.md](PUBLISHING.md)。
 
 ## 8. 当前边界
 

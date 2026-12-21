@@ -107,7 +107,7 @@ async function readJsonResponse(response, label) {
       ['4', '执行', '拆 SVG → 编辑 → 合 PPTX（生成类 confirm）'],
       ['5', '检查', '交付检查 + OPC + SVG 质检'],
       ['6', '预览', '贴图或渲染结果给用户看，等确认'],
-      ['7', '入库', '落盘 / git commit（用户说可存后）'],
+      ['7', '入库', '落盘 / git commit（用户说存到成品区后）'],
     ]
     const HELP_TABS = [
       ['guide', '快速上手'],
@@ -1592,7 +1592,7 @@ async function readJsonResponse(response, label) {
         }
         clipboard.writeText(props.value).then(() => settle('copied')).catch(() => settle('unavailable'))
       }
-      const label = state === 'copied' ? '已复制' : state === 'unavailable' ? '不可用' : '复制'
+      const label = state === 'copied' ? '已复制' : state === 'unavailable' ? '不可用' : (props.label || '复制')
       return h('button', {
         type: 'button', onClick: onCopy, style: S.button,
         'aria-label': props.label || '复制',
@@ -3273,12 +3273,12 @@ async function readJsonResponse(response, label) {
         },
       },
       h('div', { style: { fontWeight: 600 } },
-        (props.blocking ? '先别存：还差 ' : '提醒（仍可存）：缺 ') + props.blockers.join('、')),
+      (props.blocking ? '先别存：还差 ' : '提醒（仍可存到成品区）：缺 ') + props.blockers.join('、')),
       h('div', { style: { color: 'var(--dsw-alias-label-secondary)' } },
         props.blocking
           ? '规则：先跑 pm_delivery_check（0 errors）和 pm_opc_validate，再决定存不存。'
           : '已经补过一次还没读到；要我再查一次就点「再补一次」。')) : null,
-            h('p', { style: { ...S.hint, margin: '2px 0 6px' } }, '可存 = 复制到成品区（默认 桌面\\Deepseek的ppt）；保存到草稿 = 存进「我的草稿」，不动成品区。'),
+      h('p', { style: { ...S.hint, margin: '2px 0 6px' } }, '存到成品区 = 复制到成品区（默认 桌面\\Deepseek的ppt）；保存到草稿 = 存进「我的草稿」，不动成品区。'),
       h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
         h('button', {
           type: 'button', style: S.button,
@@ -3306,7 +3306,7 @@ async function readJsonResponse(response, label) {
             type: 'button', style: S.primary,
             onClick: () => verifyAndSave(false),
             disabled: props.busy || verifyBusy,
-          }, verifyBusy ? '校验中…' : (props.busy ? '处理中…' : '可存')),
+          }, verifyBusy ? '校验中…' : (props.busy ? '处理中…' : '存到成品区')),
         h('button', {
           type: 'button', style: S.button,
           disabled: props.busy,
@@ -3329,7 +3329,7 @@ async function readJsonResponse(response, label) {
         },
       }, layoutNote) : null,
       h('div', { style: { fontSize: 11.5, color: 'var(--dsw-alias-label-tertiary)' } },
-        '可存 = 复制到桌面；保存到草稿 = 存进「我的草稿」并保留当前进程；删除并返回 = 不落盘、删掉这次的成品文件。'),
+        '存到成品区 = 复制到桌面；保存到草稿 = 存进「我的草稿」并保留当前进程；删除并返回 = 不落盘、删掉这次的成品文件。'),
       props.note ? h('div', {
         style: {
           fontSize: 12,
@@ -3560,19 +3560,19 @@ async function readJsonResponse(response, label) {
               h('button', {
                 type: 'button', style: S.button,
                 onClick: () => props.onView(draft),
-              }, '查看'),
+              }, '查看 PPT'),
               h('button', {
                 type: 'button', style: S.primary,
                 onClick: () => setGate({ draft, step: 'edit' }),
-              }, '继续编辑'),
+              }, '继续编辑（选择模式）'),
               h('button', {
                 type: 'button', style: S.button,
                 onClick: () => setGate({ draft, step: 'free-path' }),
-              }, '继续修改'),
+              }, '继续修改（改版）'),
               h('button', {
                 type: 'button', style: S.button,
                 onClick: () => setGate({ draft, step: 'save' }),
-              }, '可存？'),
+              }, '存到成品区'),
               h('button', {
                 type: 'button', style: S.button,
                 onClick: () => {
@@ -5121,7 +5121,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           lines.push('3) 生成类工具必须等我明确说「可以 / 存 / 做」后再传 confirm，不要自行重试；')
           lines.push('4) 完成后先给预览，等我在工作台里确认再落盘 / 入库。')
         }
-        lines.push('5) 保存分支由工作台的保存弹窗回答，你不用自己出选项、也不用自己复制/删除文件：你问「存 / 不存」时，工作台会把它换成弹窗（只有「预览 PPT」+ 可存 / 保存到草稿 / 删除并返回），用户点完的结果会作为一条文本回答回到你这里。')
+        lines.push('5) 保存分支由工作台的保存弹窗回答，你不用自己出选项、也不用自己复制/删除文件：你问「存 / 不存」时，工作台会把它换成弹窗（只有「预览 PPT」+ 存到成品区 / 保存到草稿 / 删除并返回），用户点完的结果会作为一条文本回答回到你这里。')
         lines.push('   - 收到「【可存】…」= 已复制到桌面成品目录；「【草稿】…」= 已存进我的草稿并保留当前进程；「【删除并返回】…」= 已删掉本次成品、保留生成前状态。照着继续即可，不要再问一遍存 / 不存。')
         lines.push('   - 如果没收到这条回答（例如会话已结束），按「未落盘」处理：先问我，不要自行复制、移动或删除成品。')
         if (freePath === '修改' && mode === 'free') {
@@ -5140,8 +5140,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         lines.push('素材自检（全模式）：效果编号、模板、版式、配色、标题/导航/文框/图片框都必须落到可执行参数；只有名字不算选定。生成前先核对库内 spec / recipe / 样式图是否存在，缺参数先问我。')
         lines.push('图片颜色：默认保持原图颜色。需要改色时，在交互弹窗里问「保持原色 / 允许按配色改色」，由用户选择；不要单独做界面卡片。')
         lines.push('输出目录预检：往返转换前先确保输出目录可读写；pm_pptx_to_svg / pm_svg_to_pptx / pm_pptx_intake 会自检，失败就换到工作区 .tmp/ 或修权限，不要继续转换。')
-        lines.push('保存确认：成品预览后仍用 ask_user_question 问「存 / 不存」，但不要自己列选项、不要自己复制或删除文件——工作台会把这条问题换成保存弹窗（「预览 PPT」+ 可存 / 保存到草稿 / 删除并返回），用户的选择会作为回答文本回到你这里。问之前建议先用 render_preview.py 渲一页成品预览并把路径写进问题（你自己核对用；工作台保存弹窗本身不展示预览图）。')
-        lines.push('交付自检门禁：问「存 / 不存」之前，必须已经对**同一个** pptx 跑过 pm_delivery_check（errors 为 0）和 pm_opc_validate（exit 0）；两条结果会绑定到文件路径，缺一条弹窗就显示红块并禁用「可存」，只留「再补一次」。字体类 advisory 要给出可执行替换建议（例如 华文宋体 → 思源宋体 / Noto Serif SC），不要只贴原文；替代建议优先可商用开源字体。')
+        lines.push('保存确认：成品预览后仍用 ask_user_question 问「存 / 不存」，但不要自己列选项、不要自己复制或删除文件——工作台会把这条问题换成保存弹窗（「预览 PPT」+ 存到成品区 / 保存到草稿 / 删除并返回），用户的选择会作为回答文本回到你这里。问之前建议先用 render_preview.py 渲一页成品预览并把路径写进问题（你自己核对用；工作台保存弹窗本身不展示预览图）。')
+        lines.push('交付自检门禁：问「存 / 不存」之前，必须已经对**同一个** pptx 跑过 pm_delivery_check（errors 为 0）和 pm_opc_validate（exit 0）；两条结果会绑定到文件路径，缺一条弹窗就显示红块并禁用「存到成品区」，只留「再补一次」。字体类 advisory 要给出可执行替换建议（例如 华文宋体 → 思源宋体 / Noto Serif SC），不要只贴原文；替代建议优先可商用开源字体。')
         lines.push('输出目录命名：只用英文/数字/连字符（例如 free/2026-11-26-run-rXXXX/out/），不要用中文标题命名目录或文件名；中文路径在命令行、JSON、编码转换里容易变成乱码，导致【成品】路径找不到、存盘失败。标题写进 PPT 内容或文件名里的 runId，不进目录名。')
         lines.push('问题体量：一次 ask_user_question 的 JSON 控制在 1200 字符内；不要往选项里塞长路径/长参数，改用一句描述（例如「用刚生成的成品」），否则会被截断成 MALFORMED_RESPONSE，卡片没有选项。')
 
@@ -6970,7 +6970,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
       const bypassedForProduct = Boolean(productForOpen && saveBypassRef.current
         && auditPath(saveBypassRef.current) === auditPath(productForOpen))
       const saveBlocking = saveBlockers.length > 0 && !bypassedForProduct
-      // 成品门禁：打开保存弹窗时自动 postfix（补平滑 + 自检）；有 FAIL 默认禁用「可存」，但留「仍要存」出口
+      // 成品门禁：打开保存弹窗时自动 postfix（补平滑 + 自检）；有 FAIL 默认禁用「存到成品区」，但留「仍要存」出口
       const [postfixGate, setPostfixGate] = React.useState({ busy: false, errors: [], warnings: [], morphAdded: 0, checked: '' })
       const checkProductGate = async (target) => {
         if (!target) return
@@ -8026,7 +8026,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           },
             h('h3', { style: { margin: '0 0 8px', fontSize: 18 } }, '学习模板/效果'),
             h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
-              '会创建一个新的后台会话，使用 ppt-effects-author 技能：先向我收集参考文件、效果名和说明，在工作区整理 spec/recipe/预览，再给我看。'),
+              '会创建一个新的后台会话，使用 ppt-effects-author 技能：先向我收集参考文件、效果名和说明，在工作区整理 spec/recipe，并在发布前把实际 PPT 渲染成预览帧给我确认。'),
             h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
               '只有我明确确认后才会写入用户效果库；不会修改基础库。这一步需要完全权限（工作区、素材和临时目录读写）。'),
             h('div', { style: { ...S.card, marginTop: 10 } },
@@ -8051,7 +8051,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               h('button', {
                 type: 'button', style: S.primary, disabled: authoringBusy,
                 onClick: beginAuthoring,
-              }, authoringBusy ? '启动中…' : '以完全权限开始'),
+            }, authoringBusy ? '启动中…' : '开始学习（完全权限）'),
               h('button', {
                 type: 'button', style: S.button, disabled: authoringBusy,
                 onClick: () => setAuthoringAsk(false),
@@ -8100,7 +8100,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                     + '（隐藏基础 ' + libraryStatus.effective.baseDeletions
                     + '，覆盖基础 ' + libraryStatus.effective.baseOverrides + '）'),
                 h('div', { style: { marginTop: 6, paddingTop: 8, borderTop: '1px solid var(--dsw-alias-border-l2)' } },
-                  collapsibleSectionHeader('路径详情', '', libraryPathsOpen, () => setLibraryPathsOpen((value) => !value)),
+                  collapsibleSectionHeader('查看路径详情', '', libraryPathsOpen, () => setLibraryPathsOpen((value) => !value)),
                   libraryPathsOpen ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 } },
                     h('p', { style: { ...S.hint, margin: 0, whiteSpace: 'normal', wordBreak: 'break-all' } },
                       '基础库路径：' + libraryStatus.base.root),
@@ -8111,7 +8111,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                   ) : null,
                 ),
                 h('div', { style: { marginTop: 6, paddingTop: 8, borderTop: '1px solid var(--dsw-alias-border-l2)' } },
-                  collapsibleSectionHeader('GitHub 访问令牌', githubTokenSummary, githubTokenOpen, () => setGithubTokenOpen((value) => !value)),
+                  collapsibleSectionHeader('设置 GitHub 访问令牌', githubTokenSummary, githubTokenOpen, () => setGithubTokenOpen((value) => !value)),
                   githubTokenOpen ? h('div', { style: { marginTop: 6 } },
                     githubTokenStoreAvailable
                       ? h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
@@ -8151,7 +8151,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               ),
             ),
             h('div', { style: { ...S.card, marginBottom: 12 } },
-              collapsibleSectionHeader('基础效果可见性', '只写用户层，不改基础库文件', baseVisibilityOpen, () => setBaseVisibilityOpen((value) => !value)),
+              collapsibleSectionHeader('基础效果可见性（隐藏/恢复）', '只写用户层，不改基础库文件', baseVisibilityOpen, () => setBaseVisibilityOpen((value) => !value)),
               baseVisibilityOpen ? h('div', { style: { marginTop: 6 } },
                 h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
                   '隐藏后该效果会从有效目录移除，但基础库文件保留，之后可以恢复；覆盖请用作者草稿详情里的「覆盖基础效果」。'),
@@ -8262,7 +8262,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               ) : null,
             ),
             h('div', { style: { ...S.card, marginBottom: 12 } },
-              collapsibleSectionHeader('使用本地套件更新', 'zip / 解压目录', localSuiteOpen, () => setLocalSuiteOpen((value) => !value)),
+              collapsibleSectionHeader('用本地套件更新', 'zip / 解压目录', localSuiteOpen, () => setLocalSuiteOpen((value) => !value)),
               localSuiteOpen ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 } },
                 h('input', {
                   value: libraryUpdatePath,
@@ -8280,7 +8280,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                     type: 'button', style: S.button,
                     disabled: libraryUpdateBusy || !libraryUpdatePath.trim(),
                     onClick: () => runLibraryUpdate(false),
-                  }, libraryUpdateBusy ? '处理中…' : '检查更新'),
+                  }, libraryUpdateBusy ? '处理中…' : '检查本地套件'),
                   typeof props.pickDirectory === 'function' ? h('button', {
                     type: 'button', style: S.button,
                     disabled: libraryUpdateBusy,
@@ -8289,7 +8289,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                   libraryUpdateResult && libraryUpdateResult.applied !== true ? h('button', {
                     type: 'button', style: S.primary, disabled: libraryUpdateBusy,
                     onClick: () => runLibraryUpdate(true),
-                  }, '确认更新') : null,
+                  }, '确认更新基础库') : null,
                 ),
               ) : null,
             ),
@@ -8304,7 +8304,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                   ? h('p', { style: { ...S.hint, whiteSpace: 'normal', wordBreak: 'break-all' } },
                     `旧基础库备份：${libraryUpdateResult.backupBase || '—'}；预览旧文件备份：${libraryUpdateResult.previewBackupRoot || '无覆盖文件'}。请刷新页面读取新效果。`)
                   : h('p', { style: { ...S.hint, whiteSpace: 'normal' } },
-                    '用户库和用户预览会保留；插件本体和 ppt-master 技能不在这里更新。点「确认更新」后才会替换基础库、覆盖预览并重建有效库。'),
+                  '用户库和用户预览会保留；插件本体和 ppt-master 技能不在这里更新。点「确认更新基础库」后才会替换基础库、覆盖预览并重建有效库。'),
                 Array.isArray(libraryUpdateResult.warnings) && libraryUpdateResult.warnings.length
                   ? h('p', { style: { ...S.hint, whiteSpace: 'normal' } }, libraryUpdateResult.warnings.join('；'))
                   : null,
@@ -8576,7 +8576,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             setupConfig ? h('div', null,
               h('div', { style: S.fieldLabel }, '成品区（保存成品的位置）'),
               folderInputRow('desktopDir', setupConfig.desktopDir, 'C:\\Users\\你\\Desktop\\Deepseek的ppt'),
-              h('p', { style: S.hint }, '点「可存」后，成品会自动复制到这里；默认是桌面\\Deepseek的ppt。'),
+              h('p', { style: S.hint }, '点「存到成品区」后，成品会自动复制到这里；默认是桌面\\Deepseek的ppt。'),
               h('button', {
                 type: 'button',
                 style: { ...S.groupButton, marginTop: 10 },
@@ -9826,7 +9826,7 @@ outline-offset: 2px;
                 setRun({ phase: 'confirm' })
                 setFeedback('已载入上次提示词（' + new Date(lastRun.at).toLocaleString() + '），确认后发送。')
               },
-            }, '继续上次') : null,
+            }, '载入上次提示词') : null,
             h('button', { type: 'button', style: S.primary, 'data-tour': 'launch', onClick: requestStart }, '开始制作（工作台）'),
             h(CopyButton, { value: prompt, label: '复制提示词' }),
             h('button', {
@@ -10855,7 +10855,7 @@ outline-offset: 2px;
             h('div', { style: S.fieldLabel }, '成品区（保存成品）'),
             h('div', { style: { ...S.code, display: 'block', whiteSpace: 'normal', wordBreak: 'break-all' } },
               setupConfig && setupConfig.desktopDir ? setupConfig.desktopDir : '读取中…'),
-            h('p', { style: S.hint }, '点保存弹窗的「可存」后，成品会自动复制到这里；默认是桌面\\Deepseek的ppt。'),
+            h('p', { style: S.hint }, '点保存弹窗的「存到成品区」后，成品会自动复制到这里；默认是桌面\\Deepseek的ppt。'),
             h('div', { style: S.fieldLabel }, '工作区（草稿和中间文件）'),
             h('div', { style: { ...S.code, display: 'block', whiteSpace: 'normal', wordBreak: 'break-all' } },
               setupConfig && setupConfig.workspaceRoot ? setupConfig.workspaceRoot : '读取中…'),
@@ -11808,7 +11808,7 @@ outline-offset: 2px;
                 isSaveQuestion
                   ? h('div', null,
                     h('p', { style: { margin: '10px 0 8px' } },
-                      '这是成品保存确认。工作台里有「预览 PPT / 可存 / 保存到草稿 / 删除并返回」按钮；请到工作台里处理，避免保存动作被简化掉。'),
+                      '这是成品保存确认。工作台里有「预览 PPT / 存到成品区 / 保存到草稿 / 删除并返回」按钮；请到工作台里处理，避免保存动作被简化掉。'),
                     headQuestion.questions.length > 0
                       ? h('div', { style: { margin: '10px 0 12px', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--dsw-alias-border-l2)', fontSize: 12.5, color: 'var(--dsw-alias-label-secondary)', whiteSpace: 'pre-wrap' } },
                         headQuestion.questions.map((question) => [question.header, question.question].filter(Boolean).join(' · ')).join('\n'))
