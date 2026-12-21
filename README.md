@@ -108,6 +108,9 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 
 ## 安装（Release 包，推荐）
 
+> 当前试验候选 v1.1.0 已发布为 **pre-release**：https://github.com/HY-hue113/ppt-effects-workbench/releases/tag/v1.1.0
+> 请到 Releases 页面手动选择 v1.1.0；它不会出现在 `/releases/latest`。稳定 latest 仍是缺少 suite 的 v1.0.0，在线检查暂不可用。
+
 到 Releases 下载同版本的四个 zip：
 
 ```

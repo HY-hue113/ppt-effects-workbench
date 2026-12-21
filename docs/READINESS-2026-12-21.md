@@ -37,15 +37,16 @@
 - 本地 suite 更新测试（2026-12-21）：用隔离的 `1.0.0` 基础库 + `1.1.0` 候选 suite 执行先计划后应用，base 1.0.0 → 1.1.0 成功，有效库 31 个效果，用户库 0 个效果。
 - 1.1.0 候选隔离 DSH web profile 复跑：插件 Host 路由 200，基础/有效库版本 1.1.0、31 个效果；当前 GUI 未受影响，测试服务已停止。
 - 原效果库版本对齐（2026-12-21）：`D:\DSH效果库\ppt-effects` 已升到 1.1.0（库提交 `c826ed3`），生成器加 `LIBRARY_VERSION` 常量；与基础库快照版本一致，后续 `source-sync` 不会触发降级拒绝。
+- GitHub 发布（2026-12-21）：`main` 已推到 `a02c27e`，tag `v1.1.0` 已推送；GitHub Release「v1.1.0 试验候选版」已作为 **pre-release** 上传，8 个资产全部上传，`release.json` 中 6 个资产 SHA-256 与 GitHub digest 一致。`/releases/latest` 仍是 v1.0.0（稳定版），在线检查仍会因旧 release 缺 suite 报错，直到 v1.1.0 转正。
 
 ## 仍未完成（正式发布前的门槛）
 
 | 项 | 状态 | 影响 |
 |---|---|---|
 | 干净环境安装验证（全新 Windows / 全新 DSH profile → `install.ps1` → 注册插件 → `verify.ps1`） | **大部分完成**：临时安装、模拟 clean profile `verify.ps1`、真实 DSH web Host 加载发布包均通过；DSH Desktop 目标 UI 流程也已验收；全新 Windows 和写操作未验证 | 正式发布前必须做 |
-| 实际构建 Release 包（`prepare_release.mjs` + `make_release.py --suite`）并检查哈希 | **1.1.0 试验候选已构建**，6 个哈希一致；候选包尚未上传 | 上传前需要 GitHub Release 授权/凭据 |
+| 实际构建 Release 包（`prepare_release.mjs` + `make_release.py --suite`）并检查哈希 | **1.1.0 试验候选已构建并上传为 pre-release**；6 个 manifest 哈希与 GitHub digest 一致 | 需验收后转正 |
 | 最新改动后的真实界面目视/点击验收（删除作者草稿、按钮文案、提示词弹层） | **目标流程通过**（未删除、未入库、未创建学习会话） | 保留写操作验收 |
-| 真实 GitHub Release 检查/下载 | **部分完成**：公开 API 与 UI 检查可访问；当前 v1.0.0 Release 缺 suite 资产；1.1.0 候选尚未上传 | 需上传 1.1.0 候选后重测 |
+| 真实 GitHub Release 检查/下载 | **部分完成**：v1.1.0 pre-release 已上传；`latest` 仍是缺 suite 的 v1.0.0，在线检查仍报错 | 验收后把 v1.1.0 转为 latest 再测 |
 | 真实正式 suite 更新、真实作者会话入库 | **本地 suite 1.0.0 → 1.1.0 更新通过**；GitHub 官方更新、作者会话入库未验证 | 正式发布前仍需公开 Release 更新与作者写入验收 |
 | 外部 MCP 客户端接入 | **本地独立客户端通过**；第三方客户端未测 | Claude Desktop/Cursor 等需安装配置 |
 | 授权/素材审计（插件、ppt-master、效果库、参考 PPT、字体） | **初查完成；用户 2026-12-21 确认素材可用**；见 `docs/LICENSE-AUDIT-2026-12-21.md` | 建议公开分发前补书面授权/来源留档 |

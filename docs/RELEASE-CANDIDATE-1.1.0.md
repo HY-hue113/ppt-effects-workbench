@@ -30,6 +30,14 @@ RELEASE_NOTES_v1.1.0.md
 
 6 个资产 SHA-256 均与 `release.json` 一致；plugin/suite 内的 `install.ps1`、`verify.ps1` 保留 UTF-8 BOM；package 名称为 `dsh-ppt-workbench`、版本 `1.1.0`；library full 为 1.1.0；suite 组件齐全。
 
+## GitHub 发布状态
+
+- 已推送到 `HY-hue113/ppt-effects-workbench`：`main` = `a02c27e`，tag = `v1.1.0`。
+- GitHub Release：**pre-release**，标题「v1.1.0 试验候选版」
+  - https://github.com/HY-hue113/ppt-effects-workbench/releases/tag/v1.1.0
+  - 8 个资产，`release.json` 中 6 个资产的 SHA-256 与 GitHub 上实际 digest 全部一致。
+- 因为是 pre-release，`/releases/latest` 仍返回 v1.0.0；旧稳定版缺 suite，在线检查仍会失败。测试者需手动下载 v1.1.0；验收通过后再把 v1.1.0 转为正式 Release。
+
 ## 已做验证
 
 - 质量门 23 项通过；
@@ -38,10 +46,9 @@ RELEASE_NOTES_v1.1.0.md
 - 真实 DSH web profile 加载、Desktop 目标 UI 流程、本地外部 MCP 客户端均已验证（见对应记录）。
 - 1.1.0 候选用隔离 DSH web profile 复跑：Host 路由 200，基础/有效库 1.1.0、31 个效果。
 
-## 尚未上传 / 未做
+## 尚未完成 / 注意
 
-- 尚未上传到 GitHub Release；
-- 尚未验证公开 GitHub 上的 1.1.0 在线更新（需先上传完整 suite）；
+- 1.1.0 尚未提升为 `/releases/latest`，因此公开在线检查暂不会看到它；
 - 尚未在全新 Windows 机器完整安装；
 - 尚未验收 UI 写操作（入库/覆盖/删除/更新/作者会话）和正式更新回滚；
 - 第三方 MCP 主机（Claude Desktop/Cursor 等）未接入；
