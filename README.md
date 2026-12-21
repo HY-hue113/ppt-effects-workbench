@@ -26,7 +26,8 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 - 自动排版、接缝检查、前后对照、预览、交付检查等
 - 13 个 `pm_*` 工具（依赖 ppt-master 技能）+ 本插件补充的脚本
 - 作者学习入库：`ppt-effects-author` 运行时 skill + `publish_user_effect` / `delete_user_effect` 工具；左侧「模板学习与更新」页中的「学习模板」可在完全权限确认后发起作者会话；作者草稿已并入「我的草稿」页的作者草稿来源，可看预览并二次确认后入库/更新；预览渲染/PNG→JPG 由 `tools/render_preview_jpg.py` 统一完成；先在工作区生成 spec/recipe，并**用实际 PPT 渲染预览帧给用户确认**，再新增/更新/删除用户效果库条目（不改基础库）
-- 学习模板弹窗：列出需要提供的参考文件、效果名、说明、分组/类型、预览页、保留/替换元素和多版本名，并提供可复制的示例提示词
+- 作者草稿详情提供「删除作者草稿」：二次确认后把工作区草稿移到 `free/authoring/.trash`；不会删除已入库的用户效果，也不改基础库
+- 学习模板弹窗：列出需要提供的参考文件、效果名、说明、分组/类型、预览页、保留/替换元素和多版本名；提供按“参考模板 PPT 第 x–x 页、读取切换/背景/图片/形状/文本框参数”的示例提示词，并明确复杂形状/创赛风格图片修饰的复刻边界
 - 基础库内容更新：`update_effect_library` 工具 / `/ppt-workbench/library/update` 路由从本地套件 zip 或解压目录更新基础库与预览，保留用户层；默认只检查，用户确认后 `confirm=true` 才写入。左侧「模板学习与更新」页的「更新效果库」弹窗可从 GitHub Releases 在线检查/下载（只在点击后联网），也可使用本地套件；插件本体不在本弹窗更新（本地 link 随源码，分发版随安装器）；私有仓库 token 可在弹窗保存到 DSH 凭据存储（`ctx.credentials`），也兼容环境变量 `PPT_EFFECTS_GITHUB_TOKEN` / `GITHUB_TOKEN` / `GH_TOKEN`；不写入工作台配置、不回显
 - 更新弹窗首屏以库状态和 GitHub Releases 为主；查看路径详情、设置 GitHub 访问令牌、用本地套件更新、从原效果库同步和基础效果可见性（隐藏/恢复）默认折叠
 - 库状态详情：更新弹窗读取 `/ppt-workbench/library/status`，展示基础库/用户库/有效库版本、gitHead、效果数与生成时间；不改文件、不联网。原效果库仓库是维护源，基础库是发布快照。
@@ -261,6 +262,7 @@ python tools/make_release.py --with-full --with-previews --with-skill --suite
 ## 相关文档
 
 - [docs/WORKBENCH-OVERVIEW.md](docs/WORKBENCH-OVERVIEW.md)：插件名称/定位、界面功能、三层库、工具与主流程总览
+- [docs/READINESS-2026-12-21.md](docs/READINESS-2026-12-21.md)：发布就绪自检、用户可用性判断和正式发布前门槛
 - [docs/BUTTON-PURPOSE-2026-12-21.md](docs/BUTTON-PURPOSE-2026-12-21.md)：按钮用途文案审计与统一约定
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)：Windows / macOS / Linux / 非 DSH / AI 模型边界
 - [docs/PUBLISHING.md](docs/PUBLISHING.md)：发布流程与清单

@@ -149,12 +149,9 @@ async function readJsonResponse(response, label) {
       '不要修改基础库；未经我确认不要发布。',
     ].join('\n')
     const AUTHORING_EXAMPLE_PROMPT = [
-      '请学习这份模板：<参考文件路径，或说明文件在哪里>。',
-      '效果名：<效果名>；一句话说明：<这是一个什么风格/用途的效果>。',
-      '分组：motion；类型：page；需要预览的页：<如 1、3、5 页>。',
-      '必须保留：<元素>；可以替换：<元素>。',
-      '版本：<单版本；或给出双版本的名称>。',
-      '先在工作区产出 spec/recipe/预览给我确认，确认后再入库。',
+      '现在制作效果x，我会给到你素材以及模板PPT，但步骤方面只会告诉你需要读取的PPT的一些参数。',
+      '效果x：参考模板PPT第x到第x页，涉及“切换”“设置背景格式”“设置图片格式”“设置形状格式”“插入形状”“插入文本框”（可根据模板情况补充）以及图片文本等对象的位置，请自行读取相关参数，对我所给的素材做出模板PPT第x到第x页的效果。',
+      '复刻边界：创赛风格等复杂形状与图片修饰的复刻效果可能不佳；请先说明能还原与不能还原的部分，拿不准先问我。',
     ].join('\n')
 
     // 每个模式自己的步骤（第 1 步永远是「选模式」）；key 对应卡片上的 w-k-<key> 收口。
@@ -2434,7 +2431,7 @@ async function readJsonResponse(response, label) {
           },
           h('span', { style: { fontWeight: 600 } }, draft.name || '未命名草稿'),
           h('span', { style: S.sub }, draft.base ? '基于 ' + draft.base : '空白'),
-          h('button', { type: 'button', style: S.button, onClick: () => props.onResumeDraft(draft) }, '继续编辑'),
+          h('button', { type: 'button', style: S.button, onClick: () => props.onResumeDraft(draft) }, '继续编辑（选择模式）'),
           h('button', { type: 'button', style: S.button, onClick: () => props.onRemoveDraft(draft) }, '删除'),
           ))) : null,
           items.length === 0
@@ -4369,6 +4366,7 @@ async function readJsonResponse(response, label) {
       const [authorDraftsBusy, setAuthorDraftsBusy] = React.useState(false)
       const [authorDraftsNote, setAuthorDraftsNote] = React.useState('')
       const [authorDraftConfirm, setAuthorDraftConfirm] = React.useState('')
+      const [authorDraftDeleteConfirm, setAuthorDraftDeleteConfirm] = React.useState('')
       const [authorDraftFocus, setAuthorDraftFocus] = React.useState(null)
       const [authorDraftBaseTarget, setAuthorDraftBaseTarget] = React.useState('')
       const [demoNote, setDemoNote] = React.useState('')
@@ -6597,6 +6595,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         if (!draft) return
         setAuthorDraftsNote('')
         setAuthorDraftConfirm('')
+        setAuthorDraftDeleteConfirm('')
         setAuthorDraftBaseTarget('')
         setAuthorDraftFocus(draft)
         setAuthorDraftsOpen(true)
@@ -6643,6 +6642,40 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setAuthorDraftBaseTarget('')
         } catch (error) {
           setAuthorDraftsNote('草稿入库失败：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setAuthorDraftsBusy(false)
+        }
+      }
+      const deleteAuthorDraft = async (draft) => {
+        if (authorDraftsBusy || !draft) return
+        if (activeSessionBusy) {
+          setAuthorDraftsNote('当前会话还在运行；请先等它结束再删除作者草稿。')
+          return
+        }
+        setAuthorDraftsBusy(true)
+        setAuthorDraftsNote('')
+        try {
+          const response = await fetch('/ppt-workbench/authoring/delete', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ sourceDir: draft.sourceDir }),
+          })
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || !payload || payload.ok !== true) {
+            throw new Error((payload && payload.error) || ('HTTP ' + response.status))
+          }
+          setAuthorDraftConfirm('')
+          setAuthorDraftDeleteConfirm('')
+          setAuthorDraftFocus(null)
+          setAuthorDraftBaseTarget('')
+          setAuthorDraftsOpen(false)
+          await loadAuthorDrafts(true)
+          setAuthorDraftsNote(
+            '已删除作者草稿：' + draft.displayName
+            + '。工作区文件移到 free/authoring/.trash；已入库的用户效果未删除。'
+          )
+        } catch (error) {
+          setAuthorDraftsNote('删除作者草稿失败：' + (error && error.message ? error.message : String(error)))
         } finally {
           setAuthorDraftsBusy(false)
         }
@@ -8034,10 +8067,12 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               h('p', { style: { ...S.hint, margin: '6px 0 0', whiteSpace: 'normal', lineHeight: 1.7 } },
                 '参考文件（.pptx 路径，或图片 / 模板目录）、效果名、一句话说明、分组 / 类型、预览页，以及哪些元素要保留、哪些可以替换；有多个版本时给出每个版本名。'),
               h('p', { style: { ...S.hint, margin: '6px 0 0', whiteSpace: 'normal', lineHeight: 1.7 } },
-                '最省事：把参考 .pptx 给作者会话，说“学这个，名字叫 X，用来说明，先给我看预览”。'),
+                '可以直接把下面这段发给作者会话，把 x 和页码换成实际值；作者会话会先确认参考件、页面范围和复刻边界。'),
               h('p', { style: { ...S.hint, margin: '8px 0 0', whiteSpace: 'normal' } },
-                '示例提示词（作者会话启动后可直接粘贴，把尖括号替换成你的内容）：'),
+                '示例提示词（作者会话启动后可直接粘贴）：'),
               h('pre', { style: { ...S.preview, marginTop: 6 } }, AUTHORING_EXAMPLE_PROMPT),
+              h('p', { style: { ...S.hint, margin: '6px 0 0', whiteSpace: 'normal', lineHeight: 1.7 } },
+                '复刻边界：切换、背景/图片/形状格式、插入对象和位置等可以读取；创赛风格等复杂形状与图片修饰可能只能部分还原，作者会话会先说明。需要多版本时再补一句版本名。'),
               h('div', { style: { ...S.rowInline, marginTop: 6 } },
                 h(CopyButton, { value: AUTHORING_EXAMPLE_PROMPT, label: '复制示例提示词' }),
               ),
@@ -8358,6 +8393,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 onClick: () => {
                   setAuthorDraftsOpen(false)
                   setAuthorDraftConfirm('')
+                  setAuthorDraftDeleteConfirm('')
                   setAuthorDraftFocus(null)
                   setAuthorDraftBaseTarget('')
                 },
@@ -8378,6 +8414,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               ? h('p', { style: { ...S.hint, whiteSpace: 'normal' } }, '没有选中草稿。请从「我的草稿」里点开一份作者草稿。')
               : h('div', null, [authorDraftFocus].map((draft) => {
                 const confirmOpen = authorDraftConfirm === draft.sourceDir
+                const deleteConfirmOpen = authorDraftDeleteConfirm === draft.sourceDir
                 const canPublish = authorDraftLayersReady && draft.publishable
                 const overrideTarget = draft.publishedEffectId ? '' : String(authorDraftBaseTarget || '').trim()
                 const verb = draft.publishedEffectId ? '更新' : (overrideTarget ? '覆盖' : '入库')
@@ -8430,8 +8467,20 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                   h('div', { style: { ...S.actionsRow, marginTop: 8 } },
                     h('button', {
                       type: 'button', style: S.button, disabled: !canPublish || authorDraftsBusy,
-                      onClick: () => setAuthorDraftConfirm(draft.sourceDir),
+                      onClick: () => {
+                        setAuthorDraftConfirm(draft.sourceDir)
+                        setAuthorDraftDeleteConfirm('')
+                      },
                     }, verb),
+                    h('button', {
+                      type: 'button',
+                      style: { ...S.button, color: 'var(--dsw-alias-label-danger, #c0392b)' },
+                      disabled: authorDraftsBusy,
+                      onClick: () => {
+                        setAuthorDraftDeleteConfirm(draft.sourceDir)
+                        setAuthorDraftConfirm('')
+                      },
+                    }, '删除作者草稿'),
                   ),
                   confirmOpen ? h('div', { style: { ...S.card, marginTop: 8 } },
                     h('p', { style: { ...S.hint, whiteSpace: 'normal' } },
@@ -8449,6 +8498,25 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                       h('button', {
                         type: 'button', style: S.button, disabled: authorDraftsBusy,
                         onClick: () => setAuthorDraftConfirm(''),
+                      }, '取消'),
+                    ),
+                  ) : null,
+                  deleteConfirmOpen ? h('div', { style: { ...S.card, marginTop: 8 } },
+                    h('p', { style: { ...S.hint, whiteSpace: 'normal' } },
+                      draft.publishedEffectId
+                        ? '将把工作区作者草稿移到 free/authoring/.trash；已入库的用户效果 '
+                          + draft.publishedEffectId + ' 不会被删除，也不会改基础库。确认删除？'
+                        : '将把作者草稿移到 free/authoring/.trash；不会改基础库。确认删除？'),
+                    h('div', { style: S.actionsRow },
+                      h('button', {
+                        type: 'button',
+                        style: { ...S.button, color: 'var(--dsw-alias-label-danger, #c0392b)' },
+                        disabled: authorDraftsBusy,
+                        onClick: () => deleteAuthorDraft(draft),
+                      }, '确认删除草稿'),
+                      h('button', {
+                        type: 'button', style: S.button, disabled: authorDraftsBusy,
+                        onClick: () => setAuthorDraftDeleteConfirm(''),
                       }, '取消'),
                     ),
                   ) : null,

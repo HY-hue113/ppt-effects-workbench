@@ -227,6 +227,7 @@ check('注册小鲸娘形象路由', routes.some((item) => item.path === '/ppt-w
       && indexSource.includes('githubToken: await resolveGithubToken()'))
 }
   check('注册作者草稿审核路由', routes.some((item) => item.path === '/ppt-workbench/authoring/drafts'))
+  check('注册作者草稿删除路由', routes.some((item) => item.path === '/ppt-workbench/authoring/delete'))
   const listed = provider ? await provider.list() : []
   const skill = provider ? await provider.get({ name: 'ppt-effects' }) : null
   check('启动后的 skill provider 读取有效库',

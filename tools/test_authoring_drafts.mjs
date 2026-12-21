@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { listAuthoringDrafts } from '../lib/authoring-drafts.js'
+import { listAuthoringDrafts, trashAuthoringDraft } from '../lib/authoring-drafts.js'
 
 const results = []
 const check = (name, ok, detail = '') => {
@@ -92,6 +92,33 @@ try {
     && c.error.includes('spec.json'))
   const empty = listAuthoringDrafts({ workspaceRoot: path.join(tmp, 'no-workspace'), userRoot: '' })
   check('工作区不存在时返回空列表', Array.isArray(empty) && empty.length === 0)
+  const trashResult = trashAuthoringDraft({ workspaceRoot, sourceDir: 'free/authoring/draft-b' })
+  const afterTrash = listAuthoringDrafts({ workspaceRoot, userRoot })
+  check('删除作者草稿移到 .trash，不直接销毁',
+    trashResult.deleted === true
+      && trashResult.sourceDir === 'free/authoring/draft-b'
+      && trashResult.trashDir.startsWith('free/authoring/.trash/')
+      && !fs.existsSync(draftB)
+      && fs.existsSync(path.join(workspaceRoot, ...trashResult.trashDir.split('/')))
+      && afterTrash.every((item) => item.folder !== 'draft-b'))
+  const userCatalogBeforeTrash = fs.readFileSync(path.join(userRoot, 'effect-catalog.json'), 'utf8')
+  trashAuthoringDraft({ workspaceRoot, sourceDir: 'free/authoring/draft-a' })
+  const userCatalogAfterTrash = fs.readFileSync(path.join(userRoot, 'effect-catalog.json'), 'utf8')
+  check('删除已发布草稿不删除用户效果', userCatalogBeforeTrash === userCatalogAfterTrash)
+  let rejectRoot = ''
+  try {
+    trashAuthoringDraft({ workspaceRoot, sourceDir: 'free/authoring' })
+  } catch (error) {
+    rejectRoot = String(error.message || error)
+  }
+  check('拒绝删除作者根目录', rejectRoot.includes('一级作者草稿目录'), rejectRoot)
+  let rejectTraversal = ''
+  try {
+    trashAuthoringDraft({ workspaceRoot, sourceDir: 'free/authoring/../draft-outside' })
+  } catch (error) {
+    rejectTraversal = String(error.message || error)
+  }
+  check('拒绝越出作者目录', rejectTraversal.includes('一级作者草稿目录'), rejectTraversal)
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true })
 }
