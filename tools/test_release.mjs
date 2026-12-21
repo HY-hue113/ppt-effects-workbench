@@ -62,6 +62,10 @@ try {
     && installScript.includes('emptyUserCatalog')
     && installScript.includes('"effect-catalog.json"'),
   '安装器初始化空用户库目录')
+  const pipLine = (installScript.match(/[^\r\n]*pip install[^\r\n]*/) || [''])[0]
+  const pipTokens = pipLine.replace(/"/g, ' ').split(/\s+/)
+  check(pipTokens.includes('skia-pathops') && !pipTokens.includes('pathops'),
+    '安装器 pip 使用 skia-pathops 分发名（pathops 只是导入名）')
   const hasUtf8Bom = (file) => {
     const text = fs.readFileSync(file)
     return text.length >= 3 && text[0] === 0xef && text[1] === 0xbb && text[2] === 0xbf

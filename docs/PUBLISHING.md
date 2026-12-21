@@ -9,7 +9,7 @@
 
 ## 发布前步骤（2026-12-15 起）
 
-1. **改版本**：`package.json` 的 `version`（当前 `1.1.0`）；写 `release/RELEASE_NOTES_v<ver>.md`。
+1. **改版本**：`package.json` 的 `version`（当前 `1.1.1`）；写 `release/RELEASE_NOTES_v<ver>.md`。
 2. **更新文档**：README、AI_INSTALL、docs/COMPATIBILITY 的版本与功能变化。
 3. **生成正式包（改包名 + 脱敏）**：
 

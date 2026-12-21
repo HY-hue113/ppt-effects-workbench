@@ -420,7 +420,7 @@ if (-not $SkipDeps) {
 
   Step "安装 Python 依赖"
 
-  & $Python -m pip install --user --disable-pip-version-check python-pptx lxml pillow numpy pyyaml xlsxwriter pathops uharfbuzz "pymupdf<2"
+  & $Python -m pip install --user --disable-pip-version-check python-pptx lxml pillow numpy pyyaml xlsxwriter skia-pathops uharfbuzz "pymupdf<2"
 
   if ($LASTEXITCODE -ne 0) { throw "pip 安装失败，见上面的输出" }
 

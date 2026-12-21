@@ -62,7 +62,7 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 - Windows 10/11
 - DeepSeek Harness 桌面版
 - Microsoft PowerPoint 桌面版（生成、渲染、拼接、接缝检查依赖 COM；检测 `Program Files` 与 `Program Files (x86)`）
-- Python 3.10+：`python-pptx`、`lxml`、`Pillow`、`numpy`、`PyYAML`、`xlsxwriter`、`pathops`、`uharfbuzz`、`pymupdf`
+- Python 3.10+：`python-pptx`、`lxml`、`Pillow`、`numpy`、`PyYAML`、`xlsxwriter`、`skia-pathops`（导入名 `pathops`）、`uharfbuzz`、`pymupdf`
 - **ppt-master 技能**（`~/.dsh/skills/ppt-master`；13 个 `pm_*` 工具与生成路线依赖它，缺了只能浏览；套件安装包可提供）
 - 本地 `ppt-effects` 效果库（不包含在本仓库，单独放置并配置 `libraryRoot`；官方的效果库 / 预览包在 `release/` 生成后作为 GitHub Release 资产上传）
 - 微软雅黑 / Noto Sans SC / Noto Serif SC（缺字体会被替换）
@@ -108,15 +108,16 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 
 ## 安装（Release 包，推荐）
 
-> 当前试验候选 v1.1.0 已发布为 **pre-release**：https://github.com/HY-hue113/ppt-effects-workbench/releases/tag/v1.1.0
-> 请到 Releases 页面手动选择 v1.1.0；它不会出现在 `/releases/latest`。稳定 latest 仍是缺少 suite 的 v1.0.0，在线检查暂不可用。
+> 当前试验候选 v1.1.1 已发布为 **pre-release**：https://github.com/HY-hue113/ppt-effects-workbench/releases/tag/v1.1.1
+> 请到 Releases 页面手动选择 v1.1.1；它不会出现在 `/releases/latest`。稳定 latest 仍是缺少 suite 的 v1.0.0，在线检查暂不可用。
+> v1.1.0 pre-release 的安装器存在 pip 依赖名错误，请勿使用。
 
 到 Releases 下载同版本的四个 zip：
 
 ```
-ppt-effects-workbench-1.1.0.zip        插件（必需）
-ppt-effects-library-full-1.1.0.zip     效果库完整包（必需，约 350+ MB）
-ppt-effects-previews-1.1.0.zip         预览图 + 动效视频（必需，约 70+ MB；不装则点开大图 / 播放动效空白）
+ppt-effects-workbench-1.1.1.zip        插件（必需）
+ppt-effects-library-full-1.1.1.zip     效果库完整包（必需，约 350+ MB）
+ppt-effects-previews-1.1.1.zip         预览图 + 动效视频（必需，约 70+ MB；不装则点开大图 / 播放动效空白）
 ppt-master-<skillver>.zip              ppt-master 技能（若本机尚未安装）
 ```
 
@@ -128,9 +129,9 @@ ppt-master-<skillver>.zip              ppt-master 技能（若本机尚未安装
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
-  -PluginZip .\ppt-effects-workbench-1.1.0.zip `
-  -LibraryZip .\ppt-effects-library-full-1.1.0.zip `
-  -PreviewsZip .\ppt-effects-previews-1.1.0.zip `
+  -PluginZip .\ppt-effects-workbench-1.1.1.zip `
+  -LibraryZip .\ppt-effects-library-full-1.1.1.zip `
+  -PreviewsZip .\ppt-effects-previews-1.1.1.zip `
   -SkillZip .\ppt-master-6.7.3.zip
 ```
 
@@ -272,7 +273,8 @@ python tools/make_release.py --with-full --with-previews --with-skill --suite
 - [docs/DSH-LOAD-VERIFICATION-2026-12-21.md](docs/DSH-LOAD-VERIFICATION-2026-12-21.md)：独立 DSH web profile 真实加载发布包插件的记录与已知限制
 - [docs/DESKTOP-UI-VERIFICATION-2026-12-21.md](docs/DESKTOP-UI-VERIFICATION-2026-12-21.md)：DSH Desktop 工作台 UI 验收记录
 - [docs/MCP-EXTERNAL-VERIFICATION-2026-12-21.md](docs/MCP-EXTERNAL-VERIFICATION-2026-12-21.md)：本地独立 MCP 客户端验证记录
-- [docs/RELEASE-CANDIDATE-1.1.0.md](docs/RELEASE-CANDIDATE-1.1.0.md)：1.1.0 试验候选的版本、构建范围、验证结果和未上传状态
+- [docs/RELEASE-CANDIDATE-1.1.1.md](docs/RELEASE-CANDIDATE-1.1.1.md)：1.1.1 试验候选的修复范围、版本、构建和验证状态
+- [docs/RELEASE-CANDIDATE-1.1.0.md](docs/RELEASE-CANDIDATE-1.1.0.md)：1.1.0 试验候选记录（安装器依赖名错误，已被 1.1.1 取代）
 - [docs/BUTTON-PURPOSE-2026-12-21.md](docs/BUTTON-PURPOSE-2026-12-21.md)：按钮用途文案审计与统一约定
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)：Windows / macOS / Linux / 非 DSH / AI 模型边界
 - [docs/PUBLISHING.md](docs/PUBLISHING.md)：发布流程与清单

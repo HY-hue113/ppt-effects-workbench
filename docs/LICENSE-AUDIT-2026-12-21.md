@@ -54,7 +54,7 @@
 
 ### 4. 运行依赖的许可声明
 
-安装时通过 pip 安装 `python-pptx`、`lxml`、`Pillow`、`numpy`、`PyYAML`、`XlsxWriter`、`pathops`、`uharfbuzz`、`pymupdf<2`。这些包不随插件 zip 分发，但发布说明/许可证清单应提示其各自许可，避免把整个项目误称为“全部 PolyForm 非商业”。
+安装时通过 pip 安装 `python-pptx`、`lxml`、`Pillow`、`numpy`、`PyYAML`、`XlsxWriter`、`skia-pathops`、`uharfbuzz`、`pymupdf<2`。这些包不随插件 zip 分发，但发布说明/许可证清单应提示其各自许可，避免把整个项目误称为“全部 PolyForm 非商业”。
 
 ## 发布建议
 

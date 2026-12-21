@@ -32,19 +32,20 @@
 - [x] 真实 DSH web profile 加载：隔离 DSH_HOME/USERPROFILE，发布包插件加载成功，`/ppt-workbench/library/status` 200，基础/有效库 31 个；发现并修复新装用户库缺 `effect-catalog.json` 的问题。
 - [x] DSH Desktop 目标 UI 流程：工作台、作者草稿删除确认、学习模板提示词/边界、更新弹窗；未执行写操作。截图 `D:\PPT\p0\ui-acceptance-20261221\`。
 - [x] 本地独立 MCP 客户端（外部进程）连接 stdio 服务：三个只读工具均可用，`get_effect` 返回 recipe/spec。
-- [ ] GitHub 公开更新：当前 v1.0.0 Release 缺 suite 资产；待上传 1.1.0 候选后复测，不再要求私有 token。
+- [ ] GitHub 公开更新：latest 仍是缺 suite 的 v1.0.0；待 1.1.1 转正后复测，不再要求私有 token。
 - [x] 1.1.0 试验候选：插件/基础库/套件版本对齐；公开仓库界面移除 token 设置入口；候选包 6 个哈希一致；本地 suite 1.0.0 → 1.1.0 更新通过。
 - [x] v1.1.0 pre-release 已上传（8 个资产，tag v1.1.0，main a02c27e）；latest 仍是 v1.0.0，在线检查待转正后复测。
+- [x] 1.1.1 试验候选：修复安装器 pip 依赖名（skia-pathops）；插件/基础库/原库/套件对齐 1.1.1；隔离安装（不跳过依赖）成功；verify 17/3/0；suite 1.1.0 → 1.1.1 更新通过。
 - [x] Git 状态：工作台 `main` 已本地提交，未 push、未发 Release；本轮最终提交号见交付回执。
 
 ## 只能由人工/外部环境完成
 
 - [ ] 重启 DSH 后在真实界面逐项点击检验清单（本轮新增的 Host 路由/工具和客户端 UI 需要重新加载）。
 - [ ] 用真实正式 suite 做一次「检查本地套件」，确认计划显示但不点确认。
-- [ ] 真实 GitHub Release 检查/下载（公开仓库；待上传 1.1.0 候选后验证；不再需要用户配置 token）。
+- [ ] 真实 GitHub Release 检查/下载（公开仓库；1.1.1 上传为 pre-release 后，latest 仍需转正验证）。
 - [ ] 发起一次学模板/作者会话，审核真实作者草稿；入库/覆盖/更新需要用户确认。
 - [ ] 外部 MCP 客户端实际接入并调用三个工具。
-- [ ] 授权审计、push、tag、GitHub Release（明确属于发布范围，本轮未做）。
+- [x] 授权审计、push、tag、GitHub pre-release 已执行；1.1.1 pre-release 待上传。
 
 ## 本轮明确未执行
 
