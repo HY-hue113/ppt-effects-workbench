@@ -45,6 +45,7 @@ RELEASE_NOTES_v1.1.1.md
 - **全新隔离安装（Windows PowerShell 5.1、`-UseLayers`、不跳过 Python 依赖）成功**；pip 识别 `skia-pathops 0.9.2`；
 - 模拟 clean DSH desktop profile 的 `verify.ps1`：**17 PASS / 3 WARN / 0 FAIL**；
 - 隔离库 suite 更新 `1.1.0 → 1.1.1` 成功，有效库 31 个效果，用户库 0 个；
+- 隔离 DSH web UI 写操作通过：删除作者草稿、单版本入库、同 ID 更新（生成备份）、覆盖基础效果 19；清理后用户库 0、有效库 31。当前 DSH Desktop Host 因启动早于删除路由返回 405，隔离新 Host 通过；
 - v1.1.1 安装日志与 verify 日志在 `D:\PPT\p0\acceptance-1.1.1-20261221\`；
 - v1.1.0 pre-release 的隔离验收失败记录在 `D:\PPT\p0\acceptance-1.1.0-20261221\验收记录.md`。
 
@@ -60,7 +61,7 @@ RELEASE_NOTES_v1.1.1.md
 ## 尚未完成
 
 - 全新 Windows 机器完整安装；
-- 真实 UI 写操作（入库/覆盖/删除/更新/作者会话）和正式更新回滚；
+- 作者学习会话（入库/覆盖/删除/更新已在隔离 web UI 通过）和正式更新回滚；
 - 第三方 MCP 主机（Claude Desktop/Cursor 等）接入；
 - 迁移 v2 目标。
 
