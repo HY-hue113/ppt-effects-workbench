@@ -32,7 +32,7 @@ RELEASE_NOTES_v1.1.0.md
 
 ## GitHub 发布状态
 
-- 已推送到 `HY-hue113/ppt-effects-workbench`：`main` = `a02c27e`，tag = `v1.1.0`。
+- 已推送到 `HY-hue113/ppt-effects-workbench`：Release 源码点 tag `v1.1.0` = `a02c27e`；后续发布记录文档会让 `main` 继续前进。
 - GitHub Release：**pre-release**，标题「v1.1.0 试验候选版」
   - https://github.com/HY-hue113/ppt-effects-workbench/releases/tag/v1.1.0
   - 8 个资产，`release.json` 中 6 个资产的 SHA-256 与 GitHub 上实际 digest 全部一致。
