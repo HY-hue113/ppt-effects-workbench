@@ -259,6 +259,10 @@ def main() -> int:
             zf.writestr(suite_root + '/suite.json', json.dumps(suite_manifest, ensure_ascii=False, indent=2))
         assets.append({'name': suite_zip.name, 'sha256': sha256(suite_zip), 'kind': 'suite'})
         print('suite', suite_zip.name, round(suite_zip.stat().st_size / 1e6, 1), 'MB')
+    if args.suite:
+        # 组件 zip 只作为 suite 内的构建中间产物；公开 Release 只上架总包和独立插件包。
+        public_names = {plugin_zip.name, suite_zip.name}
+        assets = [asset for asset in assets if asset.get('name') in public_names]
     manifest = {'version': version, 'assets': assets}
     (out / 'release.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
     print('sha256 写入', out / 'release.json')

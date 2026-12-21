@@ -31,16 +31,17 @@
    python tools/make_release.py --with-full --with-previews --with-skill --suite
    ```
 
-   只从 `dist/` 打插件包；产出插件、完整效果库、预览、`ppt-master` 技能四个组成 zip、`dsh-ppt-suite-<ver>.zip` 总包与 `release.json`（sha256），都在 `release/`。插件 zip 内会生成 `cordis.patch.yml`（来自 dist 的 example，正式包名）；总包含四个组成 zip、安装脚本、`suite.json`、工作台 LICENSE 和 `LICENSE-ppt-master`。
+   只从 `dist/` 打插件包；产出插件、完整效果库、预览、`ppt-master` 技能四个组成 zip、`dsh-ppt-suite-<ver>.zip` 总包与 `release.json`（sha256），都在 `release/`。插件 zip 内会生成 `cordis.patch.yml`（来自 dist 的 example，正式包名）；总包含四个组成 zip、安装脚本、`suite.json`、工作台 LICENSE 和 `LICENSE-ppt-master`。四个组成 zip 只作为 suite 的构建中间产物，不再单独上传 Release；`--suite` 时 `release.json` 只列公开的 suite 与插件包。
 
    `make_release.py` 默认优先取配置的 `baseLibraryRoot`（叠加模式下），避免把用户层打进基础库发行包；也可用 `--library` 显式指定。
 6. **验证安装**：至少在一台干净机器（或全新 `%USERPROFILE%\.dsh\profiles\<profile>` 测试）跑 `install.ps1`（首次安装可用 suite 里的 `安装工作台.cmd`，它会加 `-UseLayers`）→ DSH 注册插件 → `verify.ps1` 全 PASS。
-7. **上传 GitHub Releases**：四个组成 zip + suite 总包 + `release.json` + `RELEASE_NOTES_v<ver>.md`。
+7. **上传 GitHub Releases**：suite 总包 + `ppt-effects-workbench-<ver>.zip` + `release.json` + `RELEASE_NOTES_v<ver>.md`（组件 zip 不单独上传）。
 8. `release/`、`dist/` 已 gitignore，不提交。不要提交效果库、参考 PPT、字体、用户草稿、本机 `cordis.patch.yml`。
 
 ## 发布检查清单
 
 - [ ] `package.json` 版本 = Release 标签 = 工作台/库/预览 zip 名 = release/notes 文件名；`ppt-master` 技能 zip 用其 SKILL.md 里的版本
+- [ ] 公开 Release 资产只有 suite + 插件包 + `release.json` + 发布备注；四个组成 zip 只作为 suite 内部/构建中间产物，不单独上传
 - [ ] `git status` 干净；`cordis.patch.yml` 不在 `git ls-files`
 - [ ] `node tools/test_release.mjs` 全 PASS
 - [ ] `node tools/healthcheck.mjs --offline` 无 FAIL（本机安装）

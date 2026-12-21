@@ -65,7 +65,7 @@
 - Tag：附注标签 `v1.1.2`（`0eae2e2d8bd4f8e60ad12bf99c434bd6df497214`），已 push。
 - GitHub Release：`v1.1.2 插件本体与安装器自更新`（非 draft、非 pre-release，已是 latest）：
   <https://github.com/HY-hue113/ppt-effects-workbench/releases/tag/v1.1.2>
-- 资产 8 个：6 个 zip + `release.json` + `RELEASE_NOTES_v1.1.2.md`；大小与 SHA-256 已和本地产物核对通过。
+- 首发资产 8 个：6 个 zip + `release.json` + `RELEASE_NOTES_v1.1.2.md`；大小与 SHA-256 已和本地产物核对通过。发布后按 suite-only 清理：公开资产只保留 `dsh-ppt-suite-1.1.2.zip`、`ppt-effects-workbench-1.1.2.zip`、`release.json`、`RELEASE_NOTES_v1.1.2.md`；四个组成/分体 zip 已从 Release 移除，`release.json` 改为列出两个公开资产。
 - `v1.1.1` 仍保持 pre-release，不重写它的 tag 与资产。
 
 ## 尚未完成 / 限制

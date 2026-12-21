@@ -109,24 +109,15 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 
 ## 安装（Release 包，推荐）
 
-> 当前仓库版本是 **v1.1.2 自更新候选（尚未发布）**；上一版是已发布的 v1.1.1 pre-release。待发布后再从 Releases 选择 v1.1.2；在 v1.1.2 成为 latest 前，在线自动检查仍会看到旧稳定版或旧 pre-release。
+> **v1.1.2 已发布**为正式版（GitHub latest）。公开 Release 只提供 `dsh-ppt-suite-1.1.2.zip` 与 `ppt-effects-workbench-1.1.2.zip`；四个组成 zip 已包含在 suite 内，不再单独上架。
 > 1.1.1 及更早的插件/安装器没有自更新代码，首次切到 1.1.2 必须手动安装一次；从 1.1.2 起才具备插件与安装器自更新。
 > v1.1.0 pre-release 的安装器存在 pip 依赖名错误，请勿使用。
 
-到 Releases 下载同版本的四个 zip：
-
-```
-ppt-effects-workbench-1.1.2.zip        插件（必需）
-ppt-effects-library-full-1.1.2.zip     效果库完整包（必需，约 350+ MB）
-ppt-effects-previews-1.1.2.zip         预览图 + 动效视频（必需，约 70+ MB；不装则点开大图 / 播放动效空白）
-ppt-master-<skillver>.zip              ppt-master 技能（若本机尚未安装）
-```
-
-也可以直接使用维护者打包的 `dsh-ppt-suite-<ver>.zip`：解压后目录里已包含四个 zip 和 `install.ps1`，直接运行该脚本即可。
+到 Releases 下载 `dsh-ppt-suite-1.1.2.zip`，解压后目录里已包含四个组成 zip 和 `install.ps1`，直接运行该脚本即可。`ppt-effects-workbench-1.1.2.zip` 单独上架只用于插件本体的在线自更新；普通安装不需要单独下载。
 
 **给不熟悉 PowerShell 的首次安装用户**：解压 suite 后双击 `安装工作台.cmd`。它会自动调用 `install.ps1 -UseLayers`，结束时暂停；DSH、Microsoft PowerPoint 和 Python 仍需事先安装。它不会替你改 DSH profile：安装完成后仍要在 DSH 插件管理里安装/启用这个本地 bundle，重启后在目录里双击 `验收工作台.cmd`。已有单一库安装的用户请直接用 `install.ps1`。
 
-1. 解压 / 放到任意目录，打开 PowerShell 执行：
+1. 需要手动指定组件时（组件 zip 已包含在 suite 解压目录里），打开 PowerShell 执行：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
@@ -245,7 +236,7 @@ node tools/prepare_release.mjs                 # → dist/dsh-ppt-workbench（�
 python tools/make_release.py --with-full --with-previews --with-skill --suite
 ```
 
-`--suite` 会自动要求完整库、预览和 ppt-master skill，产出 `dsh-ppt-suite-<ver>.zip`（内含四个组成 zip、安装脚本、许可证和 `suite.json`）。`release/` 被 `.gitignore` 忽略；把生成的套件 / 组成 zip、`release.json`（sha256）和 `release/RELEASE_NOTES_v<ver>.md` 上传到 GitHub Releases。不要提交效果库、参考 PPT、字体、用户草稿或本机 `cordis.patch.yml`。
+`--suite` 会自动要求完整库、预览和 ppt-master skill，产出 `dsh-ppt-suite-<ver>.zip`（内含四个组成 zip、安装脚本、许可证和 `suite.json`）。`release/` 被 `.gitignore` 忽略；公开 Release 只上传 suite + `ppt-effects-workbench-<ver>.zip` + `release.json`（两个公开资产的 sha256）+ `release/RELEASE_NOTES_v<ver>.md`。四个组件 zip 只留在本地用于组装 suite，不再单独上架。不要提交效果库、参考 PPT、字体、用户草稿或本机 `cordis.patch.yml`。
 
 ## 安全说明
 

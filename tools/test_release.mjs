@@ -54,6 +54,9 @@ try {
     && makeRelease.includes('cordis.patch.yml'), 'make_release 从 dist 打包并生成 cordis.patch.yml')
   check(makeRelease.includes('安装工作台.cmd') && makeRelease.includes('验收工作台.cmd'),
     'suite 总包包含双击安装/验收入口')
+  check(makeRelease.includes('public_names = {plugin_zip.name, suite_zip.name}')
+    && makeRelease.includes('assets = [asset for asset in assets if asset.get(\'name\') in public_names]'),
+  'suite 发布时 release.json 只列 suite 与独立插件包，组件 zip 作为内部中间产物')
   const installScript = fs.readFileSync(path.join(root, 'install.ps1'), 'utf8')
   check(installScript.includes('UTF8Encoding($false)')
     && !/\$config\s*\|\s*ConvertTo-Json\s*\|\s*Set-Content/.test(installScript),

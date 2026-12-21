@@ -177,13 +177,14 @@ DeepSeek Harness
 
 **插件、技能、效果库不是三套需要手工拼装的半成品**；发布用统一的 suite 脚本打包，安装器一起安装。
 
-| Release 资产 | 内容 | 安装位置/用途 |
+| 公开 Release 资产 | 内容 | 用途 |
 |---|---|---|
-| 插件 zip（正式包名 `dsh-ppt-workbench`） | Host、client、tools、docs 和运行时 skill 注册代码 | DSH 插件；界面与路由 |
-| 完整效果库 zip | 基础效果库内容 | 基础库快照 |
-| 预览 zip | 效果预览图片 | 工作区预览包 |
-| `ppt-master` 技能 zip | 通用制作技能与脚本 | DSH skill 目录；缺失时由安装器补齐 |
-| `dsh-ppt-suite-<ver>.zip` | 上面四个组成 zip + `install.ps1` + `suite.json` + 许可证 | 推荐的一键安装包 |
+| `dsh-ppt-suite-<ver>.zip` | 插件、完整效果库、预览、`ppt-master` 四个组成 zip + `install.ps1` + `suite.json` + 许可证 | 普通用户安装；安装器自更新/基础库更新 |
+| 插件 zip（正式包名 `dsh-ppt-workbench`） | Host、client、tools、docs 和运行时 skill 注册代码 | 插件本体在线自更新；普通安装不必单独下载 |
+| `release.json` | 公开的 suite 与插件包 sha256 | 校验 |
+| `RELEASE_NOTES_v<ver>.md` | 版本说明 | 发布页备注/留档 |
+
+四个组成 zip 只保留在 suite 内（本地构建目录也保留作中间产物），公开 Release 不再单独上架。
 
 发布命令（维护者）：
 
@@ -193,7 +194,7 @@ python tools/make_release.py --with-full --with-previews --with-skill --suite
 ```
 
 - `prepare_release.mjs` 产出正式包名、脱敏后的 `dist/dsh-ppt-workbench`。
-- `make_release.py` 产出插件、完整效果库、预览、`ppt-master` 技能和 suite 总包；`release/` 不提交，作为 GitHub Release 资产上传。
+- `make_release.py` 产出插件、完整效果库、预览、`ppt-master` 技能和 suite 总包；组件 zip 只留在本地用于组装 suite，公开 Release 只上传 suite、插件包、`release.json` 和发布备注。
 - `install.ps1 -UseLayers` 在安装时建立/沿用基础库、用户库、有效库，并写入配置；不会把用户层或用户草稿打进发行包。
 - suite 根目录还带 `安装工作台.cmd` / `验收工作台.cmd` 双击入口；安装入口默认加 `-UseLayers`。它们仍不会自动安装 DSH/PowerPoint/Python，也不会自动把插件注册进 DSH profile。
 - `ppt-effects` 和 `ppt-effects-author` 是插件 Host 运行时注册的 skill，不需要另外安装 zip。

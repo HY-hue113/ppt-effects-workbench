@@ -17,24 +17,21 @@
 
 ## 1. 下载 Release 资产
 
-从 Releases 下载同一版本的四个文件：
+从 Releases 下载 `dsh-ppt-suite-<ver>.zip` 并解压；四个组成 zip 和 `install.ps1` 已在同一目录中。
 
-```
-ppt-effects-workbench-<ver>.zip         必需（插件）
-ppt-effects-library-full-<ver>.zip      必需（素材 + 参考件 + 工具，约 350+ MB）
-ppt-effects-previews-<ver>.zip          必需（预览图 + 动效视频；不装则点开大图/播放动效空白）
-ppt-master-<skillver>.zip               若本机尚未安装 ppt-master 则必需
-```
+公开 Release 只上架 suite 和 `ppt-effects-workbench-<ver>.zip`：
 
-如果下载的是 `dsh-ppt-suite-<ver>.zip`，直接解压它；下面四个 zip 和 `install.ps1` 已在同一目录中。
+- `dsh-ppt-suite-<ver>.zip`：普通安装用，包含四个组件（workbench / library-full / previews / ppt-master-skill）和安装脚本；
+- `ppt-effects-workbench-<ver>.zip`：单独上架只用于插件本体在线自更新，普通安装不必单独下载；
+- 四个组件 zip（library-full / previews / ppt-master / workbench）已包含在 suite 内，不要再从 Release 单独找。
 
 如果是人工首次安装、不想手敲命令，可以在解压后的 suite 根目录双击 `安装工作台.cmd`；它等价于 `install.ps1 -UseLayers`，并会在结束后暂停显示结果。它仍需要先准备好 DSH、PowerPoint、Python；安装后仍需在 DSH 插件管理里安装/启用 bundle，再双击 `验收工作台.cmd` 或运行 `verify.ps1`。
 
-校验（推荐）：`release.json` 里有各资产的 sha256。
+校验（推荐）：`release.json` 列出公开的 suite 与插件包 sha256；suite 内组件的哈希见 `suite.json`。
 
 ## 2. 运行安装脚本
 
-在解压后的插件目录执行：
+在解压后的插件目录执行（组件 zip 已在 suite 解压目录中；手动指定组件时使用）：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
