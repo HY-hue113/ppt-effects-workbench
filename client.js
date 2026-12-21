@@ -422,7 +422,7 @@ async function readJsonResponse(response, label) {
       {
         selector: '[data-tour="nav-template"]',
         title: '模板学习与更新',
-        body: '两个入口：学习模板会先在工作区出草稿，确认后再入库；更新效果库先检查计划，再确认写入。作者草稿去「我的草稿」里审核。',
+        body: '两个入口：学习模板会先在工作区出草稿，确认后再入库；更新工作台先检查计划，再确认写入。作者草稿去「我的草稿」里审核。',
       },
       {
         selector: '[data-tour="nav-drafts"]',
@@ -1749,7 +1749,7 @@ async function readJsonResponse(response, label) {
         },
         {
           key: 'update',
-          label: '更新效果库',
+          label: '更新工作台',
           hint: '从 GitHub Releases 或本地套件更新基础库与预览；保留用户库和用户预览',
           onClick: props.onUpdate,
         },
@@ -1761,7 +1761,7 @@ async function readJsonResponse(response, label) {
       h('div', { style: S.card },
         h('div', { style: S.cardHead },
           h('span', { style: S.cardTitle }, '模板学习与更新'),
-          h('span', { style: S.cardNote }, '只列两项：学习模板 / 更新效果库'),
+          h('span', { style: S.cardNote }, '只列两项：学习模板 / 更新工作台'),
         ),
         h('div', { style: { display: 'flex', flexDirection: 'column', gap: 10, padding: '6px 0' } },
           entries.map((entry) => h('button', {
@@ -4335,6 +4335,8 @@ async function readJsonResponse(response, label) {
       const [libraryUpdateResult, setLibraryUpdateResult] = React.useState(null)
       const [libraryUpdateBusy, setLibraryUpdateBusy] = React.useState(false)
       const [libraryUpdateNote, setLibraryUpdateNote] = React.useState('')
+      const [pluginUpdateResult, setPluginUpdateResult] = React.useState(null)
+      const [pluginUpdateNote, setPluginUpdateNote] = React.useState('')
       const [libraryStatus, setLibraryStatus] = React.useState(null)
       const [libraryStatusBusy, setLibraryStatusBusy] = React.useState(false)
       const [libraryStatusNote, setLibraryStatusNote] = React.useState('')
@@ -6349,6 +6351,8 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
       const openLibraryUpdate = () => {
         setLibraryUpdateNote('')
         setLibraryUpdateResult(null)
+        setPluginUpdateResult(null)
+        setPluginUpdateNote('')
         setRemoteRelease(null)
         setRemoteNote('')
         setLibraryPathsOpen(false)
@@ -6431,7 +6435,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           return
         }
         if (confirm && activeSessionBusy) {
-          setLibraryUpdateNote('当前会话还在运行；请先等它结束再更新效果库。')
+          setLibraryUpdateNote('当前会话还在运行；请先等它结束再更新工作台。')
           return
         }
         setRemoteRelease(null)
@@ -6467,6 +6471,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         setLibraryUpdateNote('')
         setLibraryUpdateResult(null)
         setRemoteRelease(null)
+        setPluginUpdateResult(null)
+        setPluginUpdateNote('')
+        setRemoteNote('')
         try {
           const response = await fetch('/ppt-workbench/library/latest', { cache: 'no-store' })
           const payload = await response.json().catch(() => null)
@@ -6484,12 +6491,13 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
       const applyRemoteLibraryUpdate = async () => {
         if (libraryUpdateBusy) return
         if (activeSessionBusy) {
-          setRemoteNote('当前会话还在运行；请先等它结束再下载并更新效果库。')
+          setRemoteNote('当前会话还在运行；请先等它结束再下载并更新工作台。')
           return
         }
         setLibraryUpdateBusy(true)
         setRemoteNote('')
         setLibraryUpdateNote('')
+        setPluginUpdateNote('')
         try {
           const response = await fetch('/ppt-workbench/library/update', {
             method: 'POST',
@@ -6509,6 +6517,43 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           }
         } catch (error) {
           setRemoteNote('下载更新失败：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setLibraryUpdateBusy(false)
+        }
+      }
+      const applyRemotePluginUpdate = async () => {
+        if (libraryUpdateBusy) return
+        if (activeSessionBusy) {
+          setRemoteNote('当前会话还在运行；请先等它结束再更新插件。')
+          return
+        }
+        setLibraryUpdateBusy(true)
+        setRemoteNote('')
+        setLibraryUpdateNote('')
+        setPluginUpdateNote('')
+        setPluginUpdateResult(null)
+        try {
+          const response = await fetch('/ppt-workbench/plugin/update', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ confirm: true }),
+          })
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || !payload || payload.ok !== true) {
+            throw new Error((payload && payload.error) || ('HTTP ' + response.status))
+          }
+          if (!payload.result) throw new Error('Host 未返回插件更新结果')
+          setPluginUpdateResult(payload.result)
+          setRemoteRelease((previous) => (previous ? {
+            ...previous,
+            currentPluginVersion: payload.result.toVersion || previous.currentPluginVersion,
+            pluginUpdateAvailable: false,
+          } : previous))
+          if (payload.result.applied) {
+            setFeedback('插件已更新；请重启 DSH 后加载新版本。')
+          }
+        } catch (error) {
+          setPluginUpdateNote('插件更新失败：' + (error && error.message ? error.message : String(error)))
         } finally {
           setLibraryUpdateBusy(false)
         }
@@ -8053,7 +8098,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
             background: 'rgba(12,20,32,.58)', display: 'flex',
             alignItems: 'center', justifyContent: 'center',
           },
-          role: 'dialog', 'aria-modal': 'true', 'aria-label': '更新效果库',
+          role: 'dialog', 'aria-modal': 'true', 'aria-label': '更新工作台',
         },
           h('div', {
             style: {
@@ -8064,9 +8109,9 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               boxShadow: '0 24px 80px rgba(0,0,0,.45)',
             },
           },
-            h('h3', { style: { margin: '0 0 8px', fontSize: 18 } }, '更新效果库'),
+            h('h3', { style: { margin: '0 0 8px', fontSize: 18 } }, '更新工作台'),
             h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
-              '只更新基础库和预览；插件本体与 ppt-master 技能不在这里更新。'),
+              '基础库、预览和插件本体可在线更新；ppt-master 技能不在这里更新。插件本体更新后需重启 DSH。'),
             h('div', { style: { ...S.card, marginBottom: 12 } },
               h('div', { style: S.cardHead },
                 h('span', { style: S.cardTitle }, '当前库状态')),
@@ -8190,7 +8235,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
               h('div', { style: S.cardHead },
                 h('span', { style: S.cardTitle }, '从 GitHub Releases 检查')),
               h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
-                '点按钮才联网，不会自动检查或下载；只更新基础库和预览。'),
+                '点按钮才联网，不会自动检查或下载；可分别更新基础库/预览和插件本体（插件更新后需重启 DSH）。'),
               h('div', { style: S.actionsRow },
                 h('button', {
                   type: 'button', style: S.button, disabled: libraryUpdateBusy,
@@ -8199,7 +8244,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                 remoteRelease && remoteRelease.updateAvailable ? h('button', {
                   type: 'button', style: S.primary, disabled: libraryUpdateBusy,
                   onClick: applyRemoteLibraryUpdate,
-                }, '下载并更新') : null,
+                }, '下载并更新基础库') : null,
+                remoteRelease && remoteRelease.pluginUpdateSupported && remoteRelease.pluginUpdateAvailable ? h('button', {
+                  type: 'button', style: S.primary, disabled: libraryUpdateBusy,
+                  onClick: applyRemotePluginUpdate,
+                }, '下载并更新插件') : null,
               ),
               remoteNote ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)' }, role: 'alert' }, remoteNote) : null,
               remoteRelease ? h('div', { style: { ...S.hint, whiteSpace: 'normal' } },
@@ -8212,9 +8261,22 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                   '套件资产：' + remoteRelease.suiteAsset.name
                     + (remoteRelease.suiteAsset.size ? '（' + (remoteRelease.suiteAsset.size / 1024 / 1024).toFixed(1) + ' MB）' : '')
                     + (remoteRelease.workbenchVersion
-                      ? '；套件内插件版本 ' + remoteRelease.workbenchVersion + '，插件本体不随本弹窗更新（本地 link 走源码，分发版走安装器）。'
+                      ? '；套件内插件版本 ' + remoteRelease.workbenchVersion + '（插件本体可单独更新）。'
                       : '')) : null,
+                remoteRelease.pluginUpdateSupported !== undefined ? h('p', { style: { ...S.hint, margin: '6px 0', whiteSpace: 'normal' } },
+                  remoteRelease.pluginUpdateSupported
+                    ? '插件本体：当前 ' + (remoteRelease.currentPluginVersion || '?')
+                      + '；最新 ' + (remoteRelease.latestPluginVersion || '?')
+                      + (remoteRelease.pluginUpdateAvailable ? '；可更新（更新后需重启 DSH）。' : '；已是最新。')
+                    : '插件自动更新不可用：' + (remoteRelease.pluginUpdateUnsupportedReason || '当前版本不支持')) : null,
                 remoteRelease.repo ? h('p', { style: { ...S.hint, margin: '6px 0', whiteSpace: 'normal' } }, '仓库：' + remoteRelease.repo) : null,
+              ) : null,
+              pluginUpdateNote ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-label-danger, #c0392b)', whiteSpace: 'normal' }, role: 'alert' }, pluginUpdateNote) : null,
+              pluginUpdateResult ? h('div', { style: { ...S.card, marginTop: 10 } },
+                h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
+                  `插件已更新：${pluginUpdateResult.fromVersion || '?'} → ${pluginUpdateResult.toVersion || '?'}。`),
+                h('p', { style: { ...S.hint, whiteSpace: 'normal', wordBreak: 'break-all' } },
+                  `旧插件目录备份：${pluginUpdateResult.backupRoot || '—'}。请重启 DSH 后加载新版本。`),
               ) : null,
             ),
             h('div', { style: { ...S.card, marginBottom: 12 } },
@@ -8260,7 +8322,7 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
                   ? h('p', { style: { ...S.hint, whiteSpace: 'normal', wordBreak: 'break-all' } },
                     `旧基础库备份：${libraryUpdateResult.backupBase || '—'}；预览旧文件备份：${libraryUpdateResult.previewBackupRoot || '无覆盖文件'}。请刷新页面读取新效果。`)
                   : h('p', { style: { ...S.hint, whiteSpace: 'normal' } },
-                  '用户库和用户预览会保留；插件本体和 ppt-master 技能不在这里更新。点「确认更新基础库」后才会替换基础库、覆盖预览并重建有效库。'),
+                  '用户库和用户预览会保留；插件本体需用上方「下载并更新插件」或安装器更新；ppt-master 技能不在这里更新。点「确认更新基础库」后才会替换基础库、覆盖预览并重建有效库。'),
                 Array.isArray(libraryUpdateResult.warnings) && libraryUpdateResult.warnings.length
                   ? h('p', { style: { ...S.hint, whiteSpace: 'normal' } }, libraryUpdateResult.warnings.join('；'))
                   : null,

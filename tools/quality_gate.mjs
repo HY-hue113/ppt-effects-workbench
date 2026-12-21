@@ -24,6 +24,8 @@ const steps = [
   { name: '用户效果发布', file: 'tools/test_user_publish.mjs' },
   { name: '基础库更新', file: 'tools/test_library_update.mjs' },
   { name: 'Release 检查/下载', file: 'tools/test_release_update.mjs' },
+  { name: '插件本体自更新', file: 'tools/test_plugin_update.mjs' },
+  { name: '安装器自更新', file: 'tools/test_install_self_update.mjs' },
   { name: '预览帧 PNG→JPG', file: 'tools/test_preview_jpg.mjs' },
   { name: '作者草稿审核', file: 'tools/test_authoring_drafts.mjs' },
   { name: 'MCP 只读服务', file: 'tools/test_mcp_server.mjs' },

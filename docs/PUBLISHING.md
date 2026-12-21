@@ -9,7 +9,7 @@
 
 ## 发布前步骤（2026-12-15 起）
 
-1. **改版本**：`package.json` 的 `version`（当前 `1.1.1`）；写 `release/RELEASE_NOTES_v<ver>.md`。
+1. **改版本**：`package.json` 的 `version`（当前 `1.1.2`）；写 `release/RELEASE_NOTES_v<ver>.md`。
 2. **更新文档**：README、AI_INSTALL、docs/COMPATIBILITY 的版本与功能变化。
 3. **生成正式包（改包名 + 脱敏）**：
 
@@ -50,6 +50,7 @@
 - [ ] 全新环境安装 → 注册 → verify.ps1 全 PASS
 - [ ] LICENSE 与 README 的授权说明一致（PolyForm-Noncommercial-1.0.0，不写"open source"）
 - [ ] `install.ps1` / `verify.ps1` 保留 UTF-8 BOM（Windows PowerShell 5.1 读取中文脚本需要）；运行 `node tools\test_release.mjs`
+- [ ] 自更新测试：`node tools/test_plugin_update.mjs`、`node tools/test_install_self_update.mjs` 通过；安装器发布资产带 sha256 摘要
 - [ ] 新装三层库初始化出空用户 `effect-catalog.json`；用临时 DSH_HOME 启动一次真实 DSH web profile，确认插件 host 路由可访问
 - [ ] GitHub Release 上传后确认 latest 资产包含 `dsh-ppt-suite-<ver>.zip`；在工作台点击「联网检查最新版」应成功而不是报缺 suite
 

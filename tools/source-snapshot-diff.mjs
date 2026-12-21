@@ -130,7 +130,7 @@ function main() {
     printSection('原库新增', result.added, limit)
     printSection('基础快照多余', result.removed, limit)
     printSection('内容不同', result.changed, limit)
-    process.stdout.write('\n这是只读检查；写回基础库请先重新打包套件，再走「更新效果库」或安装器。\n')
+    process.stdout.write('\n这是只读检查；写回基础库请先重新打包套件，再走「更新工作台」或安装器。\n')
   }
   if (args['fail-on-diff'] && !result.identical) process.exitCode = 1
 }

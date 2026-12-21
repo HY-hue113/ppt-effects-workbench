@@ -38,8 +38,8 @@ node lib\library-overlay.js --base <基础库> --user <用户库> --out <有效�
 - 用户库支持新增、更新、删除用户效果；基础效果可通过带 `baseOverride` 的用户条目覆盖，通过 `baseDeletions` 隐藏/恢复，不修改基础库文件。
 - 用户效果使用 `效果U-<8 hex>` 稳定 ID；更新保留 ID，删除和更新都保留 `_backups/` 备份。
 - 发布时可从源效果的 `preview/pNN.jpg` 复制预览帧到用户库和工作台预览包；作者流程已提供 `tools\render_preview_jpg.py`（渲染并转 JPG，或转换已有 PNG）；工作台「我的草稿」页的「作者草稿」来源可审核并二次确认入库/更新。
-- Host 已接入启动、配置保存、用户效果发布/更新/删除路由和基础库内容更新工具/路由；工作台左侧「模板学习与更新」页里的「更新效果库」弹窗可从 GitHub Releases 在线检查/下载，也可使用本地套件；源目录变化需经发布、安装或基础库更新触发重建。
-- 安装器 `-UseLayers` 会把基础库快照设为只读；构建器本身不会擅自修改源库属性。基础库内容更新已实现，但需要本地套件包；插件本体不在本弹窗内更新（本地 link 随源码，分发版随安装器），`ppt-master` 技能按需从安装包更新。
+- Host 已接入启动、配置保存、用户效果发布/更新/删除路由和基础库内容更新工具/路由；工作台左侧「模板学习与更新」页里的「更新工作台」弹窗可从 GitHub Releases 在线检查/下载，也可使用本地套件；源目录变化需经发布、安装或基础库更新触发重建。
+- 安装器 `-UseLayers` 会把基础库快照设为只读；构建器本身不会擅自修改源库属性。基础库内容更新已实现，但需要本地套件包；1.1.2 起插件本体可在更新弹窗内单独更新（插件更新后需重启 DSH），`ppt-master` 技能仍按需从安装包更新。
 
 ## Host 接入（2026-12-20）
 
@@ -92,7 +92,8 @@ node lib\library-overlay.js --base <基础库> --user <用户库> --out <有效�
 - **token 界面（2026-12-21）**：`GET /ppt-workbench/github-token` 返回是否配置、来源（凭据库 / 环境变量）和存储可用性（不含值）；`POST /ppt-workbench/github-token` 写入/清除 `PPT_EFFECTS_GITHUB_TOKEN`，通过 DSH `credentials` 服务完成，未挂载凭据服务时拒绝保存并提示继续使用环境变量。`/library/status` 同步返回 `githubTokenConfigured` / `githubTokenSource` / `githubTokenStored` / `githubTokenStoreAvailable`。token 不进入工作台配置文件。
 - **库状态（2026-12-20）**：`GET /ppt-workbench/library/status` 只读返回基础库/用户库目录摘要与有效库标记（版本、gitHead、catalogVersion、效果数、生成时间、路径）；不检查网络、不写文件。更新弹窗打开时读取，更新成功后重新读取。
 - **不联网时不请求**：检查/下载只在用户点击工作台「联网检查最新版」/「下载并更新」后由 Host 发起；打开弹窗不会自动检查，也不会后台轮询。
-- **不更新**插件本体和 `ppt-master` 技能：在线入口只更新基础库和预览。插件本体按用户选择走源码/安装器（当前是本地 link，DSH 插件管理器不能更新该 link）；`ppt-master` 技能仅在版本需要时单独更新。
+- **插件本体自更新（1.1.2）**：在线入口除基础库/预览外，还提供独立「下载并更新插件」。仅授权正式发行包安装目录（包名 `dsh-ppt-workbench`）；从最新正式 Release 下载插件包、校验大小/sha256、备份旧目录后替换，更新插件包内的 `install.ps1`/`verify.ps1`；保留旧 `cordis.patch.yml` 和未知旧文件；失败恢复旧目录。Git 源码目录与 `@local` 开发链接拒绝，更新后必须重启 DSH（不自动重启）。
+- **不更新** `ppt-master` 技能：该技能仅在版本需要时单独更新。源码开发链接仍走源码/安装器，不走插件自更新。
 
 ## 安装器接入（可选，2026-12-20）
 

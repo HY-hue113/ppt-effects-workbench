@@ -26,6 +26,9 @@
 可选 -UseLayers：基础库、用户库、有效库三层。此时 -BaseLibrary / -UserLibrary 为源，
 -Library 为生成的有效库；未加时保持原来的单一效果库安装。
 
+默认会先检查 GitHub 最新正式 Release，若套件版本比当前安装器所在套件更新，
+下载并校验后运行新版套件的 install.ps1。离线 / 受控安装加 -NoSelfUpdate。
+
 #>
 
 param(
@@ -58,7 +61,11 @@ param(
 
   [switch]$SkipDeps,
 
-  [switch]$SkipHealth
+  [switch]$SkipHealth,
+
+  [switch]$NoSelfUpdate,
+
+  [switch]$SelfUpdateOnly
 
 )
 
@@ -103,6 +110,228 @@ function Resolve-Node {
 
 }
 
+function Read-JsonFile([string]$path) {
+  $text = [IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)
+  if ($text.Length -gt 0 -and $text[0] -eq [char]0xFEFF) { $text = $text.Substring(1) }
+  return $text | ConvertFrom-Json
+}
+
+function Get-CurrentSuiteVersion {
+  $root = $PSScriptRoot
+  $suiteFile = Join-Path $root "suite.json"
+  if (Test-Path -LiteralPath $suiteFile) {
+    try {
+      $suite = Read-JsonFile $suiteFile
+      if ($suite.suiteVersion) { return [string]$suite.suiteVersion }
+    } catch {
+      Warn "suite.json 无法读取（$suiteFile），改用 package.json 判断当前版本"
+    }
+  }
+  $packageFile = Join-Path $root "package.json"
+  if (Test-Path -LiteralPath $packageFile) {
+    try {
+      $package = Read-JsonFile $packageFile
+      if ($package.version) { return [string]$package.version }
+    } catch {
+      Warn "package.json 无法读取（$packageFile），当前版本按 0.0.0 处理"
+    }
+  }
+  return "0.0.0"
+}
+
+function ConvertTo-SemVer([string]$version) {
+  $text = ([string]$version).Trim()
+  if (-not $text) { return $null }
+  $text = $text -replace '^[vV]', ''
+  $match = [regex]::Match($text, '^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$')
+  if (-not $match.Success) { return $null }
+  $pre = ""
+  if ($match.Groups[4].Success) { $pre = $match.Groups[4].Value }
+  return @{
+    Major = [int]$match.Groups[1].Value
+    Minor = [int]$match.Groups[2].Value
+    Patch = [int]$match.Groups[3].Value
+    Pre = $pre
+  }
+}
+
+function Compare-SemVer([string]$left, [string]$right) {
+  $a = ConvertTo-SemVer $left
+  $b = ConvertTo-SemVer $right
+  if (-not $a -and -not $b) { return 0 }
+  if (-not $a) { return -1 }
+  if (-not $b) { return 1 }
+  foreach ($part in @("Major", "Minor", "Patch")) {
+    if ($a[$part] -lt $b[$part]) { return -1 }
+    if ($a[$part] -gt $b[$part]) { return 1 }
+  }
+  if ($a.Pre -eq $b.Pre) { return 0 }
+  if (-not $a.Pre) { return 1 }
+  if (-not $b.Pre) { return -1 }
+  $leftParts = $a.Pre.Split(".")
+  $rightParts = $b.Pre.Split(".")
+  $count = [Math]::Max($leftParts.Length, $rightParts.Length)
+  for ($i = 0; $i -lt $count; $i++) {
+    if ($i -ge $leftParts.Length) { return -1 }
+    if ($i -ge $rightParts.Length) { return 1 }
+    $x = $leftParts[$i]
+    $y = $rightParts[$i]
+    $xNumber = $x -match '^\d+$'
+    $yNumber = $y -match '^\d+$'
+    if ($xNumber -and $yNumber) {
+      if ([long]$x -lt [long]$y) { return -1 }
+      if ([long]$x -gt [long]$y) { return 1 }
+    } elseif ($xNumber) {
+      return -1
+    } elseif ($yNumber) {
+      return 1
+    } else {
+      $order = [string]::CompareOrdinal($x, $y)
+      if ($order -lt 0) { return -1 }
+      if ($order -gt 0) { return 1 }
+    }
+  }
+  return 0
+}
+
+function Find-SuiteAsset($release) {
+  $assets = @()
+  if ($release -and $release.assets) { $assets = @($release.assets) }
+  $candidates = @()
+  foreach ($asset in $assets) {
+    $name = [string]$asset.name
+    $match = [regex]::Match($name, '^dsh-ppt-suite-(\d+\.\d+\.\d+)\.zip$', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+    if ($match.Success) {
+      $candidates += [pscustomobject]@{ Asset = $asset; Name = $name; Version = $match.Groups[1].Value }
+    }
+  }
+  if ($candidates.Count -eq 0) { return $null }
+  $tagVersion = ([string]$release.tag_name).Trim() -replace '^[vV]', ''
+  foreach ($candidate in $candidates) {
+    if ($candidate.Version -eq $tagVersion) { return $candidate }
+  }
+  $best = $candidates[0]
+  foreach ($candidate in $candidates) {
+    if ((Compare-SemVer $candidate.Version $best.Version) -gt 0) { $best = $candidate }
+  }
+  return $best
+}
+
+function Invoke-InstallerSelfUpdate($BoundParameters) {
+  $repo = [string]$env:PPT_EFFECTS_UPDATE_REPO
+  if (-not $repo) { $repo = "HY-hue113/ppt-effects-workbench" }
+  $apiBase = [string]$env:PPT_EFFECTS_INSTALLER_API_BASE
+  if (-not $apiBase) { $apiBase = "https://api.github.com" }
+  $apiBase = $apiBase.Trim().TrimEnd("/")
+  $currentVersion = Get-CurrentSuiteVersion
+  $releaseUrl = "$apiBase/repos/$($repo.Trim())/releases/latest"
+  Step "检查在线更新（当前套件 $currentVersion）"
+  try {
+    try {
+      [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    } catch { }
+    $oldProgress = $ProgressPreference
+    $ProgressPreference = "SilentlyContinue"
+    try {
+      $release = Invoke-RestMethod -Uri $releaseUrl -Headers @{ "User-Agent" = "ppt-effects-workbench-installer"; "Accept" = "application/vnd.github+json" } -TimeoutSec 20
+    } finally {
+      $ProgressPreference = $oldProgress
+    }
+  } catch {
+    Warn "检查 GitHub 最新 Release 失败（$($_.Exception.Message)），继续使用本地安装包"
+    return @{ Action = "continue" }
+  }
+  $suiteAsset = Find-SuiteAsset $release
+  if (-not $suiteAsset) {
+    Warn "最新 Release 没有 dsh-ppt-suite-<版本>.zip 资产，继续使用本地安装包"
+    return @{ Action = "continue" }
+  }
+  if ((Compare-SemVer $suiteAsset.Version $currentVersion) -le 0) {
+    Ok "当前套件已是最新（$currentVersion，最新 $($suiteAsset.Version)）"
+    return @{ Action = "continue" }
+  }
+  Step "发现新版套件 $($suiteAsset.Version)，下载校验后运行新版安装器"
+  $asset = $suiteAsset.Asset
+  $downloadUrl = [string]$asset.browser_download_url
+  if (-not $downloadUrl) { $downloadUrl = [string]$asset.url }
+  if (-not $downloadUrl) { throw "套件资产缺少下载地址：$($suiteAsset.Name)" }
+  $tempRoot = Join-Path ([IO.Path]::GetTempPath()) ("ppt-effects-self-update-" + [guid]::NewGuid().ToString("N"))
+  New-Item -ItemType Directory -Force -Path $tempRoot | Out-Null
+  try {
+    $zipPath = Join-Path $tempRoot "suite.zip"
+    $extractDir = Join-Path $tempRoot "suite"
+    $oldProgress = $ProgressPreference
+    $ProgressPreference = "SilentlyContinue"
+    try {
+      Invoke-WebRequest -Uri $downloadUrl -OutFile $zipPath -UseBasicParsing -Headers @{ "User-Agent" = "ppt-effects-workbench-installer"; "Accept" = "application/octet-stream" } -TimeoutSec 900
+    } catch {
+      throw "下载套件失败（$($_.Exception.Message)）：$($suiteAsset.Name)"
+    } finally {
+      $ProgressPreference = $oldProgress
+    }
+    $actualSize = (Get-Item -LiteralPath $zipPath).Length
+    if ($asset.size -and $actualSize -ne [int64]$asset.size) {
+      throw "套件下载大小不匹配（期望 $($asset.size)，实际 $actualSize）：$($suiteAsset.Name)"
+    }
+    $digest = [string]$asset.digest
+    if ($digest) {
+      if ($digest -notmatch '^sha256:([0-9a-fA-F]{64})$') { throw "套件资产摘要格式无法校验（不是 sha256）：$($suiteAsset.Name)" }
+      $expected = $Matches[1].ToLowerInvariant()
+      $actual = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+      if ($actual -ne $expected) { throw "套件 sha256 校验失败：$($suiteAsset.Name)" }
+    } else {
+      throw "Release 资产未提供 sha256 摘要，拒绝执行未校验的套件：$($suiteAsset.Name)"
+    }
+    Expand-Archive -LiteralPath $zipPath -DestinationPath $extractDir -Force
+    $suiteJson = Get-ChildItem -LiteralPath $extractDir -Recurse -File -Filter "suite.json" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $suiteJson) {
+      Warn "下载的套件里找不到 suite.json，继续使用本地安装包"
+      return @{ Action = "continue" }
+    }
+    $suiteDir = Split-Path -Parent $suiteJson.FullName
+    $childInstaller = Join-Path $suiteDir "install.ps1"
+    if (-not (Test-Path -LiteralPath $childInstaller)) {
+      Warn "下载的套件里找不到 install.ps1（$suiteDir），继续使用本地安装包"
+      return @{ Action = "continue" }
+    }
+    $excluded = @("PluginZip", "LibraryZip", "PreviewsZip", "SkillZip", "NoSelfUpdate", "SelfUpdateOnly")
+    $childArgs = @()
+    foreach ($key in @($BoundParameters.Keys)) {
+      if ($excluded -contains $key) { continue }
+      $value = $BoundParameters[$key]
+      if ($value -is [System.Management.Automation.SwitchParameter]) {
+        if ($value.IsPresent) { $childArgs += "-$key" }
+      } else {
+        $childArgs += "-$key"
+        $childArgs += [string]$value
+      }
+    }
+    $childArgs += "-NoSelfUpdate"
+    $hostExe = (Get-Process -Id $PID).Path
+    if (-not $hostExe) { $hostExe = "powershell.exe" }
+    Push-Location -LiteralPath $suiteDir
+    try {
+      & $hostExe -NoProfile -ExecutionPolicy Bypass -File $childInstaller @childArgs
+      $childExit = $LASTEXITCODE
+    } finally {
+      Pop-Location
+    }
+    if ($null -eq $childExit) { $childExit = 0 }
+    return @{ Action = "exit"; Code = [int]$childExit }
+  } finally {
+    if (Test-Path -LiteralPath $tempRoot) { Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue }
+  }
+}
+
+
+if (-not $NoSelfUpdate) {
+  $selfUpdate = Invoke-InstallerSelfUpdate $PSBoundParameters
+  if ($selfUpdate.Action -eq "exit") { exit $selfUpdate.Code }
+}
+if ($SelfUpdateOnly) {
+  if ($NoSelfUpdate) { Warn "已跳过在线更新（-NoSelfUpdate）" }
+  exit 0
+}
 
 if (-not $PluginZip) {
 

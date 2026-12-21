@@ -1,6 +1,6 @@
 {
   "name": "@local/ppt-effects-workbench",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
   "description": "PPT 效果库工作台（DSH 插件）：动效/学术/自由创作三模式、页级编辑台、效果库与草稿箱，封装 ppt-master 与 ppt-effects",

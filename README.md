@@ -28,7 +28,7 @@ DeepSeek Harness（DSH）的 PPT 工作台插件：把 ppt-master 脚本层和 `
 - 作者学习入库：`ppt-effects-author` 运行时 skill + `publish_user_effect` / `delete_user_effect` 工具；左侧「模板学习与更新」页中的「学习模板」可在完全权限确认后发起作者会话；作者草稿已并入「我的草稿」页的作者草稿来源，可看预览并二次确认后入库/更新；预览渲染/PNG→JPG 由 `tools/render_preview_jpg.py` 统一完成；先在工作区生成 spec/recipe，并**用实际 PPT 渲染预览帧给用户确认**，再新增/更新/删除用户效果库条目（不改基础库）
 - 作者草稿详情提供「删除作者草稿」：二次确认后把工作区草稿移到 `free/authoring/.trash`；不会删除已入库的用户效果，也不改基础库
 - 学习模板弹窗：列出需要提供的参考文件、效果名、说明、分组/类型、预览页、保留/替换元素和多版本名；提供按“参考模板 PPT 第 x–x 页、读取切换/背景/图片/形状/文本框参数”的示例提示词，并明确复杂形状/创赛风格图片修饰的复刻边界
-- 基础库内容更新：`update_effect_library` 工具 / `/ppt-workbench/library/update` 路由从本地套件 zip 或解压目录更新基础库与预览，保留用户层；默认只检查，用户确认后 `confirm=true` 才写入。左侧「模板学习与更新」页的「更新效果库」弹窗可从公开 GitHub Releases 匿名检查/下载（只在点击后联网），也可使用本地套件；插件本体不在本弹窗更新（本地 link 随源码，分发版随安装器）
+- 更新工作台：`update_effect_library` 工具 / `/ppt-workbench/library/update` 路由从本地套件 zip 或解压目录更新基础库与预览，保留用户层；默认只检查，用户确认后 `confirm=true` 才写入。左侧「模板学习与更新」页的「更新工作台」弹窗可从公开 GitHub Releases 匿名检查/下载（只在点击后联网）：可分别「下载并更新基础库」「下载并更新插件」；插件本体更新后需重启 DSH。发行版安装器启动时默认检查最新正式套件并自更新（`-NoSelfUpdate` 可跳过）；`ppt-master` 技能不在这里更新
 - 更新弹窗首屏以库状态和 GitHub Releases 为主；查看路径详情、用本地套件更新、从原效果库同步和基础效果可见性（隐藏/恢复）默认折叠
 - 库状态详情：更新弹窗读取 `/ppt-workbench/library/status`，展示基础库/用户库/有效库版本、gitHead、效果数与生成时间；不改文件、不联网。原效果库仓库是维护源，基础库是发布快照。
 - 原库→基础快照显式同步：更新弹窗展开「从原效果库同步」后可先「检查差异」、再「确认同步」；也可用 `POST /ppt-workbench/library/source-sync` 或 `node tools/source-sync.mjs --source <原库> [--apply]`。源码位置取 `sourceLibraryRoot` 配置，未配时从 `...-base` 推导；同步只在确认后把原库和预览打成临时 suite，交给现有基础库更新引擎做校验、备份和回滚；不改原库、不删用户层；不做后台轮询或启动自动同步。
@@ -277,6 +277,7 @@ python tools/make_release.py --with-full --with-previews --with-skill --suite
 - [docs/UI-WRITE-VERIFICATION-2026-12-21.md](docs/UI-WRITE-VERIFICATION-2026-12-21.md)：隔离 DSH web 的 UI 写操作验收记录
 - [docs/AUTHORING-SESSION-VERIFICATION-2026-12-21.md](docs/AUTHORING-SESSION-VERIFICATION-2026-12-21.md)：真实作者学习会话与发布链路验收记录
 - [docs/UPDATE-ROLLBACK-VERIFICATION-2026-12-21.md](docs/UPDATE-ROLLBACK-VERIFICATION-2026-12-21.md)：隔离本地套件更新与备份回滚验收记录
+- [docs/PLUGIN-INSTALLER-SELF-UPDATE-2026-12-21.md](docs/PLUGIN-INSTALLER-SELF-UPDATE-2026-12-21.md)：插件本体与安装器自更新设计和验收（1.1.2）
 - [docs/RELEASE-CANDIDATE-1.1.0.md](docs/RELEASE-CANDIDATE-1.1.0.md)：1.1.0 试验候选记录（安装器依赖名错误，已被 1.1.1 取代）
 - [docs/BUTTON-PURPOSE-2026-12-21.md](docs/BUTTON-PURPOSE-2026-12-21.md)：按钮用途文案审计与统一约定
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)：Windows / macOS / Linux / 非 DSH / AI 模型边界

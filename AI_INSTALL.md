@@ -2,7 +2,7 @@
 
 这份文档是给 **AI 助手**执行的安装手册。用户把仓库 / Release 链接交给你，并说"按 AI_INSTALL.md 安装"时照做。
 
-> 对应 **v1.1.1 试验候选版**：Release 插件的包名是 `dsh-ppt-workbench`。该版本只支持 Windows 10/11 + DSH 桌面版 + Microsoft PowerPoint。
+> 对应 **v1.1.2**：Release 插件的包名是 `dsh-ppt-workbench`。该版本只支持 Windows 10/11 + DSH 桌面版 + Microsoft PowerPoint。`install.ps1` 默认检查最新正式套件并自更新，离线安装加 `-NoSelfUpdate`。
 
 ## 0. 先确认（缺一不可）
 
