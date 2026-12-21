@@ -29,6 +29,7 @@
 - [x] 更新弹窗降噪与学习模板提示：`test_pages` 验证折叠区、关闭按钮、学习模板输入清单、示例提示词和多版本收集说明；质量门 23 项通过。
 - [x] 作者草稿删除：`test_authoring_drafts` 验证移动 .trash、禁止删除根目录/越界；`test_pages` 验证详情按钮和二次确认；学习模板示例与复刻边界断言通过。
 - [x] Windows PowerShell 5.1 安装配置 BOM 修复：真实 5.1 安装 + `verify.ps1`（17 PASS / 3 WARN / 0 FAIL）；`test_library_overlay_host` 验证 BOM 配置可读，`test_release` 验证安装配置无 BOM 与 `.ps1` 脚本保留 BOM。
+- [x] 真实 DSH web profile 加载：隔离 DSH_HOME/USERPROFILE，发布包插件加载成功，`/ppt-workbench/library/status` 200，基础/有效库 31 个；发现并修复新装用户库缺 `effect-catalog.json` 的问题。
 - [x] Git 状态：工作台 `main` 已本地提交，未 push、未发 Release；本轮最终提交号见交付回执。
 
 ## 只能由人工/外部环境完成

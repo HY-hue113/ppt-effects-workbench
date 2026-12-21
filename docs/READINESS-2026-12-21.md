@@ -23,17 +23,19 @@
   - 基础效果19回到「情景演绎（双版本）」；基础库未改。
 - 需求文档：
   - 工作台总览、发布打包、按钮用途文案、验收方案和手工步骤均已有文件。
-- 离线 Release 冒烟构建（2026-12-21）：当前源码成功生成 plugin / library core / library full / previews / ppt-master skill / suite；6 个资产 SHA-256 与 `release.json` 一致；plugin/suite 内的 `install.ps1`、`verify.ps1` 保留 UTF-8 BOM。构建在 `D:\PPT\p0\release-smoke-20261221d\`，未上传、未发 Release、未 push。
+- 离线 Release 冒烟构建（2026-12-21）：当前源码成功生成 plugin / library core / library full / previews / ppt-master skill / suite；6 个资产 SHA-256 与 `release.json` 一致；plugin/suite 内的 `install.ps1`、`verify.ps1` 保留 UTF-8 BOM。最终冒烟构建在 `D:\PPT\p0\release-smoke-20261221e\`，未上传、未发 Release、未 push。
 - 首次安装入口：新增 `安装工作台.cmd`（调用 `install.ps1 -UseLayers`）和 `验收工作台.cmd`（调用 `verify.ps1`），已进入 plugin zip 和 suite 总包；用桩脚本验证了调用参数与 `-UseLayers`。
 - 临时 DSH home 安装测试：使用独立临时 DSH home、临时 workspace、临时基础/用户/有效库运行 suite 安装，插件、ppt-master 技能、预览、基础库、用户库、有效库和配置均生成；有效库 31 个效果。未触碰当前 DSH profile。
 - 模拟 clean DSH profile 验证（2026-12-21）：在临时 home 中写入注册了 `dsh-ppt-workbench` 的 profile，运行 `verify.ps1` 通过（17 PASS / 3 WARN / 0 FAIL）。验证覆盖文件、profile 登记/链接、健康检查；没有启动真实 DSH 加载插件。
+- 真实 DSH 试加载（2026-12-21）：用隔离的 DSH CLI web profile + 临时 `DSH_HOME`/`USERPROFILE` 启动 DSH web，发布包 `dsh-ppt-workbench` 成功加载；`/ppt-workbench/library/status` 返回 200，基础/有效库 31 个效果、用户库 0 个；HTML 中出现插件 id。当前 DSH 未被改动，测试服务已停止。详见 `docs/DSH-LOAD-VERIFICATION-2026-12-21.md`。
 - 修复 Windows PowerShell 5.1 配置 BOM 问题：`install.ps1` 写配置改为无 BOM，Host 与 healthcheck 同时兼容旧 BOM。修复前新装配置在 PowerShell 5.1 下会带 BOM，导致路径/Python 配置读不到；已由真实 5.1 安装 + `verify.ps1` 回归验证。
+- 修复新装用户库为空目录的问题：真实 DSH 访问状态路由时发现缺少 `user\effect-catalog.json`，导致 HTTP 400。现安装器初始化空用户目录后再构建有效库；重跑安装后路由恢复 200。
 
 ## 仍未完成（正式发布前的门槛）
 
 | 项 | 状态 | 影响 |
 |---|---|---|
-| 干净环境安装验证（全新 Windows / 全新 DSH profile → `install.ps1` → 注册插件 → `verify.ps1`） | **部分完成**：临时 DSH home 文件/三层库安装、模拟 clean profile 注册与 `verify.ps1` 通过；真实 DSH 启动加载插件、全新 Windows 未验证 | 正式发布前必须做 |
+| 干净环境安装验证（全新 Windows / 全新 DSH profile → `install.ps1` → 注册插件 → `verify.ps1`） | **大部分完成**：临时安装、模拟 clean profile `verify.ps1`、真实 DSH web Host 加载发布包均通过；DSH Desktop 界面渲染/点击与全新 Windows 未验证 | 正式发布前必须做 |
 | 实际构建 Release 包（`prepare_release.mjs` + `make_release.py --suite`）并检查哈希 | **1.0.0 离线冒烟已通过**；正式版本号/发布资产尚未确定 | 正式发布前必须用最终版本重跑并上传 |
 | 最新改动后的真实界面目视/点击验收（删除作者草稿、按钮文案、提示词弹层） | 未做 | 需要人工确认 |
 | 真实 GitHub Release 检查/下载、私有仓库 token | 未执行 | 需网络、仓库权限和授权 |

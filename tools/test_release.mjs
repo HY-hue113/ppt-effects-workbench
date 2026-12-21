@@ -58,6 +58,10 @@ try {
   check(installScript.includes('UTF8Encoding($false)')
     && !/\$config\s*\|\s*ConvertTo-Json\s*\|\s*Set-Content/.test(installScript),
   '安装配置写入不带 BOM')
+  check(installScript.includes('$userCatalog')
+    && installScript.includes('emptyUserCatalog')
+    && installScript.includes('"effect-catalog.json"'),
+  '安装器初始化空用户库目录')
   const hasUtf8Bom = (file) => {
     const text = fs.readFileSync(file)
     return text.length >= 3 && text[0] === 0xef && text[1] === 0xbb && text[2] === 0xbf

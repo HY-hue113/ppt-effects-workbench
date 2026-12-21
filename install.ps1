@@ -342,6 +342,42 @@ if ($UseLayers) {
 
   New-Item -ItemType Directory -Force -Path $UserLibrary | Out-Null
 
+  $userCatalog = Join-Path $UserLibrary "effect-catalog.json"
+
+  if (-not (Test-Path -LiteralPath $userCatalog)) {
+
+    $catalogVersion = 1
+
+    try {
+
+      $baseCatalog = Get-Content -LiteralPath (Join-Path $BaseLibrary "effect-catalog.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+
+      if ($baseCatalog.catalogVersion) { $catalogVersion = $baseCatalog.catalogVersion }
+
+    } catch { }
+
+    $emptyUserCatalog = [ordered]@{
+
+      catalogVersion = $catalogVersion
+
+      generatedAt = (Get-Date).ToUniversalTime().ToString("o")
+
+      effects = @()
+
+    }
+
+    [IO.File]::WriteAllText(
+
+      $userCatalog,
+
+      (($emptyUserCatalog | ConvertTo-Json -Depth 5) + "`n"),
+
+      (New-Object System.Text.UTF8Encoding($false))
+
+    )
+
+  }
+
   Ok "用户库: $UserLibrary"
 
   Step "构建有效库（基础库 + 用户库）"

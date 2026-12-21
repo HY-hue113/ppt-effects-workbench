@@ -797,3 +797,5 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 - 作者草稿详情增加「删除作者草稿」：二次确认后移到 `free/authoring/.trash`，只删工作区草稿，不删已入库用户效果。
 - 测试 `test_pages` 增加折叠区和作者示例/提示词断言；质量门 23 项继续通过。
 - 修复 Windows PowerShell 5.1 安装配置 BOM：`install.ps1` 写配置改无 BOM；Host/healthcheck 兼容旧 BOM；测试验证 BOM 配置读取及两个 `.ps1` 保留 BOM。
+- 修复新装三层库缺用户目录 `effect-catalog.json`：安装器创建空用户目录后重建有效库；真实 DSH web profile 加载发布包后状态路由从 400 恢复 200。
+- 真实 DSH web profile 加载验证：独立 `DSH_HOME`/`USERPROFILE`，发布包插件 host 路由 200，基础/有效库 31 个；插件 id 出现在页面 HTML。测试服务已停止，未改当前 DSH。
