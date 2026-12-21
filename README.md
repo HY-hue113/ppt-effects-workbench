@@ -276,6 +276,7 @@ python tools/make_release.py --with-full --with-previews --with-skill --suite
 - [docs/RELEASE-CANDIDATE-1.1.1.md](docs/RELEASE-CANDIDATE-1.1.1.md)：1.1.1 试验候选的修复范围、版本、构建和验证状态
 - [docs/UI-WRITE-VERIFICATION-2026-12-21.md](docs/UI-WRITE-VERIFICATION-2026-12-21.md)：隔离 DSH web 的 UI 写操作验收记录
 - [docs/AUTHORING-SESSION-VERIFICATION-2026-12-21.md](docs/AUTHORING-SESSION-VERIFICATION-2026-12-21.md)：真实作者学习会话与发布链路验收记录
+- [docs/UPDATE-ROLLBACK-VERIFICATION-2026-12-21.md](docs/UPDATE-ROLLBACK-VERIFICATION-2026-12-21.md)：隔离本地套件更新与备份回滚验收记录
 - [docs/RELEASE-CANDIDATE-1.1.0.md](docs/RELEASE-CANDIDATE-1.1.0.md)：1.1.0 试验候选记录（安装器依赖名错误，已被 1.1.1 取代）
 - [docs/BUTTON-PURPOSE-2026-12-21.md](docs/BUTTON-PURPOSE-2026-12-21.md)：按钮用途文案审计与统一约定
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)：Windows / macOS / Linux / 非 DSH / AI 模型边界
