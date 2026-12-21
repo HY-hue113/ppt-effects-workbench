@@ -48,6 +48,15 @@ RELEASE_NOTES_v1.1.1.md
 - v1.1.1 安装日志与 verify 日志在 `D:\PPT\p0\acceptance-1.1.1-20261221\`；
 - v1.1.0 pre-release 的隔离验收失败记录在 `D:\PPT\p0\acceptance-1.1.0-20261221\验收记录.md`。
 
+## GitHub 发布状态
+
+- 已推送 `main` 与 tag `v1.1.1`（tag 指向 `f06d258`）。
+- GitHub Release：**pre-release**，标题「v1.1.1 试验候选版（安装器修复）」：
+  https://github.com/HY-hue113/ppt-effects-workbench/releases/tag/v1.1.1
+- 8 个资产；`release.json` 中 6 个 manifest 资产的 SHA-256 与 GitHub 实际 digest 全部一致。
+- `/releases/latest` 仍返回缺少 suite 的 v1.0.0；v1.1.1 需验收后转正，在线更新才会走通。
+- v1.1.0 pre-release 保留用于追溯，已在页面标注安装器问题并指向 v1.1.1；不要使用。
+
 ## 尚未完成
 
 - 全新 Windows 机器完整安装；
