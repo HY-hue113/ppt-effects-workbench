@@ -30,6 +30,9 @@
 - [x] 作者草稿删除：`test_authoring_drafts` 验证移动 .trash、禁止删除根目录/越界；`test_pages` 验证详情按钮和二次确认；学习模板示例与复刻边界断言通过。
 - [x] Windows PowerShell 5.1 安装配置 BOM 修复：真实 5.1 安装 + `verify.ps1`（17 PASS / 3 WARN / 0 FAIL）；`test_library_overlay_host` 验证 BOM 配置可读，`test_release` 验证安装配置无 BOM 与 `.ps1` 脚本保留 BOM。
 - [x] 真实 DSH web profile 加载：隔离 DSH_HOME/USERPROFILE，发布包插件加载成功，`/ppt-workbench/library/status` 200，基础/有效库 31 个；发现并修复新装用户库缺 `effect-catalog.json` 的问题。
+- [x] DSH Desktop 目标 UI 流程：工作台、作者草稿删除确认、学习模板提示词/边界、更新弹窗；未执行写操作。截图 `D:\PPT\p0\ui-acceptance-20261221\`。
+- [x] 本地独立 MCP 客户端（外部进程）连接 stdio 服务：三个只读工具均可用，`get_effect` 返回 recipe/spec。
+- [ ] GitHub 正式更新：公开 API 可达，但当前 v1.0.0 Release 缺 suite 资产，UI 联网检查报错；私有 token 未配置。
 - [x] Git 状态：工作台 `main` 已本地提交，未 push、未发 Release；本轮最终提交号见交付回执。
 
 ## 只能由人工/外部环境完成

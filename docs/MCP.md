@@ -53,4 +53,4 @@ node tools\mcp-server.mjs `
 - 只读；不会因为 MCP 调用改库、写预览或触发更新。
 - 读取路径限制在有效库内；`recipe` / `spec` 路径越出有效库会被拒绝。
 - 不从网络获取效果、Release 或 token。
-- 外部客户端接入属于后续人工验收项；当前只通过 `tools/test_mcp_server.mjs` 验证协议和工具。
+- 已用独立本地 MCP 客户端进程验证协议和三个只读工具（2026-12-21）；第三方 MCP 宿主（Claude Desktop/Cursor 等）仍需单独接入验证。

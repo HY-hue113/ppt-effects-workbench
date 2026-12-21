@@ -799,3 +799,4 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 - 修复 Windows PowerShell 5.1 安装配置 BOM：`install.ps1` 写配置改无 BOM；Host/healthcheck 兼容旧 BOM；测试验证 BOM 配置读取及两个 `.ps1` 保留 BOM。
 - 修复新装三层库缺用户目录 `effect-catalog.json`：安装器创建空用户目录后重建有效库；真实 DSH web profile 加载发布包后状态路由从 400 恢复 200。
 - 真实 DSH web profile 加载验证：独立 `DSH_HOME`/`USERPROFILE`，发布包插件 host 路由 200，基础/有效库 31 个；插件 id 出现在页面 HTML。测试服务已停止，未改当前 DSH。
+- DSH Desktop UI 目标流程验收通过（作者草稿删除确认、学习模板提示词/边界、更新弹窗）；本地独立 MCP 客户端通过；GitHub 联网检查发现当前 v1.0.0 Release 缺 suite 资产，私有 token 未配置。

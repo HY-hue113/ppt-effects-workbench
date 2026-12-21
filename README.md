@@ -267,6 +267,8 @@ python tools/make_release.py --with-full --with-previews --with-skill --suite
 - [docs/READINESS-2026-12-21.md](docs/READINESS-2026-12-21.md)：发布就绪自检、用户可用性判断和正式发布前门槛
 - [docs/LICENSE-AUDIT-2026-12-21.md](docs/LICENSE-AUDIT-2026-12-21.md)：授权与素材初查；用户 2026-12-21 确认效果库素材可继续使用，公开前建议补书面授权留档
 - [docs/DSH-LOAD-VERIFICATION-2026-12-21.md](docs/DSH-LOAD-VERIFICATION-2026-12-21.md)：独立 DSH web profile 真实加载发布包插件的记录与已知限制
+- [docs/DESKTOP-UI-VERIFICATION-2026-12-21.md](docs/DESKTOP-UI-VERIFICATION-2026-12-21.md)：DSH Desktop 工作台 UI 验收记录
+- [docs/MCP-EXTERNAL-VERIFICATION-2026-12-21.md](docs/MCP-EXTERNAL-VERIFICATION-2026-12-21.md)：本地独立 MCP 客户端验证记录
 - [docs/BUTTON-PURPOSE-2026-12-21.md](docs/BUTTON-PURPOSE-2026-12-21.md)：按钮用途文案审计与统一约定
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)：Windows / macOS / Linux / 非 DSH / AI 模型边界
 - [docs/PUBLISHING.md](docs/PUBLISHING.md)：发布流程与清单

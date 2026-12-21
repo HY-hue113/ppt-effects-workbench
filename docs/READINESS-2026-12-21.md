@@ -30,17 +30,20 @@
 - 真实 DSH 试加载（2026-12-21）：用隔离的 DSH CLI web profile + 临时 `DSH_HOME`/`USERPROFILE` 启动 DSH web，发布包 `dsh-ppt-workbench` 成功加载；`/ppt-workbench/library/status` 返回 200，基础/有效库 31 个效果、用户库 0 个；HTML 中出现插件 id。当前 DSH 未被改动，测试服务已停止。详见 `docs/DSH-LOAD-VERIFICATION-2026-12-21.md`。
 - 修复 Windows PowerShell 5.1 配置 BOM 问题：`install.ps1` 写配置改为无 BOM，Host 与 healthcheck 同时兼容旧 BOM。修复前新装配置在 PowerShell 5.1 下会带 BOM，导致路径/Python 配置读不到；已由真实 5.1 安装 + `verify.ps1` 回归验证。
 - 修复新装用户库为空目录的问题：真实 DSH 访问状态路由时发现缺少 `user\effect-catalog.json`，导致 HTTP 400。现安装器初始化空用户目录后再构建有效库；重跑安装后路由恢复 200。
+- DSH Desktop UI 目标流程验收（2026-12-21）：当前窗口打开工作台，作者草稿列表/详情/删除确认、学习模板提示词与边界、更新弹窗均正常；未执行删除/入库/学习/下载等写操作。截图与结果见 `docs/DESKTOP-UI-VERIFICATION-2026-12-21.md`。
+- 本地独立 MCP 客户端（2026-12-21）：独立 Node 客户端通过 stdio 连接服务，`initialize` 成功，三个只读工具均可用，`get_effect` 返回 recipe/spec；见 `docs/MCP-EXTERNAL-VERIFICATION-2026-12-21.md`。
+- GitHub 联网检查（2026-12-21）：公开仓库默认 `HY-hue113/ppt-effects-workbench` 的 Releases API 可访问；UI 点击「联网检查最新版」后实际报错——当前 v1.0.0 Release 缺少 `dsh-ppt-suite-<版本>.zip` 资产，因此在线更新检查失败。GitHub 访问令牌显示未配置，私有 token 路径未验证。
 
 ## 仍未完成（正式发布前的门槛）
 
 | 项 | 状态 | 影响 |
 |---|---|---|
-| 干净环境安装验证（全新 Windows / 全新 DSH profile → `install.ps1` → 注册插件 → `verify.ps1`） | **大部分完成**：临时安装、模拟 clean profile `verify.ps1`、真实 DSH web Host 加载发布包均通过；DSH Desktop 界面渲染/点击与全新 Windows 未验证 | 正式发布前必须做 |
+| 干净环境安装验证（全新 Windows / 全新 DSH profile → `install.ps1` → 注册插件 → `verify.ps1`） | **大部分完成**：临时安装、模拟 clean profile `verify.ps1`、真实 DSH web Host 加载发布包均通过；DSH Desktop 目标 UI 流程也已验收；全新 Windows 和写操作未验证 | 正式发布前必须做 |
 | 实际构建 Release 包（`prepare_release.mjs` + `make_release.py --suite`）并检查哈希 | **1.0.0 离线冒烟已通过**；正式版本号/发布资产尚未确定 | 正式发布前必须用最终版本重跑并上传 |
-| 最新改动后的真实界面目视/点击验收（删除作者草稿、按钮文案、提示词弹层） | 未做 | 需要人工确认 |
-| 真实 GitHub Release 检查/下载、私有仓库 token | 未执行 | 需网络、仓库权限和授权 |
+| 最新改动后的真实界面目视/点击验收（删除作者草稿、按钮文案、提示词弹层） | **目标流程通过**（未删除、未入库、未创建学习会话） | 保留写操作验收 |
+| 真实 GitHub Release 检查/下载、私有仓库 token | **部分完成**：公开 API 与 UI 检查可访问；当前 v1.0.0 Release 缺 suite 资产，检查报错；token 未配置，私有路径未验证 | 需上传 suite、配置 token 后重测 |
 | 真实正式 suite 更新、真实作者会话入库 | 未执行 | 官方更新/发布链路未真实验证 |
-| 外部 MCP 客户端接入 | 未执行 | 仅子进程自检通过 |
+| 外部 MCP 客户端接入 | **本地独立客户端通过**；第三方客户端未测 | Claude Desktop/Cursor 等需安装配置 |
 | 授权/素材审计（插件、ppt-master、效果库、参考 PPT、字体） | **初查完成；用户 2026-12-21 确认素材可用**；见 `docs/LICENSE-AUDIT-2026-12-21.md` | 建议公开分发前补书面授权/来源留档 |
 | 迁移执行/界面（无 catalogVersion/previewRoot v2 目标） | 未实现 | 不影响首版本地使用，但要写入限制说明 |
 
