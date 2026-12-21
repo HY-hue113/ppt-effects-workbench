@@ -22,6 +22,7 @@
 - `verify.ps1`（模拟 clean profile）：17 PASS / 3 WARN / 0 FAIL。
 - 最终冒烟包重跑同样通过：HTTP 200、Host 路由 200、基础/有效库 31 个、HTML 包含插件 id。
 - 权威摘要：`D:\PPT\p0\dsh-web-e2e-20261221\evidence-finale.json`（不含 token）。
+- 1.1.0 试验候选复跑：隔离 DSH_HOME/USERPROFILE + web profile 加载 `release-candidate-1.1.0` 的插件，Host 路由 200，基础库 1.1.0、有效库 31 个，HTML 含插件 id；摘要 `evidence-candidate.json`。测试服务已停止。
 
 ## 这次端到端测试发现并修复的问题
 

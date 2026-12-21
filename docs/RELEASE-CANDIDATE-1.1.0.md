@@ -36,6 +36,7 @@ RELEASE_NOTES_v1.1.0.md
 - 本地 suite 更新测试：隔离的基础库从 `1.0.0` 更新到 `1.1.0`，base/effective 均到 1.1.0，有效库 31 个；
 - 安装器 BOM、空用户库初始化已在前面验证；
 - 真实 DSH web profile 加载、Desktop 目标 UI 流程、本地外部 MCP 客户端均已验证（见对应记录）。
+- 1.1.0 候选用隔离 DSH web profile 复跑：Host 路由 200，基础/有效库 1.1.0、31 个效果。
 
 ## 尚未上传 / 未做
 
