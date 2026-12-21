@@ -34,10 +34,22 @@
   基础快照 / 有效库也更新到 1.1.2（内容不变，用户层保留）。
 - 左侧入口与弹窗标题改为「更新工作台」；本地 base/effective 在本次开发环境已对齐 1.1.2。
 
+### 2026-12-21 晚修订
+
+- 修复更新插件后客户端被 HMR 重载、成功提示丢失：更新前写入会话级待确认状态，
+  重载后自动打开工作台并用全局提示条确认版本；`/library/status` 新增 `pluginVersion` 校验。
+- 修复「模板学习与更新」页恢复状态时的导航高亮错配：`views` 白名单补 `template`，
+  `navActive` 从当前 `view` 推导，旧错配状态也会被纠正。
+- 作者学习流程新增对象命名规则：`ppt-effects-author` 技能、学习弹窗与启动提示都要求记录
+  跨页同名/成对命名（尤其 Morph 配对），没有依赖时写“无”。
+- `prepare_release.mjs` 跳过 worktree 的 `.git` 文件，避免发行包被误判为 Git 源码 checkout。
+
 ## 验证
 
 - 质量门 **25 项全过**（`node tools/quality_gate.mjs`；独立工作树运行时用
   `DSH_WORKSPACE` 指向当前库配置，使路由契约测试使用同一工作区）。
+- 2026-12-21 晚修订后：`test_pages.mjs`、`test_effects_skill.mjs`、`test_library_overlay_host.mjs`
+  已复跑通过；隔离 DSH web 实测 1.1.2→模拟 1.1.3 插件更新，HMR 重载后成功提示与版本校验通过。
 - `tools/test_plugin_update.mjs`：12 项通过；`tools/test_install_self_update.mjs`：19 项通过；
   均使用本地 mock，不访问真实网络。
 - 候选目录：`D:\PPT\p0\release-candidate-1.1.2\`；6 个 manifest 资产的

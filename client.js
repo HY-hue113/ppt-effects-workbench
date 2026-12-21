@@ -143,8 +143,9 @@ async function readJsonResponse(response, label) {
     }
     const AUTHORING_START_PROMPT = [
       '使用 ppt-effects-author 技能，帮我把一个模板/效果学习并加入用户效果库。',
-      '先向我收集：参考文件（.pptx / 图片 / 模板目录）、效果名、一句话说明、分组 group、类型 kind、预览页；有多个版本时还要问版本名。',
+      '先向我收集：参考文件（.pptx / 图片 / 模板目录）、效果名、一句话说明、分组 group、类型 kind、预览页、对象命名规则；有多个版本时还要问版本名。',
       '在工作区准备 spec.json / recipe.md / reference / preview/pNN.jpg，先展示预览；',
+      '对象命名规则也要记录：参考件里的跨页同名、成对命名（例如 Morph 用的配对名）是效果的一部分，不能随意改名；没有依赖时说明无。',
       '只有我明确确认后，才调用 publish_user_effect（修改已有用户效果时必须用原 effectId；删除用 delete_user_effect）。',
       '不要修改基础库；未经我确认不要发布。',
     ].join('\n')
@@ -359,6 +360,144 @@ async function readJsonResponse(response, label) {
     const DRAFT_KEY = 'ppt-workbench-drafts'
     const FREE_SAVE_KEY = 'ppt-workbench-free-v3'
     const UI_STATE_KEY = 'ppt-workbench-ui-v1'
+    const PLUGIN_UPDATE_NOTICE_KEY = 'ppt-workbench-plugin-update-v1'
+    const PLUGIN_UPDATE_NOTICE_TTL = 10 * 60 * 1000
+    const readPluginUpdateNotice = () => {
+      try {
+        const raw = window.sessionStorage.getItem(PLUGIN_UPDATE_NOTICE_KEY)
+        const data = raw ? JSON.parse(raw) : null
+        if (!data || typeof data !== 'object') return null
+        const startedAt = Number(data.startedAt) || 0
+        if (!startedAt || Date.now() - startedAt > PLUGIN_UPDATE_NOTICE_TTL) {
+          window.sessionStorage.removeItem(PLUGIN_UPDATE_NOTICE_KEY)
+          return null
+        }
+        return {
+          from: String(data.from || ''),
+          to: String(data.to || ''),
+          startedAt,
+          appliedAt: Number(data.appliedAt) || 0,
+        }
+      } catch (_error) {
+        return null
+      }
+    }
+    const writePluginUpdateNotice = (value) => {
+      try {
+        window.sessionStorage.setItem(PLUGIN_UPDATE_NOTICE_KEY, JSON.stringify({
+          from: String((value && value.from) || ''),
+          to: String((value && value.to) || ''),
+          startedAt: Number(value && value.startedAt) || Date.now(),
+          appliedAt: Number(value && value.appliedAt) || 0,
+        }))
+      } catch (_error) {
+        // sessionStorage 不可用时不影响更新本身
+      }
+    }
+    const clearPluginUpdateNotice = () => {
+      try { window.sessionStorage.removeItem(PLUGIN_UPDATE_NOTICE_KEY) } catch (_error) { /* ignore */ }
+    }
+    function PluginUpdateNotice(props) {
+      const [notice, setNotice] = React.useState(() => readPluginUpdateNotice())
+      const [check, setCheck] = React.useState('checking')
+      const openedRef = React.useRef(false)
+      React.useEffect(() => {
+        const current = readPluginUpdateNotice()
+        if (!current) {
+          setNotice(null)
+          return undefined
+        }
+        setNotice(current)
+        if (!openedRef.current) {
+          openedRef.current = true
+          let attempts = 8
+          const tryOpen = () => {
+            try {
+              if (props.openWorkbench && props.openWorkbench()) return
+            } catch (_error) { /* retry below */ }
+            attempts -= 1
+            if (attempts > 0) window.setTimeout(tryOpen, 350)
+          }
+          window.setTimeout(tryOpen, 120)
+        }
+        let cancelled = false
+        ;(async () => {
+          try {
+            const response = await fetch('/ppt-workbench/library/status', { cache: 'no-store' })
+            const payload = await response.json().catch(() => null)
+            const version = payload && payload.ok && payload.status
+              ? String(payload.status.pluginVersion || '')
+              : ''
+            if (!cancelled) setCheck(current.to && version === current.to ? 'verified' : 'unverified')
+          } catch (_error) {
+            if (!cancelled) setCheck('unverified')
+          }
+        })()
+        return () => { cancelled = true }
+      }, [])
+      if (!notice) return null
+      const title = check === 'verified'
+        ? 'PPT 工作台插件已更新' + (notice.to ? '到 ' + notice.to : '')
+        : check === 'unverified'
+          ? 'PPT 工作台插件更新结果待确认'
+          : 'PPT 工作台插件更新已触发'
+      const detail = check === 'verified'
+        ? '请重启 DSH 后加载新版本。'
+        : check === 'unverified'
+          ? '未能确认当前插件版本，请打开更新工作台重新检查。'
+          : '正在确认当前插件版本…'
+      const chip = check === 'verified' ? '✓' : check === 'unverified' ? '!' : '…'
+      const buttonStyle = {
+        font: 'inherit', fontSize: 12.5, lineHeight: '18px', padding: '5px 10px',
+        borderRadius: 8, border: '1px solid var(--dsw-alias-border-l2)',
+        background: 'transparent', color: 'var(--dsw-alias-label-primary)', cursor: 'pointer', flex: '0 0 auto',
+      }
+      return h('div', {
+        style: {
+          position: 'fixed', top: 14, left: 0, right: 0, zIndex: 4200,
+          display: 'flex', justifyContent: 'center', padding: '0 14px', pointerEvents: 'none',
+        },
+      },
+      h('div', {
+        role: 'status', 'aria-live': 'polite',
+        style: {
+          pointerEvents: 'auto', display: 'flex', alignItems: 'flex-start', gap: 12,
+          width: 'min(760px, 100%)', padding: '12px 14px', borderRadius: 14,
+          border: '1px solid var(--dsw-alias-border-l2)',
+          background: 'var(--dsw-alias-bg-layer-2, #fff)',
+          color: 'var(--dsw-alias-label-primary, #1b2430)',
+          boxShadow: '0 18px 60px rgba(0,0,0,.28)',
+        },
+      },
+      h('span', {
+        style: {
+          flex: '0 0 auto', width: 24, height: 24, borderRadius: '50%',
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          fontSize: 14, fontWeight: 700, color: '#fff',
+          background: check === 'unverified'
+            ? 'var(--dsw-alias-label-danger, #c0392b)'
+            : 'var(--dsw-alias-state-primary, #1d5fa7)',
+        },
+      }, chip),
+      h('div', { style: { flex: 1, minWidth: 0 } },
+        h('div', { style: { fontSize: 13.5, fontWeight: 700, lineHeight: '20px' } }, title),
+        h('div', {
+          style: { marginTop: 2, fontSize: 12, lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)' },
+        }, detail),
+      ),
+      h('div', { style: { display: 'flex', gap: 8, flexShrink: 0 } },
+        h('button', {
+          type: 'button', style: buttonStyle,
+          onClick: () => { if (props.openWorkbench) props.openWorkbench() },
+        }, '打开工作台'),
+        h('button', {
+          type: 'button', style: buttonStyle,
+          onClick: () => { clearPluginUpdateNotice(); setNotice(null) },
+        }, '知道了'),
+      ),
+      ),
+      )
+    }
     const loadDrafts = () => {
       try {
         const raw = window.localStorage.getItem(DRAFT_KEY)
@@ -796,7 +935,7 @@ async function readJsonResponse(response, label) {
         const raw = window.localStorage.getItem(UI_STATE_KEY)
         const data = raw ? JSON.parse(raw) : null
         if (!data || typeof data !== 'object') return {}
-        const views = ['new', 'gallery', 'drafts', 'results', 'help']
+        const views = ['new', 'gallery', 'template', 'drafts', 'results', 'help']
     const navs = ['new', 'gallery', 'template', 'drafts', 'result', 'help']
         const modes = ['motion', 'academic', 'free']
         return {
@@ -3796,7 +3935,7 @@ async function readJsonResponse(response, label) {
       const [helpTab, setHelpTab] = React.useState('guide')
       const [helpToolsOpen, setHelpToolsOpen] = React.useState(false)
       const [helpDiagnosticsOpen, setHelpDiagnosticsOpen] = React.useState(false)
-      const [navActive, setNavActive] = React.useState(() => uiRestore.navActive || viewToNav[initialView] || 'new')
+      const [navActive, setNavActive] = React.useState(() => viewToNav[initialView] || uiRestore.navActive || 'new')
       const [view, setView] = React.useState(initialView)
       const [step, setStep] = React.useState(() => uiRestore.step || 1)
       const [settingsAdvanced, setSettingsAdvanced] = React.useState(false)
@@ -6532,6 +6671,15 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
         setLibraryUpdateNote('')
         setPluginUpdateNote('')
         setPluginUpdateResult(null)
+        const updateStartedAt = Date.now()
+        const pendingFrom = remoteRelease && remoteRelease.currentPluginVersion
+          ? String(remoteRelease.currentPluginVersion)
+          : ''
+        const pendingTo = remoteRelease && remoteRelease.latestPluginVersion
+          ? String(remoteRelease.latestPluginVersion)
+          : ''
+        // 更新会触发 DSH 客户端重载；先落一条待确认提示，重载后由全局提示条接手。
+        writePluginUpdateNotice({ from: pendingFrom, to: pendingTo, startedAt: updateStartedAt })
         try {
           const response = await fetch('/ppt-workbench/plugin/update', {
             method: 'POST',
@@ -6551,8 +6699,18 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           } : previous))
           if (payload.result.applied) {
             setFeedback('插件已更新；请重启 DSH 后加载新版本。')
+            writePluginUpdateNotice({
+              from: payload.result.fromVersion || pendingFrom,
+              to: payload.result.toVersion || pendingTo,
+              startedAt: updateStartedAt,
+              appliedAt: Date.now(),
+            })
+          } else {
+            clearPluginUpdateNotice()
           }
         } catch (error) {
+          // 页面若正在被 HMR 重载，这个定时器不会执行；正常失败则 3 秒后清掉待确认提示。
+          window.setTimeout(clearPluginUpdateNotice, 3000)
           setPluginUpdateNote('插件更新失败：' + (error && error.message ? error.message : String(error)))
         } finally {
           setLibraryUpdateBusy(false)
@@ -8057,13 +8215,13 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           },
             h('h3', { style: { margin: '0 0 8px', fontSize: 18 } }, '学习模板/效果'),
             h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
-              '会创建一个新的后台会话，使用 ppt-effects-author 技能：先向我收集参考文件、效果名和说明，在工作区整理 spec/recipe，并在发布前把实际 PPT 渲染成预览帧给我确认。'),
+              '会创建一个新的后台会话，使用 ppt-effects-author 技能：先向我收集参考文件、效果名、说明和对象命名规则，在工作区整理 spec/recipe，并在发布前把实际 PPT 渲染成预览帧给我确认。'),
             h('p', { style: { ...S.hint, whiteSpace: 'normal', lineHeight: 1.7 } },
               '只有我明确确认后才会写入用户效果库；不会修改基础库。这一步需要完全权限（工作区、素材和临时目录读写）。'),
             h('div', { style: { ...S.card, marginTop: 10 } },
               h('div', { style: S.cardTitle }, '你可以提供这些'),
               h('p', { style: { ...S.hint, margin: '6px 0 0', whiteSpace: 'normal', lineHeight: 1.7 } },
-                '参考文件（.pptx 路径，或图片 / 模板目录）、效果名、一句话说明、分组 / 类型、预览页，以及哪些元素要保留、哪些可以替换；有多个版本时给出每个版本名。'),
+                '参考文件（.pptx 路径，或图片 / 模板目录）、效果名、一句话说明、分组 / 类型、预览页、对象命名规则（尤其 Morph 的同名/成对命名），以及哪些元素要保留、哪些可以替换；有多个版本时给出每个版本名。'),
               h('p', { style: { ...S.hint, margin: '6px 0 0', whiteSpace: 'normal', lineHeight: 1.7 } },
                 '可以直接把下面这段发给作者会话，把 x 和页码换成实际值；作者会话会先确认参考件、页面范围和复刻边界。'),
               h('p', { style: { ...S.hint, margin: '8px 0 0', whiteSpace: 'normal' } },
@@ -11521,6 +11679,17 @@ outline-offset: 2px;
           try { window.dispatchEvent(new CustomEvent('ppt-workbench-open-new')) } catch (_error) { /* ignore */ }
           return true
         }
+        const openPluginUpdateNoticePanel = () => {
+          try {
+            if (ctx.layout && typeof ctx.layout.selectPanel === 'function') {
+              ctx.layout.selectPanel(PANEL_ID)
+              return true
+            }
+          } catch (error) {
+            logBridge('open plugin-update panel failed: ' + (error && error.message ? error.message : String(error)))
+          }
+          return false
+        }
         // 全局提问浮层：工作台页面被切走、提问卡不在视野里时，这里仍然可以看到并回答。
         function GlobalQuestionOverlay() {
           const [, setPresenceTick] = React.useState(0)
@@ -11917,6 +12086,12 @@ outline-offset: 2px;
           order: 900,
           label: 'PPT 工作台提问',
         }, () => h(PanelBoundary, null, h(GlobalQuestionOverlay))))
+        ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+          name: 'shell.overlay',
+          id: 'ppt-effects-workbench-plugin-update-notice',
+          order: 950,
+          label: 'PPT 工作台插件更新通知',
+        }, () => h(PanelBoundary, null, h(PluginUpdateNotice, { openWorkbench: openPluginUpdateNoticePanel }))))
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist',
           id: PANEL_ID,

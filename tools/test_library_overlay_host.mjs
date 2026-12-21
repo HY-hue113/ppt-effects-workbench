@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isEffectiveLibrary } from '../lib/library-overlay.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const PACKAGE_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version
 const results = []
 const check = (name, ok, detail = '') => {
   results.push({ name, ok, detail })
@@ -304,7 +305,8 @@ check('注册小鲸娘形象路由', routes.some((item) => item.path === '/ppt-w
       && status.user.effectCount === 2
       && status.effective.baseEffects === 1
       && status.effective.userEffects === 2
-      && status.githubTokenStoreAvailable === true)
+      && status.githubTokenStoreAvailable === true
+      && status.pluginVersion === PACKAGE_VERSION)
 
   const mascotRoute = routes.find((item) => item.path === '/ppt-workbench/mascot/dsh')
   const mascotResponse = mascotRoute

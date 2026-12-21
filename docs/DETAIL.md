@@ -8,6 +8,9 @@
 
 - 更新弹窗标题和左侧入口改为「更新工作台」；在线检查同时返回基础库和插件版本，显示当前/最新插件版本与可更新状态，分别提供「下载并更新基础库」「下载并更新插件」。
 - 插件本体更新走 Host 路由 `POST /ppt-workbench/plugin/update`：只接受发行包安装目录（`dsh-ppt-workbench`），从最新正式 Release 下载插件包并校验大小/sha256，备份旧目录后替换，保留旧 `cordis.patch.yml` 和未知旧文件；失败恢复旧目录；成功后提示重启 DSH，不自动重启。Git 源码 checkout 与 `@local` 开发链接拒绝自动更新。
+- 插件替换会让 DSH 客户端重载。更新前先写入待确认提示，重载后用全局提示条显示「插件已更新到 x.y.z，请重启 DSH」，并通过 `/ppt-workbench/library/status` 的 `pluginVersion` 校验实际版本；重载后工作台自动重新打开。提示只在当前会话保留，重启 DSH 后不重复。
+- 修复恢复状态时左侧高亮与主内容不一致：`loadUiState` 的 views 白名单补上 `template`，并让 `navActive` 以当前 `view` 推导；旧的 `new + template` 错配状态也会被纠正。
+- 作者学习流程新增**对象命名规则**采集：`ppt-effects-author` 技能、学习弹窗和启动提示都要求记录跨页同名、成对命名（例如 Morph 的 `!!图片 3-1` / `3-2`）等规则；没有依赖时明确写“无”。`prepare_release` 不再把 worktree 的 `.git` 文件打进发行包。
 - 检查接口新增当前/最新插件版本、插件可更新状态、支持状态/原因；仓库和 token 逻辑沿用现有实现。
 - `install.ps1` 默认在读取本地 zip 前检查最新正式 Release：发现新套件时下载、校验大小与 sha256、解压后运行新版套件内的安装器，转发路径/开关参数并传 `-NoSelfUpdate`；`-NoSelfUpdate` 可完全跳过在线检查。缺少/错误摘要、大小不符直接中止；网络检查失败或没有 suite 时告警回退本地。
 - 1.1.1 及更早插件/安装器没有自更新代码，切到 1.1.2 需手动安装一次；pre-release 不会出现在 `/releases/latest`，因此公网自更新要在 1.1.2 转正后才能真实使用。

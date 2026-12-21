@@ -29,7 +29,7 @@ const copy = (from, to, rel = '') => {
       }
       copy(path.join(from, name), path.join(to, name), childRel)
     } else {
-      if (name === 'cordis.patch.yml' || name.endsWith('.bak') || name.includes('.bak-')) continue
+      if (name === 'cordis.patch.yml' || name === '.git' || name.endsWith('.bak') || name.includes('.bak-')) continue
       if (childRel.startsWith('free/') && childRel !== 'free/assets.json') continue
       fs.copyFileSync(path.join(from, name), path.join(to, name))
     }
