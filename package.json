@@ -25,6 +25,8 @@
     "docs",
     "LICENSE",
     "install.ps1",
+    "安装工作台.cmd",
+    "验收工作台.cmd",
     "verify.ps1",
     "AI_INSTALL.md",
     "icon.svg",

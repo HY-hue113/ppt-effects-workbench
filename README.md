@@ -119,6 +119,8 @@ ppt-master-<skillver>.zip              ppt-master 技能（若本机尚未安装
 
 也可以直接使用维护者打包的 `dsh-ppt-suite-<ver>.zip`：解压后目录里已包含四个 zip 和 `install.ps1`，直接运行该脚本即可。
 
+**给不熟悉 PowerShell 的首次安装用户**：解压 suite 后双击 `安装工作台.cmd`。它会自动调用 `install.ps1 -UseLayers`，结束时暂停；DSH、Microsoft PowerPoint 和 Python 仍需事先安装。它不会替你改 DSH profile：安装完成后仍要在 DSH 插件管理里安装/启用这个本地 bundle，重启后在目录里双击 `验收工作台.cmd`。已有单一库安装的用户请直接用 `install.ps1`。
+
 1. 解压 / 放到任意目录，打开 PowerShell 执行：
 
 ```powershell

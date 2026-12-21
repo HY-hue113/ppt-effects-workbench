@@ -34,8 +34,12 @@ try {
   const files = walk(tmp)
   check(!files.some((f) => /(^|\/)(release|dist|\.github)\//.test(f) || f.startsWith('tools/baseline')),
     'dist 不带 release / dist / .github / 视觉基线')
-  const needed = ['tools/workbench_healthcheck.cmd', 'tools/healthcheck.mjs', 'install.ps1', 'verify.ps1', 'AI_INSTALL.md', 'docs/skills/ppt-effects-author.md']
+  const needed = ['tools/workbench_healthcheck.cmd', 'tools/healthcheck.mjs', 'install.ps1', 'verify.ps1', '安装工作台.cmd', '验收工作台.cmd', 'AI_INSTALL.md', 'docs/skills/ppt-effects-author.md']
   check(needed.every((f) => files.includes(f)), '安装/自检文件齐全', needed.filter((f) => !files.includes(f)).join(','))
+  check(read('安装工作台.cmd').includes('install.ps1')
+    && read('安装工作台.cmd').includes('-UseLayers')
+    && read('验收工作台.cmd').includes('verify.ps1'),
+  '双击入口调用安装脚本并默认启用三层库')
   check(!files.includes('cordis.patch.yml'), 'dist 不带本机 cordis.patch.yml')
   check(!read('tools/healthcheck.mjs').includes("bundles.includes('@local/ppt-effects-workbench')"),
     'healthcheck 不再硬编码 @local 包名')
@@ -48,6 +52,8 @@ try {
   const makeRelease = fs.readFileSync(path.join(root, 'tools', 'make_release.py'), 'utf8')
   check(makeRelease.includes("DIST = PLUGIN / 'dist' / 'dsh-ppt-workbench'")
     && makeRelease.includes('cordis.patch.yml'), 'make_release 从 dist 打包并生成 cordis.patch.yml')
+  check(makeRelease.includes('安装工作台.cmd') && makeRelease.includes('验收工作台.cmd'),
+    'suite 总包包含双击安装/验收入口')
   check(rootPkg.name === '@local/ppt-effects-workbench', '源码暂保留 @local 包名（发布时由 prepare_release 改名）')
   check(fs.readFileSync(path.join(root, 'cordis.patch.example.yml'), 'utf8').includes("name: '@local/ppt-effects-workbench'"),
     '源码 cordis.patch.example.yml 与源码包名一致')

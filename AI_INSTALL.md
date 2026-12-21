@@ -28,6 +28,8 @@ ppt-master-<skillver>.zip               若本机尚未安装 ppt-master 则必�
 
 如果下载的是 `dsh-ppt-suite-<ver>.zip`，直接解压它；下面四个 zip 和 `install.ps1` 已在同一目录中。
 
+如果是人工首次安装、不想手敲命令，可以在解压后的 suite 根目录双击 `安装工作台.cmd`；它等价于 `install.ps1 -UseLayers`，并会在结束后暂停显示结果。它仍需要先准备好 DSH、PowerPoint、Python；安装后仍需在 DSH 插件管理里安装/启用 bundle，再双击 `验收工作台.cmd` 或运行 `verify.ps1`。
+
 校验（推荐）：`release.json` 里有各资产的 sha256。
 
 ## 2. 运行安装脚本

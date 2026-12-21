@@ -195,6 +195,7 @@ python tools/make_release.py --with-full --with-previews --with-skill --suite
 - `prepare_release.mjs` 产出正式包名、脱敏后的 `dist/dsh-ppt-workbench`。
 - `make_release.py` 产出插件、完整效果库、预览、`ppt-master` 技能和 suite 总包；`release/` 不提交，作为 GitHub Release 资产上传。
 - `install.ps1 -UseLayers` 在安装时建立/沿用基础库、用户库、有效库，并写入配置；不会把用户层或用户草稿打进发行包。
+- suite 根目录还带 `安装工作台.cmd` / `验收工作台.cmd` 双击入口；安装入口默认加 `-UseLayers`。它们仍不会自动安装 DSH/PowerPoint/Python，也不会自动把插件注册进 DSH profile。
 - `ppt-effects` 和 `ppt-effects-author` 是插件 Host 运行时注册的 skill，不需要另外安装 zip。
 - 弹窗内的 GitHub Releases 更新只更新基础库和预览；**插件本体**在本地 link 时随源码，分发版随安装器/Release 包更新。
 - 用户学习并发布的效果只进**用户层**，不会自动发给所有人。要成为所有用户的正式基础效果，需要维护者把它并入效果库并发布新的 suite。

@@ -238,7 +238,7 @@ def main() -> int:
         with zipfile.ZipFile(suite_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
             for asset in (plugin_zip, full_zip, previews_zip, skill_zip):
                 zf.write(asset, suite_root + '/' + asset.name, compress_type=zipfile.ZIP_STORED)
-            for name in ('install.ps1', 'verify.ps1', 'AI_INSTALL.md', 'LICENSE', 'README.md'):
+            for name in ('安装工作台.cmd', '验收工作台.cmd', 'install.ps1', 'verify.ps1', 'AI_INSTALL.md', 'LICENSE', 'README.md'):
                 source = PLUGIN / name
                 if source.is_file():
                     zf.write(source, suite_root + '/' + name, compress_type=zipfile.ZIP_DEFLATED)

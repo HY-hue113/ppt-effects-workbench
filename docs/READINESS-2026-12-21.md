@@ -4,7 +4,7 @@
 
 - **内部测试 / 受控试用：可以。**
 - **面向普通用户的正式公开版本：暂不建议直接发布。**
-- 它是一个需要 Windows + PowerPoint + DSH 桌面版 + `ppt-master` 技能的 **DSH 插件**，不是装上就能独立运行的单文件应用；有 suite 安装器可降低门槛。
+- 它是一个需要 Windows + PowerPoint + DSH 桌面版 + `ppt-master` 技能的 **DSH 插件**，不是装上就能独立运行的单文件应用；有 suite 安装器和双击安装/验收入口，但仍不会自动安装 DSH/PowerPoint/Python，也不会自动注册插件。
 
 ## 已通过
 
@@ -23,13 +23,16 @@
   - 基础效果19回到「情景演绎（双版本）」；基础库未改。
 - 需求文档：
   - 工作台总览、发布打包、按钮用途文案、验收方案和手工步骤均已有文件。
+- 离线 Release 冒烟构建（2026-12-21）：当前源码成功生成 plugin / library core / library full / previews / ppt-master skill / suite；6 个资产 SHA-256 与 `release.json` 一致。构建在 `D:\PPT\p0\release-smoke-20261221b\`，未上传、未发 Release、未 push。
+- 首次安装入口：新增 `安装工作台.cmd`（调用 `install.ps1 -UseLayers`）和 `验收工作台.cmd`（调用 `verify.ps1`），已进入 plugin zip 和 suite 总包；用桩脚本验证了调用参数与 `-UseLayers`。
+- 临时 DSH home 安装测试：使用独立临时 DSH home、临时 workspace、临时基础/用户/有效库运行 suite 安装，插件、ppt-master 技能、预览、基础库、用户库、有效库和配置均生成；有效库 31 个效果。未触碰当前 DSH profile，插件注册与 `verify.ps1` 尚未验证。
 
 ## 仍未完成（正式发布前的门槛）
 
 | 项 | 状态 | 影响 |
 |---|---|---|
-| 干净环境安装验证（全新 Windows / 全新 DSH profile → `install.ps1` → 注册插件 → `verify.ps1`） | 未执行 | 正式发布前必须做 |
-| 实际构建 Release 包（`prepare_release.mjs` + `make_release.py --suite`）并检查哈希 | 未执行 | 正式发布前必须做 |
+| 干净环境安装验证（全新 Windows / 全新 DSH profile → `install.ps1` → 注册插件 → `verify.ps1`） | **部分完成**：临时 DSH home 文件/三层库安装通过；全新 Windows、真实插件注册和 `verify.ps1` 未执行 | 正式发布前必须做 |
+| 实际构建 Release 包（`prepare_release.mjs` + `make_release.py --suite`）并检查哈希 | **1.0.0 离线冒烟已通过**；正式版本号/发布资产尚未确定 | 正式发布前必须用最终版本重跑并上传 |
 | 最新改动后的真实界面目视/点击验收（删除作者草稿、按钮文案、提示词弹层） | 未做 | 需要人工确认 |
 | 真实 GitHub Release 检查/下载、私有仓库 token | 未执行 | 需网络、仓库权限和授权 |
 | 真实正式 suite 更新、真实作者会话入库 | 未执行 | 官方更新/发布链路未真实验证 |
