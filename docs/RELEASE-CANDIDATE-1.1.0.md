@@ -47,6 +47,6 @@ RELEASE_NOTES_v1.1.0.md
 - 第三方 MCP 主机（Claude Desktop/Cursor 等）未接入；
 - 迁移 v2 目标未定。
 
-## 源库版本提醒
+## 源库版本
 
-基础库快照已升到 1.1.0；原效果库仓库 `D:\DSH效果库\ppt-effects` 仍为 1.0.0。后续使用「从原效果库同步」前，需要效果库侧同步版本号或确认按版本降级策略处理，避免把基础库版本回退到 1.0.0。
+原效果库仓库 `D:\DSH效果库\ppt-effects` 已对齐到 1.1.0（提交 `c826ed3`；effect-catalog 的 gitHead 为 `1e9069d`）。基础库快照也是 1.1.0（gitHead `42e2f23`）；两边 effects 和 notes 一致，只有 generatedAt / gitHead 差异，`source-sync` 不会再因原库版本较低而拒绝同步。
