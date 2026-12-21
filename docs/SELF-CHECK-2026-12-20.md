@@ -38,6 +38,7 @@
 - [x] 1.1.1 试验候选：修复安装器 pip 依赖名（skia-pathops）；插件/基础库/原库/套件对齐 1.1.1；隔离安装（不跳过依赖）成功；verify 17/3/0；suite 1.1.0→1.1.1 通过；已上传 pre-release（8 资产，tag v1.1.1）。
 - [x] 隔离 DSH web UI 写操作：删除作者草稿、入库、同 ID 更新（备份）、覆盖基础效果 19 通过；清理后用户库 0、有效库 31；当前 DSH Desktop 的旧 Host 删除路由 405，未重启。
 - [x] MCP Inspector 2.20.0 外部 CLI：tools/list、library_status、list_effects、get_effect 通过；基础/有效库 1.1.1、31 个效果；只读无写入。Claude Desktop/Cursor 真实宿主未测。
+- [x] 真实作者学习会话：效果16 模板 → 作者草稿/预览 → 确认发布 → `效果U-E56D9644`；测试效果和草稿已清理，当前用户库 0、有效库 31、作者草稿 3 份。
 - [x] Git 状态：工作台 `main` 已本地提交，未 push、未发 Release；本轮最终提交号见交付回执。
 
 ## 只能由人工/外部环境完成

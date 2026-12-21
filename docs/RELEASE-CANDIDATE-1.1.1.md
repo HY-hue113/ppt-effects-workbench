@@ -47,6 +47,7 @@ RELEASE_NOTES_v1.1.1.md
 - 隔离库 suite 更新 `1.1.0 → 1.1.1` 成功，有效库 31 个效果，用户库 0 个；
 - 隔离 DSH web UI 写操作通过：删除作者草稿、单版本入库、同 ID 更新（生成备份）、覆盖基础效果 19；清理后用户库 0、有效库 31。当前 DSH Desktop Host 因启动早于删除路由返回 405，隔离新 Host 通过；
 - 第三方 MCP 客户端：MCP Inspector 2.20.0 CLI 通过 stdio 调用 `tools/list`、`library_status`、`list_effects`、`get_effect`（基础/有效库 1.1.1、31 个效果，只读，无写入）；
+- 真实作者学习会话：效果16 模板 → 新会话（完全权限）→ 作者草稿 + 预览 → 用户确认 → `publish_user_effect` 发布 → 清理；测试效果 `效果U-E56D9644` 已删除，当前用户库 0、有效库 31。
 - v1.1.1 安装日志与 verify 日志在 `D:\PPT\p0\acceptance-1.1.1-20261221\`；
 - v1.1.0 pre-release 的隔离验收失败记录在 `D:\PPT\p0\acceptance-1.1.0-20261221\验收记录.md`。
 
@@ -62,7 +63,7 @@ RELEASE_NOTES_v1.1.1.md
 ## 尚未完成
 
 - 全新 Windows 机器完整安装；
-- 作者学习会话（入库/覆盖/删除/更新已在隔离 web UI 通过）和正式更新回滚；
+- 正式更新回滚；
 - Claude Desktop / Cursor 真实 MCP 宿主接入（MCP Inspector 外部客户端已通过）；
 - 迁移 v2 目标。
 
