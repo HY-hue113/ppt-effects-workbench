@@ -6669,11 +6669,11 @@ lines.push('构建器产物没有 image-groups.json 时：跑 ' + LIB_PATH.split
           setAuthorDraftFocus(null)
           setAuthorDraftBaseTarget('')
           setAuthorDraftsOpen(false)
-          await loadAuthorDrafts(true)
           setAuthorDraftsNote(
             '已删除作者草稿：' + draft.displayName
             + '。工作区文件移到 free/authoring/.trash；已入库的用户效果未删除。'
           )
+          await loadAuthorDrafts(true)
         } catch (error) {
           setAuthorDraftsNote('删除作者草稿失败：' + (error && error.message ? error.message : String(error)))
         } finally {
