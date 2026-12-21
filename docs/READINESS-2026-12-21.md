@@ -23,21 +23,23 @@
   - 基础效果19回到「情景演绎（双版本）」；基础库未改。
 - 需求文档：
   - 工作台总览、发布打包、按钮用途文案、验收方案和手工步骤均已有文件。
-- 离线 Release 冒烟构建（2026-12-21）：当前源码成功生成 plugin / library core / library full / previews / ppt-master skill / suite；6 个资产 SHA-256 与 `release.json` 一致。构建在 `D:\PPT\p0\release-smoke-20261221b\`，未上传、未发 Release、未 push。
+- 离线 Release 冒烟构建（2026-12-21）：当前源码成功生成 plugin / library core / library full / previews / ppt-master skill / suite；6 个资产 SHA-256 与 `release.json` 一致；plugin/suite 内的 `install.ps1`、`verify.ps1` 保留 UTF-8 BOM。构建在 `D:\PPT\p0\release-smoke-20261221d\`，未上传、未发 Release、未 push。
 - 首次安装入口：新增 `安装工作台.cmd`（调用 `install.ps1 -UseLayers`）和 `验收工作台.cmd`（调用 `verify.ps1`），已进入 plugin zip 和 suite 总包；用桩脚本验证了调用参数与 `-UseLayers`。
-- 临时 DSH home 安装测试：使用独立临时 DSH home、临时 workspace、临时基础/用户/有效库运行 suite 安装，插件、ppt-master 技能、预览、基础库、用户库、有效库和配置均生成；有效库 31 个效果。未触碰当前 DSH profile，插件注册与 `verify.ps1` 尚未验证。
+- 临时 DSH home 安装测试：使用独立临时 DSH home、临时 workspace、临时基础/用户/有效库运行 suite 安装，插件、ppt-master 技能、预览、基础库、用户库、有效库和配置均生成；有效库 31 个效果。未触碰当前 DSH profile。
+- 模拟 clean DSH profile 验证（2026-12-21）：在临时 home 中写入注册了 `dsh-ppt-workbench` 的 profile，运行 `verify.ps1` 通过（17 PASS / 3 WARN / 0 FAIL）。验证覆盖文件、profile 登记/链接、健康检查；没有启动真实 DSH 加载插件。
+- 修复 Windows PowerShell 5.1 配置 BOM 问题：`install.ps1` 写配置改为无 BOM，Host 与 healthcheck 同时兼容旧 BOM。修复前新装配置在 PowerShell 5.1 下会带 BOM，导致路径/Python 配置读不到；已由真实 5.1 安装 + `verify.ps1` 回归验证。
 
 ## 仍未完成（正式发布前的门槛）
 
 | 项 | 状态 | 影响 |
 |---|---|---|
-| 干净环境安装验证（全新 Windows / 全新 DSH profile → `install.ps1` → 注册插件 → `verify.ps1`） | **部分完成**：临时 DSH home 文件/三层库安装通过；全新 Windows、真实插件注册和 `verify.ps1` 未执行 | 正式发布前必须做 |
+| 干净环境安装验证（全新 Windows / 全新 DSH profile → `install.ps1` → 注册插件 → `verify.ps1`） | **部分完成**：临时 DSH home 文件/三层库安装、模拟 clean profile 注册与 `verify.ps1` 通过；真实 DSH 启动加载插件、全新 Windows 未验证 | 正式发布前必须做 |
 | 实际构建 Release 包（`prepare_release.mjs` + `make_release.py --suite`）并检查哈希 | **1.0.0 离线冒烟已通过**；正式版本号/发布资产尚未确定 | 正式发布前必须用最终版本重跑并上传 |
 | 最新改动后的真实界面目视/点击验收（删除作者草稿、按钮文案、提示词弹层） | 未做 | 需要人工确认 |
 | 真实 GitHub Release 检查/下载、私有仓库 token | 未执行 | 需网络、仓库权限和授权 |
 | 真实正式 suite 更新、真实作者会话入库 | 未执行 | 官方更新/发布链路未真实验证 |
 | 外部 MCP 客户端接入 | 未执行 | 仅子进程自检通过 |
-| 授权/素材审计（插件、ppt-master、效果库、参考 PPT、字体） | **初查完成，开放项未闭合**；见 `docs/LICENSE-AUDIT-2026-12-21.md` | 参考 PPT/图片/预览素材的再分发授权需所有者确认 |
+| 授权/素材审计（插件、ppt-master、效果库、参考 PPT、字体） | **初查完成；用户 2026-12-21 确认素材可用**；见 `docs/LICENSE-AUDIT-2026-12-21.md` | 建议公开分发前补书面授权/来源留档 |
 | 迁移执行/界面（无 catalogVersion/previewRoot v2 目标） | 未实现 | 不影响首版本地使用，但要写入限制说明 |
 
 ## 用户拿到后的可理解性

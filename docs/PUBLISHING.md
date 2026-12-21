@@ -49,6 +49,7 @@
 - [ ] suite 内含四个组成 zip、`install.ps1`、`suite.json`、`LICENSE`、`LICENSE-ppt-master`；临时 DshHome 下安装器自动发现并安装技能
 - [ ] 全新环境安装 → 注册 → verify.ps1 全 PASS
 - [ ] LICENSE 与 README 的授权说明一致（PolyForm-Noncommercial-1.0.0，不写"open source"）
+- [ ] `install.ps1` / `verify.ps1` 保留 UTF-8 BOM（Windows PowerShell 5.1 读取中文脚本需要）；运行 `node tools\test_release.mjs`
 
 ## 已知边界
 

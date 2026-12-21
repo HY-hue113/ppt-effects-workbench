@@ -139,7 +139,8 @@ try {
     path.join(tempHome, '.dsh', 'profiles', 'desktop', 'node_modules', 'dsh-whale-widget', 'assets', 'DSniang1.png'),
     'fake-dsh-mascot',
   )
-  writeJson(path.join(tempHome, '.dsh', 'ppt-effects-workbench.json'), {
+  const tempConfigPath = path.join(tempHome, '.dsh', 'ppt-effects-workbench.json')
+  writeJson(tempConfigPath, {
     workspaceRoot: workspace,
     desktopDir: path.join(tmp, 'desktop'),
     libraryRoot: effectiveRoot,
@@ -150,6 +151,8 @@ try {
     skillDir: path.join(tempHome, '.dsh', 'skills', 'ppt-master'),
     updateRepo: 'test/repo',
   })
+  // Windows PowerShell 5.1 的 Set-Content -Encoding UTF8 会写 BOM；Host 必须能读。
+  fs.writeFileSync(tempConfigPath, '\uFEFF' + fs.readFileSync(tempConfigPath, 'utf8'), 'utf8')
 
   process.env.USERPROFILE = tempHome
   process.env.HOME = tempHome
@@ -206,6 +209,8 @@ try {
   mod.apply(ctx, {})
 
   check('启动时构建有效库', isEffectiveLibrary(effectiveRoot)
+    && fs.existsSync(path.join(effectiveRoot, 'effect-catalog.json')))
+  check('BOM 开头的配置文件仍能读取', isEffectiveLibrary(effectiveRoot)
     && fs.existsSync(path.join(effectiveRoot, 'effect-catalog.json')))
   const provider = providers.find((item) => item.name === 'ppt-effects-workbench')
   check('注册作者学习 skill provider', providers.some((item) => item.name === 'ppt-effects-workbench-author'))

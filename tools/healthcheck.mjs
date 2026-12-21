@@ -53,7 +53,7 @@ async function check(name, fn) {
 const userConfigPath = path.join(home, '.dsh', 'ppt-effects-workbench.json')
 function cfgValue(key) {
   try {
-    const config = JSON.parse(fs.readFileSync(userConfigPath, 'utf8'))
+    const config = JSON.parse(fs.readFileSync(userConfigPath, 'utf8').replace(/^\uFEFF/, ''))
     return config[key] || ''
   } catch {
     return ''
@@ -90,7 +90,7 @@ await check('效果预览数据', () => {
 })
 
 await check('profile 登记', () => {
-  const pkg = JSON.parse(fs.readFileSync(profilePkgPath, 'utf8'))
+  const pkg = JSON.parse(fs.readFileSync(profilePkgPath, 'utf8').replace(/^\uFEFF/, ''))
   const bundles = pkg?.dsh?.profile?.bundles ?? []
   const dep = pkg?.dependencies?.[pluginId]
   const bundleRegistered = bundles.includes(pluginId) && Boolean(dep)
@@ -119,7 +119,7 @@ await check('profile 链接', () => {
 
 await check('无重复 insert', () => {
   if (!fs.existsSync(profilePatchPath)) return pass('无重复 insert', '无 cordis.patch.yml')
-  const pkg = JSON.parse(fs.readFileSync(profilePkgPath, 'utf8'))
+  const pkg = JSON.parse(fs.readFileSync(profilePkgPath, 'utf8').replace(/^\uFEFF/, ''))
   const bundleRegistered = (pkg?.dsh?.profile?.bundles ?? []).includes(pluginId)
   const patchRegistered = fs.readFileSync(profilePatchPath, 'utf8').includes(pluginId)
   if (bundleRegistered && patchRegistered) {

@@ -54,6 +54,18 @@ try {
     && makeRelease.includes('cordis.patch.yml'), 'make_release 从 dist 打包并生成 cordis.patch.yml')
   check(makeRelease.includes('安装工作台.cmd') && makeRelease.includes('验收工作台.cmd'),
     'suite 总包包含双击安装/验收入口')
+  const installScript = fs.readFileSync(path.join(root, 'install.ps1'), 'utf8')
+  check(installScript.includes('UTF8Encoding($false)')
+    && !/\$config\s*\|\s*ConvertTo-Json\s*\|\s*Set-Content/.test(installScript),
+  '安装配置写入不带 BOM')
+  const hasUtf8Bom = (file) => {
+    const text = fs.readFileSync(file)
+    return text.length >= 3 && text[0] === 0xef && text[1] === 0xbb && text[2] === 0xbf
+  }
+  check(hasUtf8Bom(path.join(root, 'install.ps1'))
+    && hasUtf8Bom(path.join(root, 'verify.ps1'))
+    && hasUtf8Bom(path.join(tmp, 'install.ps1')),
+  'Windows PowerShell 5.1 脚本带 UTF-8 BOM')
   check(rootPkg.name === '@local/ppt-effects-workbench', '源码暂保留 @local 包名（发布时由 prepare_release 改名）')
   check(fs.readFileSync(path.join(root, 'cordis.patch.example.yml'), 'utf8').includes("name: '@local/ppt-effects-workbench'"),
     '源码 cordis.patch.example.yml 与源码包名一致')

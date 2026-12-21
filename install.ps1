@@ -418,7 +418,12 @@ $config = [ordered]@{
 
 }
 
-$config | ConvertTo-Json | Set-Content -Path (Join-Path $configDir "ppt-effects-workbench.json") -Encoding UTF8
+$configJson = $config | ConvertTo-Json
+[IO.File]::WriteAllText(
+  (Join-Path $configDir "ppt-effects-workbench.json"),
+  $configJson + "`n",
+  (New-Object System.Text.UTF8Encoding($false))
+)
 
 Ok "配置: $configDir\ppt-effects-workbench.json"
 

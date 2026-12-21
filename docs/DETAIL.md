@@ -796,3 +796,4 @@ efill_images.py（已支持**组合内的 p:pic / blipFill**，可用 --page N�
 - 示例提示词改为“现在制作效果x，参考模板 PPT 第 x 到 x 页，读取切换/背景/图片/形状/文本框等参数”；同时展示复杂形状、创赛风格图片修饰可能无法完全复刻的边界。
 - 作者草稿详情增加「删除作者草稿」：二次确认后移到 `free/authoring/.trash`，只删工作区草稿，不删已入库用户效果。
 - 测试 `test_pages` 增加折叠区和作者示例/提示词断言；质量门 23 项继续通过。
+- 修复 Windows PowerShell 5.1 安装配置 BOM：`install.ps1` 写配置改无 BOM；Host/healthcheck 兼容旧 BOM；测试验证 BOM 配置读取及两个 `.ps1` 保留 BOM。
