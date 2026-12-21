@@ -265,6 +265,7 @@ python tools/make_release.py --with-full --with-previews --with-skill --suite
 
 - [docs/WORKBENCH-OVERVIEW.md](docs/WORKBENCH-OVERVIEW.md)：插件名称/定位、界面功能、三层库、工具与主流程总览
 - [docs/READINESS-2026-12-21.md](docs/READINESS-2026-12-21.md)：发布就绪自检、用户可用性判断和正式发布前门槛
+- [docs/LICENSE-AUDIT-2026-12-21.md](docs/LICENSE-AUDIT-2026-12-21.md)：授权与素材初查；参考件/图片/预览素材的再分发授权仍是公开发布前的开放项
 - [docs/BUTTON-PURPOSE-2026-12-21.md](docs/BUTTON-PURPOSE-2026-12-21.md)：按钮用途文案审计与统一约定
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)：Windows / macOS / Linux / 非 DSH / AI 模型边界
 - [docs/PUBLISHING.md](docs/PUBLISHING.md)：发布流程与清单
